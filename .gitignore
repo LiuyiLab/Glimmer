@@ -1,0 +1,16 @@
+bin/
+obj/
+out/
+shots/
+*.user
+*.log
+*.exe
+*.dll
+*.zip
+*.gguf
+*.part
+.vs/
+.DS_Store
+.privacy-local
+.env*
+__pycache__/
