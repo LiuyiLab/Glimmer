@@ -198,6 +198,7 @@ import PDFKit
       return
     }
     try await test15(p)
+    try await test16(p)
     let store=Archive(p)
     if CommandLine.arguments.contains("--smoke") {
         let e=Engine(archive:store)
@@ -302,11 +303,15 @@ import PDFKit
     try FileManager.default.moveItem(at:away,to:root)
     try latest.removeBook(secondDoc)
     await latest.refreshFolders()
-    precondition(latest.books==[expectedDoc])
+    precondition(latest.books.isEmpty && latest.lines.last?.annotated.contains("0198")==true)
+    try "春季图书计划 0628".write(to:mainFile,atomically:true,encoding:.utf8)
+    await latest.refreshFolders()
+    precondition(latest.books.count==1 && latest.books.first?.parts==expectedDoc.parts)
+    let restoredDoc=latest.books[0]
     try latest.configureFolder(rootID,paused:nil)
     try "新版本".write(to:mainFile,atomically:true,encoding:.utf8)
     await latest.refreshFolders()
-    precondition(latest.books==[expectedDoc] && latest.categories.folders?.isEmpty==true)
+    precondition(latest.books==[restoredDoc] && latest.categories.folders?.isEmpty==true)
     print("PASS folder startup and timer, atomic replacement, same-size edits, subfolders, stable ID, saved evidence, moves, pause/resume, read failure, offline, exclusions, unlink")
     let library=try (0..<7).map { i in
       try SourceDoc("分馆\(i)",(0..<(i==0 ? 20:2)).map{ page in ("第\(page+1)页 · ","四月活动到场人数 \(100+i) 人，批次 \(i)-\(page)。") })
@@ -330,5 +335,164 @@ import PDFKit
     let bounded=try await KnowledgeSearch.shared.search(large,"比较四月活动到场人数",semantic:false)
     precondition(bounded.total==55 && Set(bounded.hits.map(\.document)).count==48)
     print("PASS adaptive retrieval, multi-document diversity, coverage, focused numeric question, grouped citations and long context excerpts")
+ }
+
+ @MainActor static func test16(_ p:URL) async throws {
+    let fm=FileManager.default
+    let archive=Archive(p.appendingPathComponent("sync16"))
+    let e=Engine(archive:archive)
+    let a=p.appendingPathComponent("甲库"), b=p.appendingPathComponent("乙库")
+    let sub=a.appendingPathComponent("报告")
+    for dir in [sub,b] {try fm.createDirectory(at:dir,withIntermediateDirectories:true)}
+    try e.editCategory(nil,to:"专题")
+    let original=a.appendingPathComponent("一.txt")
+    let renamed=sub.appendingPathComponent("新一.txt")
+    let moved=b.appendingPathComponent("二.txt")
+    let outside=p.appendingPathComponent("移出.txt")
+    let text="资料编号 0058。"
+    try text.write(to:original,atomically:true,encoding:.utf8)
+    let batch=await e.importFiles([a,b],folders:true,category:""){_ in}
+    precondition(batch.added==1 && e.categories.folders?.count==2)
+    let saved=e.books[0]
+    try e.move(saved,to:"专题")
+    e.attach(saved,full:false)
+    let citation=try await KnowledgeSearch.shared.search(e.books,"0058",semantic:false).hits[0]
+    e.lines=[Line(user:false,text:"0058[1]",references:[citation])]
+    precondition(e.flush())
+    try fm.moveItem(at:original,to:renamed)
+    await e.refreshFolders()
+    precondition(e.books.count==1 && e.books[0].id==saved.id && e.source?.title=="新一.txt")
+    try fm.moveItem(at:renamed,to:moved)
+    try "新编资料 0036。".write(to:renamed,atomically:true,encoding:.utf8)
+    await e.refreshFolders()
+    let after=Engine(archive:archive)
+    let active=after.books.first{$0.id==saved.id}!
+    let file=try Original.resolve(citation,doc:active)
+    precondition(file.url.standardizedFileURL==moved.standardizedFileURL && active.origin=="乙库/二.txt")
+    precondition(after.books.count==2 && after.categories.name(active)=="专题")
+    try fm.moveItem(at:moved,to:outside)
+    await after.refreshFolders()
+    precondition(after.books.count==1 && !after.books.contains(active) && after.categories.assignments[active.id.uuidString]==nil)
+    let stale=try await KnowledgeSearch.shared.search(after.books,"0058",semantic:false)
+    precondition(stale.hits.isEmpty && after.lines.last?.references==[citation])
+    try fm.removeItem(at:renamed)
+    let offline=p.appendingPathComponent("旧目录")
+    try fm.moveItem(at:a,to:offline)
+    try fm.createDirectory(at:a,withIntermediateDirectories:true)
+    await after.refreshFolders()
+    precondition(after.books.count==1)
+    try fm.removeItem(at:a)
+    try fm.moveItem(at:offline,to:a)
+    after.attach(after.books[0],full:false)
+    await after.refreshFolders()
+    precondition(after.books.isEmpty && after.source==nil)
+    let direct=await after.importFiles([outside],folders:false,category:""){_ in}
+    precondition(direct.added==1)
+    let standalone=after.books[0]
+    let hit=try await KnowledgeSearch.shared.search([standalone],"0058",semantic:false).hits[0]
+    let directFile=try Original.resolve(hit,doc:standalone)
+    precondition(directFile.page==nil && directFile.index==0)
+    try "另一个内容".write(to:outside,atomically:true,encoding:.utf8)
+    precondition((try? Original.resolve(hit,doc:standalone))==nil)
+    try fm.removeItem(at:outside)
+    await after.refreshFolders()
+    precondition(after.books==[standalone] && (try? Original.resolve(hit,doc:standalone))==nil)
+    // Cross-volume equivalent: independent copy with a different inode.
+    try text.write(to:original,atomically:true,encoding:.utf8)
+    await after.refreshFolders()
+    let copyID=after.books.first{$0.title=="一.txt"}!.id
+    try fm.copyItem(at:original,to:moved)
+    try fm.removeItem(at:original)
+    await after.refreshFolders()
+    precondition(after.books.count==2 && after.books.first{$0.title=="二.txt"}?.id==copyID)
+    let root=after.categories.folders!.first{$0.title=="乙库"}!
+    try after.configureFolder(root.id,paused:true)
+    try fm.removeItem(at:moved)
+    await after.refreshFolders()
+    precondition(after.books.count==2)
+    try after.configureFolder(root.id,paused:false)
+    await after.refreshFolders()
+    precondition(after.books==[standalone])
+    print("PASS rename, cross-root move with reused name, persistence, disappearance, changed root, standalone, copy-delete and pause")
+    let pdf=a.appendingPathComponent("活动说明.pdf")
+    try makePDF(pdf,["Page one","Page two","Check number 8306"])
+    await after.refreshFolders()
+    let ref=try await KnowledgeSearch.shared.search(after.books,"8306",semantic:false).hits[0]
+    let linked=Reference.linked("编号 8306[1]，[1] [99]",refs:[ref])
+    let urls=linked.runs.compactMap{$0.link}
+    precondition(urls.count==2 && Reference.target(urls[0],refs:[ref])==ref)
+    precondition(Reference.target(URL(string:"file:///tmp/1")!,refs:[ref])==nil)
+    let pdfDoc=after.books.first{$0.id==ref.document}!
+    let page=try Original.resolve(ref,doc:pdfDoc)
+    precondition(page.page==3)
+    _=NSApplication.shared
+    let view=PDFView(frame:NSRect(x:0,y:0,width:720,height:435))
+    let loaded=PDFDocument(url:page.url)!
+    view.document=loaded;view.displayMode = .singlePage
+    PageView.show(view,document:loaded,number:page.page!)
+    precondition(view.currentPage===loaded.page(at:2))
+    let renamedPDF=b.appendingPathComponent("新版.pdf")
+    try fm.moveItem(at:pdf,to:renamedPDF)
+    await after.refreshFolders()
+    let reopened=Engine(archive:archive)
+    let newDoc=reopened.books.first{$0.id==ref.document}!
+    let newPage=try Original.resolve(ref,doc:newDoc)
+    precondition(newPage.page==3 && newPage.url.lastPathComponent=="新版.pdf")
+    try makePDF(renamedPDF,["Check number 8306","Page one","Page two"])
+    let changed=try Original.resolve(ref,doc:newDoc)
+    precondition(changed.page==1)
+    try makePDF(renamedPDF,["No matching text"])
+    precondition((try? Original.resolve(ref,doc:newDoc))==nil)
+    try fm.removeItem(at:renamedPDF)
+    await reopened.refreshFolders()
+    precondition(reopened.books==[standalone] && (try? Original.resolve(ref,doc:nil))==nil)
+    let md=p.appendingPathComponent("笔记.md")
+    try (String(repeating:"正文内容。",count:200)+"末段编号 0351").write(to:md,atomically:true,encoding:.utf8)
+    let word=p.appendingPathComponent("示例.docx")
+    let data=try NSAttributedString(string:"Word 末段校验 0482").data(from:NSRange(location:0,length:("Word 末段校验 0482" as NSString).length),documentAttributes:[.documentType:NSAttributedString.DocumentType.officeOpenXML])
+    try data.write(to:word)
+    let extra=await reopened.importFiles([word,md],folders:false,category:""){_ in}
+    precondition(extra.added==2)
+    for query in ["0482","0351"] {
+      let hit=try await KnowledgeSearch.shared.search(reopened.books,query,semantic:false).hits[0]
+      let target=try Original.resolve(hit,doc:reopened.books.first{$0.id==hit.document})
+      precondition(target.page==nil && target.parts[target.index].text.contains(query))
+      if query=="0351" {precondition(target.index>0)}
+    }
+    print("PASS DOCX and multi-paragraph Markdown navigation")
+    // Simulate a 1.5 library. Its traces lack the birth timestamp and
+    // root ID and the folder record lacks the persistent identity.
+    let compat=Engine(archive:Archive(p.appendingPathComponent("compat")))
+    let legacyRoot=p.appendingPathComponent("版本兼容")
+    try fm.createDirectory(at:legacyRoot,withIntermediateDirectories:true)
+    let initial=legacyRoot.appendingPathComponent("旧名.txt")
+    let changedPath=legacyRoot.appendingPathComponent("新名.txt")
+    try text.write(to:initial,atomically:true,encoding:.utf8)
+    var legacy=try SourceDoc.read(initial)
+    legacy.tracking=try FileTrace(initial)
+    legacy.tracking?.birth=nil
+    legacy.origin="版本兼容/旧名.txt"
+    try compat.addBook(legacy)
+    try compat.storeFolders([LinkedFolder(path:legacyRoot.standardizedFileURL.path,category:"")])
+    try fm.moveItem(at:initial,to:changedPath)
+    let migrated=Engine(archive:compat.archive)
+    await migrated.refreshFolders()
+    precondition(migrated.books.count==1 && migrated.books[0].id==legacy.id && migrated.books[0].title=="新名.txt")
+    precondition(migrated.categories.folders?.first?.identity != nil)
+    print("PASS 1.5 trace migration after an offline rename")
+    print("PASS citation links, PDFView page 3, rename and reopen, new page 1, obsolete and missing originals")
+ }
+ @MainActor static func makePDF(_ url:URL,_ strings:[String]) throws {
+    var rect=CGRect(x:0,y:0,width:680,height:380)
+    let pdf=CGContext(url as CFURL,mediaBox:&rect,nil)!
+    for text in strings {
+      pdf.beginPDFPage(nil)
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current=NSGraphicsContext(cgContext:pdf,flipped:false)
+      NSAttributedString(string:text,attributes:[.font:NSFont.systemFont(ofSize:20)]).draw(at:NSPoint(x:30,y:170))
+      NSGraphicsContext.restoreGraphicsState()
+      pdf.endPDFPage()
+    }
+    pdf.closePDF()
  }
 }

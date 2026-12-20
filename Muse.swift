@@ -104,8 +104,8 @@ struct Archive {
         }
         books.insert(doc,at:0)
     }
-    func removeBook(_ doc:SourceDoc)throws {
-        if let path=doc.tracking?.path, var roots=categories.folders {
+    func removeBook(_ doc:SourceDoc, exclude:Bool=true)throws {
+        if exclude,let path=doc.tracking?.path, var roots=categories.folders {
             for i in roots.indices where path.hasPrefix(roots[i].path+"/"){roots[i].excluded.insert(path)}
             try storeFolders(roots)
         }
@@ -489,6 +489,7 @@ struct Chat:View {
     @ObservedObject var e:Engine
 
     @AppStorage("guide13Seen") private var seen=false
+    @State private var opened:Reference?
     @State private var guide=false
     @State private var library=false
     @FocusState private var focused:Bool
@@ -502,7 +503,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("Muse Glimmer 1.5    ·    30B    ·    本机运行").foregroundStyle(.secondary)
+            Text("客户端 1.6    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -523,9 +524,14 @@ struct Chat:View {
             if m.text.isEmpty {
                 HStack{ProgressView().controlSize(.small);Text(e.thinking ? "正在思考…":"正在准备回复…").foregroundStyle(.secondary)}
             }else{
-                Text(m.text).font(.system(size:16)).lineSpacing(5).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-                    .padding(m.user ? 14:0).background(m.user ? accent.opacity(0.11):.clear,in:RoundedRectangle(cornerRadius:16))
-                if let refs=m.references {EvidenceList(refs:refs,answer:m.text)}
+                if let refs=m.references,!refs.isEmpty {
+                    CitationText(text:m.text,refs:refs){opened=$0}
+                        .frame(maxWidth:.infinity,alignment:.leading)
+                    EvidenceList(refs:refs,answer:m.text){opened=$0}
+                } else {
+                    Text(m.text).font(.system(size:16)).lineSpacing(5).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+                        .padding(m.user ? 14:0).background(m.user ? accent.opacity(0.11):.clear,in:RoundedRectangle(cornerRadius:16))
+                }
                 if let excerpts=m.excerpts,!excerpts.isEmpty {
                     DisclosureGroup("核对原文摘录（\(excerpts.count) 条）"){
                         ScrollView {
@@ -605,6 +611,7 @@ struct Chat:View {
     var body:some View{
         NavigationSplitView{sidebar}detail:{detail}
             .frame(minWidth:860,minHeight:530)
+            .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.books.first{$0.id==ref.document}).tint(accent)}
             .sheet(isPresented:$library){LibraryPanel(e:e).tint(accent)}
             .sheet(isPresented:$guide){Guide(engine:e)}
             .task{

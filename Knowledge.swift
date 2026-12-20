@@ -77,6 +77,7 @@ struct ImportList: Sendable {
 }
 
 struct ImportReport {
+  var moved=0, removed=0
   var added=0, updated=0, duplicates=0, skipped=0
   var unavailable=false
   var failures=[String]()
@@ -119,12 +120,23 @@ struct ImportReport {
         progress("\(i+1)/\(batch.files.count) · "+item.url.lastPathComponent)
         do {
           var doc=try await withThrowingTaskGroup(of:SourceDoc.self) { group in
-            group.addTask { try SourceDoc.read(item.url) }
+            group.addTask {
+              let start=try FileTrace(item.url)
+              var value=try SourceDoc.read(item.url)
+              guard try FileTrace(item.url)==start else {throw Problem("文件正在写入，请稍后导入。")}
+              value.original=start
+              return value
+            }
             return try await group.next()!
           }
           try Task.checkCancellation()
           doc.origin=item.relative
-          if books.contains(where:{$0.title==doc.title && $0.parts==doc.parts}) {
+          if let n=books.firstIndex(where:{$0.title==doc.title && $0.parts==doc.parts}) {
+            // Reconnect legacy one-off imports without changing their category or old citations.
+            if books[n].tracking==nil && books[n].original==nil {
+              var legacy=books[n];legacy.original=doc.original
+              try shelf.save(legacy);books[n]=legacy
+            }
             result.duplicates+=1; continue
           }
           try addBook(doc,category:category)

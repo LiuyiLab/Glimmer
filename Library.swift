@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct LibraryPanel: View {
   @ObservedObject var e: Engine
   @Environment(\.dismiss) var dismiss
+  @State private var opened:Reference?
   @State private var query = ""
   @State private var pasted = ""
   @State private var selected: UUID?
@@ -49,7 +50,7 @@ struct LibraryPanel: View {
     panel.allowsMultipleSelection=true
     panel.resolvesAliases=false
     if !folder {panel.allowedContentTypes=SourceDoc.types}
-    panel.message="导入到「\(target)」"+(folder ? "，包含子目录，并在应用运行时自动同步新增和修改。":"。")
+    panel.message="导入到「\(target)」"+(folder ? "，包含子目录，自动同步新增、修改、移动和删除。移出同步范围会移除库内副本。":"。")
     guard panel.runModal() == .OK else {return}
     let urls=panel.urls
     error="";report=nil;loading=true;query=""
@@ -164,9 +165,11 @@ struct LibraryPanel: View {
           LazyVStack(alignment:.leading,spacing:8){
             ForEach(result.hits){ hit in
               VStack(alignment:.leading,spacing:6){
-                Button(hit.location){
-                  selected=hit.document;query=""
-                }.buttonStyle(.plain).foregroundStyle(accent).fontWeight(.medium)
+                HStack {
+                  Button(hit.location){opened=hit}.buttonStyle(.plain).foregroundStyle(accent).fontWeight(.medium)
+                  Spacer()
+                  Button("选中文档"){selected=hit.document;query=""}.controlSize(.small)
+                }
                 Text(hit.passage.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
               }.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
             }
@@ -246,7 +249,7 @@ struct LibraryPanel: View {
           if !report.failures.isEmpty {Button("查看失败详情"){showingReport=true}}
         }
       } else {
-        Text(e.lastSync.isEmpty ? "按问题自动选取证据，支持跨文档比较。导入文件夹后，应用运行时自动同步新增和修改。" : e.lastSync).lineLimit(1)
+        Text(e.lastSync.isEmpty ? "按问题自动选取证据，支持跨文档比较。点击出处查看原文。关联目录内的增删、改名和移动会自动同步。" : e.lastSync).lineLimit(1)
           .font(.caption).foregroundStyle(.secondary)
       }
     }.padding(20).frame(width:802,height:520).interactiveDismissDisabled(loading)
@@ -260,6 +263,7 @@ struct LibraryPanel: View {
           result=found;searching=false
         } catch {if !Task.isCancelled {searching=false;self.error=error.localizedDescription}}
       }
+      .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.books.first{$0.id==ref.document}).tint(accent)}
       .sheet(isPresented:$manageSync){ FolderManager(e:e).tint(accent) }
       .sheet(isPresented:$showingReport){
         VStack(alignment:.leading) {
@@ -296,6 +300,7 @@ struct LibraryPanel: View {
 struct EvidenceList: View {
   let refs:[Reference]
   let answer:String
+  let open:(Reference)->Void
   @ViewBuilder func row(_ ref:Reference) -> some View {
     DisclosureGroup {
       ScrollView {
@@ -303,14 +308,19 @@ struct EvidenceList: View {
           .fixedSize(horizontal:false,vertical:true).padding(6)
       }.frame(maxHeight:165)
     } label: {
-      Text(ref.location).font(.callout).foregroundStyle(accent).fixedSize(horizontal:false,vertical:true)
+      Button{open(ref)} label:{
+        HStack(spacing:5) {
+          Text(ref.location).fixedSize(horizontal:false,vertical:true)
+          Image(systemName:"arrow.up.right.square").imageScale(.small)
+        }
+      }.buttonStyle(.plain).font(.callout).foregroundStyle(accent).help("打开原文件并定位引用")
     }
   }
   var body:some View {
     let cited=refs.filter{answer.contains("[\($0.id)]")}
     let extra=refs.filter{!answer.contains("[\($0.id)]")}
     VStack(alignment:.leading,spacing:7) {
-      Text(cited.isEmpty ? "检索原文 · 回答未标注对应段落" : "原文出处 · 引用 \(cited.count) 段 · 点开核对")
+      Text(cited.isEmpty ? "检索原文 · 回答未标注对应段落" : "原文出处 · 引用 \(cited.count) 段 · 点出处打开原件，点箭头看摘录")
         .font(.caption).foregroundStyle(.secondary)
       ForEach(cited.prefix(6)){row($0)}
       if cited.count>6 {

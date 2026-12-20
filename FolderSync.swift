@@ -6,6 +6,7 @@ struct LinkedFolder: Codable, Identifiable, Equatable, Sendable {
   var id=UUID()
   var path:String
   var category:String
+  var identity:String?
   var paused=false
   var excluded=Set<String>()
   var title:String { URL(fileURLWithPath:path).lastPathComponent }
@@ -14,6 +15,11 @@ struct LinkedFolder: Codable, Identifiable, Equatable, Sendable {
 struct FileTrace:Codable, Equatable, Sendable {
   let path:String
   let stamp:String
+  var birth:String?
+  var key:String {stamp.split(separator:":").prefix(2).joined(separator:":")}
+  func sameFile(_ other:FileTrace)->Bool {
+    key==other.key && (birth==nil || other.birth==nil || birth==other.birth)
+  }
 
   init(_ url:URL) throws {
     path=url.standardizedFileURL.path
@@ -22,6 +28,7 @@ struct FileTrace:Codable, Equatable, Sendable {
           url.resolvingSymlinksInPath().standardizedFileURL.path==path else {
       throw Problem("文件不可用或路径已改变。")
     }
+    birth="\(info.st_birthtimespec.tv_sec):\(info.st_birthtimespec.tv_nsec)"
     stamp="\(info.st_dev):\(info.st_ino):\(info.st_size):\(info.st_mtimespec.tv_sec):\(info.st_mtimespec.tv_nsec):\(info.st_ctimespec.tv_sec):\(info.st_ctimespec.tv_nsec)"
   }
 }
@@ -57,20 +64,16 @@ struct FileTrace:Codable, Equatable, Sendable {
     guard !syncing,libraryError.isEmpty,let roots=categories.folders,roots.contains(where:{!$0.paused}) else {return}
     syncing=true
     defer {syncing=false}
-    for folder in roots where !folder.paused {
-      if Task.isCancelled {break}
-      let report=await scanLinked(folder,manual:false){_ in}
-      displaySync(report,folder)
-    }
+    _=await reconcile(roots.filter{!$0.paused},manual:false){_ in}
   }
 
   private func displaySync(_ report:ImportReport,_ root:LinkedFolder) {
     let time=Date().formatted(date:.omitted,time:.standard)
     let state=report.failures.isEmpty ?
-      "已检查 \(time) · 新增 \(report.added) · 更新 \(report.updated)" :
+      "已检查 \(time) · 新增 \(report.added) · 更新 \(report.updated) · 移动或改名 \(report.moved) · 移除 \(report.removed)" :
       "检查异常 \(time) · "+report.failures[0]
     folderStatus[root.id]=state
-    if report.added+report.updated>0 || !report.failures.isEmpty {
+    if report.added+report.updated+report.moved+report.removed>0 || !report.failures.isEmpty {
       lastSync=root.title+" · "+state
     }
   }
@@ -87,9 +90,11 @@ struct FileTrace:Codable, Equatable, Sendable {
       do {
         let path=url.resolvingSymlinksInPath().standardizedFileURL.path
         let roots=categories.folders ?? []
-        let root=roots.first{$0.path==path} ?? LinkedFolder(path:path,category:category)
+        var root=roots.first{$0.path==path} ?? LinkedFolder(path:path,category:category)
         let isNew = !roots.contains{$0.id==root.id}
-        let batch=await scanLinked(root,manual:true,progress:progress)
+        if root.identity==nil {root.identity=try LinkedFolder.identifier(path)}
+        let batch=await reconcile([root],manual:true,progress:progress)[root.id] ?? ImportReport()
+        report.moved+=batch.moved
         report.added+=batch.added;report.updated+=batch.updated;report.skipped+=batch.skipped
         report.duplicates+=batch.duplicates;report.failures+=batch.failures
         if batch.stopped {report.stopped=true;break}
@@ -102,78 +107,172 @@ struct FileTrace:Codable, Equatable, Sendable {
     return report
   }
 
-  private func scanLinked(_ root:LinkedFolder,manual:Bool,progress:(String)->Void) async -> ImportReport {
-    var report=ImportReport()
-    let directory=URL(fileURLWithPath:root.path,isDirectory:true)
-    do {
-      progress("正在检查「"+root.title+"」及其子目录…")
-      let known=Dictionary(books.compactMap { doc -> (String,FileTrace)? in
-        guard let file=doc.tracking else{return nil}
-        return (file.path,file)
-      },uniquingKeysWith:{a,_ in a})
-      let batch=try await withThrowingTaskGroup(of:ImportList.self) { group in
-        group.addTask {
-          let flags=try directory.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
-          guard flags.isDirectory==true,flags.isSymbolicLink != true,
-                directory.resolvingSymlinksInPath().standardizedFileURL.path==root.path else {
-            throw Problem("目录不可用或路径已改变。")
-          }
-          var batch=try ImportList.scan([directory],folders:true)
-          var changed=[ImportList.Entry]()
-          for file in batch.files {
-            try Task.checkCancellation()
-            if root.excluded.contains(file.url.standardizedFileURL.path) {batch.skipped+=1;continue}
-            if !manual,let prior=known[file.url.standardizedFileURL.path],prior == (try? FileTrace(file.url)) {continue}
-            changed.append(file)
-          }
-          batch.files=changed
-          return batch
-        }
-        return try await group.next()!
-      }
-      report.skipped=batch.skipped;report.failures=batch.failures
-      if batch.files.isEmpty && !batch.failures.isEmpty {report.unavailable=true}
-      for (i,item) in batch.files.enumerated() {
-        try Task.checkCancellation()
-        progress("\(i+1)/\(batch.files.count) · "+item.url.lastPathComponent)
-        do {
-          let prior=books.first{$0.tracking?.path==item.url.standardizedFileURL.path}
-          let fresh=try await withThrowingTaskGroup(of:SourceDoc?.self) { group in
-            group.addTask {
-              let start=try FileTrace(item.url)
-              if start==prior?.tracking {return nil}
-              var doc=try SourceDoc.read(item.url)
-              try Task.checkCancellation()
-              guard try FileTrace(item.url)==start else {throw Problem("文件正在写入，下次再试。")}
-              doc.origin=item.relative
-              doc.tracking=start
-              return doc
-            }
-            return try await group.next()!
-          }
-          try Task.checkCancellation()
-          guard var doc=fresh else {report.duplicates+=1;continue}
-          let old=prior ?? books.first{$0.tracking==nil && $0.origin==item.relative && $0.parts==doc.parts}
-          if let old,let index=books.firstIndex(where:{$0.id==old.id}) {
-            doc.id=old.id
-            try shelf.save(doc)
-            books[index]=doc
-            if source?.id==old.id {source=doc}
-            if old.parts==doc.parts {report.duplicates+=1} else {report.updated+=1}
-          } else {
-            if books.contains(where:{$0.title==doc.title && $0.parts==doc.parts}) {report.duplicates+=1;continue}
-            try addBook(doc,category:root.category)
-            report.added+=1
-          }
-        } catch is CancellationError {throw CancellationError()}
-        catch {report.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription)}
-      }
-    } catch is CancellationError {report.stopped=true}
-    catch {
-      report.unavailable=true
-      report.failures.append("目录不可用，保留上次内容。"+error.localizedDescription)
+  // Inventory every active root before removing anything. A file may have
+  // crossed root boundaries, or its previous name may already be in use.
+  private func reconcile(_ roots:[LinkedFolder],manual:Bool,progress:(String)->Void) async -> [UUID:ImportReport] {
+    var reports=Dictionary(uniqueKeysWithValues:roots.map{($0.id,ImportReport())})
+    var snapshots=[UUID:Inventory]()
+    let before=books
+    let all=(categories.folders ?? [])+roots
+    func owner(_ doc:SourceDoc)->LinkedFolder? {
+      guard let path=doc.tracking?.path else {return nil}
+      if let id=doc.folderID,let linked=all.first(where:{$0.id==id}) {return linked}
+      return all.filter{path.hasPrefix($0.path+"/")}.max{$0.path.count<$1.path.count}
     }
-    return report
+    for root in roots {
+      if Task.isCancelled {reports[root.id]?.stopped=true;break}
+      progress("正在检查「"+root.title+"」及其子目录…")
+      do {
+        let snapshot=try await withThrowingTaskGroup(of:Inventory.self) { group in
+          group.addTask {try Inventory(root)}
+          return try await group.next()!
+        }
+        if root.identity==nil,var links=categories.folders,let index=links.firstIndex(where:{$0.id==root.id}) {
+          links[index].identity=snapshot.identity
+          try storeFolders(links)
+        }
+        reports[root.id]?.skipped=snapshot.skipped
+        reports[root.id]?.failures=snapshot.failures
+        snapshots[root.id]=snapshot
+      } catch is CancellationError {reports[root.id]?.stopped=true;return reports}
+      catch {
+        reports[root.id]?.unavailable=true
+        reports[root.id]?.failures=["目录不可用，保留上次内容。"+error.localizedDescription]
+      }
+    }
+    var seen=Set<String>()
+    let entries=roots.sorted{$0.path.count>$1.path.count}.flatMap{snapshots[$0.id]?.files ?? []}.filter{seen.insert($0.trace.path).inserted}
+    let managed=before.filter { doc in
+      guard let folder=owner(doc) else {return false}
+      return snapshots[folder.id] != nil
+    }
+    let byPath=Dictionary(grouping:managed,by:{$0.tracking!.path})
+    let byKey=Dictionary(grouping:managed,by:{$0.tracking!.key})
+    var claimed=Set<UUID>(),prior=[String:SourceDoc]()
+    func bind(_ entry:Inventory.File,_ doc:SourceDoc?) {
+      guard prior[entry.trace.path]==nil,let doc,claimed.insert(doc.id).inserted else {return}
+      prior[entry.trace.path]=doc
+    }
+    for entry in entries {
+      bind(entry,byPath[entry.trace.path]?.first{$0.tracking!.sameFile(entry.trace)})
+    }
+    for entry in entries {
+      bind(entry,byKey[entry.trace.key]?.first{!claimed.contains($0.id) && $0.tracking!.sameFile(entry.trace)})
+    }
+    for entry in entries {bind(entry,byPath[entry.trace.path]?.first)}
+    // Cross-volume moves may change identity. Reuse only a unique, identical
+    // extracted document whose original path has actually disappeared.
+    let missing=managed.filter {doc in
+      !claimed.contains(doc.id) && !seen.contains(doc.tracking!.path) && Inventory.absent(doc.tracking!.path)
+    }
+    for (i,item) in entries.enumerated() {
+      let root=item.root,trace=item.trace
+      if Task.isCancelled {reports[root.id]?.stopped=true;return reports}
+      let old=prior[trace.path]
+      if old?.tracking==trace {
+        if manual {reports[root.id]?.duplicates+=1}
+        continue
+      }
+      progress("\(i+1)/\(entries.count) · "+item.url.lastPathComponent)
+      do {
+        var doc=try await withThrowingTaskGroup(of:SourceDoc.self) { group in
+          group.addTask {
+            guard try FileTrace(item.url)==trace else {throw Problem("文件已变化，下次再试。")}
+            var result=try SourceDoc.read(item.url)
+            try Task.checkCancellation()
+            guard try FileTrace(item.url)==trace else {throw Problem("文件正在写入，下次再试。")}
+            result.tracking=trace;result.folderID=root.id;result.origin=item.relative
+            return result
+          }
+          return try await group.next()!
+        }
+        try Task.checkCancellation()
+        let candidates=old==nil ? missing.filter{!claimed.contains($0.id) && $0.parts==doc.parts} : []
+        let match=old ?? (candidates.count==1 ? candidates.first:nil)
+          ?? books.first{$0.tracking==nil && $0.original==nil && $0.origin==item.relative && $0.parts==doc.parts}
+        if let match,let index=books.firstIndex(where:{$0.id==match.id}) {
+          claimed.insert(match.id)
+          doc.id=match.id
+          try shelf.save(doc)
+          books[index]=doc
+          if source?.id==match.id {source=doc}
+          if let previous=match.tracking,previous.path != trace.path {reports[root.id]?.moved+=1}
+          else if match.parts==doc.parts {reports[root.id]?.duplicates+=1}
+          if match.parts != doc.parts {reports[root.id]?.updated+=1}
+        } else {
+          if books.contains(where:{$0.title==doc.title && $0.parts==doc.parts && !missing.contains($0)}) {
+            reports[root.id]?.duplicates+=1;continue
+          }
+          try addBook(doc,category:root.category)
+          reports[root.id]?.added+=1
+        }
+      } catch is CancellationError {reports[root.id]?.stopped=true;return reports}
+      catch {
+        reports[root.id]?.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription)
+      }
+    }
+    // Only scheduled/full refreshes may retire entries. Never infer deletion
+    // from an unreadable directory, a filtered entry or a changed mount.
+    if !manual && !Task.isCancelled {
+      for doc in missing where !claimed.contains(doc.id) {
+        guard let root=owner(doc),let snapshot=snapshots[root.id],snapshot.failures.isEmpty,
+              let file=doc.tracking, Inventory.absent(file.path),
+              (try? LinkedFolder.identifier(root.path))==snapshot.identity,
+              books.contains(doc), !Task.isCancelled else {continue}
+        do {
+          try removeBook(doc,exclude:false)
+          reports[root.id]?.removed+=1
+        } catch {reports[root.id]?.failures.append(error.localizedDescription)}
+      }
+    }
+    for root in roots {if let report=reports[root.id] {displaySync(report,root)}}
+    return reports
+  }
+}
+
+extension LinkedFolder {
+  static func identifier(_ path:String)throws->String {
+    let u=URL(fileURLWithPath:path,isDirectory:true)
+    var st=stat()
+    guard lstat(path,&st)==0, (st.st_mode & S_IFMT)==S_IFDIR,
+          u.resolvingSymlinksInPath().standardizedFileURL.path==path else {
+      throw Problem("无法确认原目录。")
+    }
+    let volume=try u.resourceValues(forKeys:[.volumeUUIDStringKey]).volumeUUIDString ?? String(st.st_dev)
+    return "\(volume):\(st.st_ino):\(st.st_birthtimespec.tv_sec):\(st.st_birthtimespec.tv_nsec)"
+  }
+}
+
+private struct Inventory:Sendable {
+  struct File:Sendable {
+    let root:LinkedFolder
+    let url:URL
+    let relative:String?
+    let trace:FileTrace
+  }
+  var files=[File]()
+  let identity:String
+  var skipped:Int
+  var failures:[String]
+  static func absent(_ path:String)->Bool {
+    var st=stat()
+    return lstat(path,&st) != 0 && errno==ENOENT
+  }
+  init(_ root:LinkedFolder)throws {
+    identity=try LinkedFolder.identifier(root.path)
+    guard root.identity==nil || root.identity==identity else {
+      throw Problem("同名目录已更换，请确认后重新关联。")
+    }
+    let batch=try ImportList.scan([URL(fileURLWithPath:root.path,isDirectory:true)],folders:true)
+    skipped=batch.skipped;failures=batch.failures
+    for item in batch.files {
+      try Task.checkCancellation()
+      if root.excluded.contains(item.url.standardizedFileURL.path) {skipped+=1;continue}
+      do {
+        files.append(File(root:root,url:item.url,relative:item.relative,trace:try FileTrace(item.url)))
+      } catch {failures.append(error.localizedDescription)}
+    }
+    guard try LinkedFolder.identifier(root.path)==identity else {throw Problem("目录已改变。")}
   }
 }
 
@@ -191,7 +290,7 @@ struct FolderManager: View {
         Button("立即检查"){Task{await e.refreshFolders()}}.disabled(e.syncing || (e.categories.folders ?? []).allSatisfy(\.paused))
         Button("完成"){dismiss()}
       }
-      Text("应用打开时每 30 秒检查新增和修改，启动时补查。原件删除或目录不可用时，已入库的内容仍会保留。")
+      Text("运行时约每 30 秒检查一次，启动时补查。改名或移动会更新路径。删除文件或移出同步范围会移除库内副本，历史引用仍保留。")
         .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
       ScrollView {
         LazyVStack(alignment:.leading,spacing:10) {
@@ -222,7 +321,7 @@ struct FolderManager: View {
         }
       }
       if !error.isEmpty {Text(error).foregroundStyle(.orange)}
-      Text("暂停或解除同步都不会删除资料。已移动的文档保留原分类，新文件进入文件夹所关联的分类。").font(.caption).foregroundStyle(.secondary)
+      Text("目录不可用时保留资料。暂停或解除同步不会删除资料，知识库不会修改原文件。").font(.caption).foregroundStyle(.secondary)
     }.padding(20).frame(width:600,height:385)
     .alert("解除此文件夹的同步？",isPresented:Binding(get:{removal != nil},set:{if !$0{removal=nil}}),presenting:removal){root in
       Button("取消",role:.cancel){}
