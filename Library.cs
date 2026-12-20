@@ -67,7 +67,7 @@ static class Reader
     }
     static string Jpeg(Stream input,int width){
         var encoder=new JpegBitmapEncoder{QualityLevel=86};
-        encoder.Frames.Add(BitmapFrame.Create(Bitmap(input,width)));
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(Bitmap(input,width)));
         using var ms=new MemoryStream();encoder.Save(ms);
         return "data:image/jpeg;base64,"+Convert.ToBase64String(ms.ToArray());
     }
@@ -105,7 +105,7 @@ static class Reader
                         pdf??=await PdfDocument.LoadFromFileAsync(await StorageFile.GetFileFromPathAsync(file));
                         using var page=pdf.GetPage(i);
                         using var s=await Raster(page,2450);
-                        var decoder=await BitmapDecoder.CreateAsync(s);
+                        var decoder=await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(s);
                         using var bitmap=await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Premultiplied);
                         var lines=(await ocr.RecognizeAsync(bitmap)).Lines;
                         var seen=Regex.Replace(string.Join("\n",lines.Select(l=>l.Text)),@"(?<=[\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])","");
@@ -146,7 +146,7 @@ class Library
         var info=new FileInfo(path);return $"{info.Length}/{info.LastWriteTimeUtc.Ticks}";
     }
     public static IEnumerable<string> Files(string dir){
-        var opts=new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.Hidden|FileAttributes.System};
+        var opts=new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=System.IO.FileAttributes.ReparsePoint|System.IO.FileAttributes.Hidden|System.IO.FileAttributes.System};
         return Directory.EnumerateFiles(dir,"*",opts).Where(f=>Reader.Supported(f)&&!Path.GetFileName(f).StartsWith("~$"));
     }
     public async Task Refresh(Root[] roots,bool deep,CancellationToken ct){
