@@ -1,0 +1,32 @@
+name: macOS arm64
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'macos/**'
+      - 'privacy*'
+      - '.github/workflows/macos.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check private data in both client histories
+        run: python3 privacy_scan.py --history
+      - name: Prepare the offline documentation tool
+        run: command -v pandoc || brew install pandoc
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+      - name: Test, sign and verify disk image
+        working-directory: macos
+        run: |
+          ./build.sh
+          cd dist
+          shasum -a 256 -c SHA256SUMS

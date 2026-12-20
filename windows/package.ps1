@@ -1,10 +1,10 @@
 $ErrorActionPreference = 'Stop'
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out/package
 if ($LASTEXITCODE) { throw 'Publish failed' }
-Copy-Item LICENSE, NOTICE.md out/package/
+Copy-Item ../LICENSE, NOTICE.md out/package/
 python guide.py
 if ($LASTEXITCODE) { throw 'Guide generation failed' }
-python privacy_scan.py --package out/package
+python ../privacy_scan.py --package windows/out/package
 if ($LASTEXITCODE) { throw 'Blocked package' }
 $compiler = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 & $compiler /Qp install.iss
@@ -30,5 +30,5 @@ Copy-Item package/Guide.html release/Muse-Glimmer-1.6-Windows-Guide.html
 Get-ChildItem release -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash.ToLower(),$_.Name } | Set-Content SHA256SUMS -Encoding ascii
 Move-Item SHA256SUMS release/
 Pop-Location
-python privacy_scan.py --package out/release
+python ../privacy_scan.py --package windows/out/release
 if ($LASTEXITCODE) {throw 'Blocked distribution'}

@@ -4,7 +4,7 @@
 
 ## 1　安装应用
 
-在 [GitHub 发布页](https://github.com/LiuyiLab/Muse-Glimmer-Windows/releases/tag/v1.6) 点击 **Muse-Glimmer-1.6-Windows-x64-Setup.exe**。打开「下载」文件夹，双击安装包，点击「安装」，完成后打开 Muse Glimmer。以后可以双击桌面图标。
+在 [GitHub 发布页](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.0) 点击 **Muse-Glimmer-1.6-Windows-x64-Setup.exe**。打开「下载」文件夹，双击安装包，点击「安装」，完成后打开 Muse Glimmer。以后可以双击桌面图标。
 
 这是未经商业代码签名的预览版。如果系统或单位策略阻止安装，请停止并核实来源，不要关闭安全防护。安装包已包含桌面运行环境，模型与推理引擎在下一步单独下载。
 

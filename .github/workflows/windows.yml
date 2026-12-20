@@ -3,21 +3,31 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      prepare_draft:
+        description: "Stage Windows files for the joint v1.6.0 release"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
   windows:
     runs-on: windows-2025
     timeout-minutes: 24
+    defaults:
+      run:
+        working-directory: windows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - name: Check source, attachments and commit identities
+        working-directory: .
         run: |
           python privacy_scan.py --history
           if ($LASTEXITCODE) { exit 1 }
@@ -27,29 +37,29 @@ jobs:
       - name: Compile client
         run: dotnet build -c Release -o out/build
       - name: Exercise downloader, files and actual inference
-        working-directory: out
+        working-directory: windows/out
         run: |
           $p = Start-Process build\MuseGlimmer.exe -ArgumentList '--check' -PassThru -Wait
           Get-Content checks.txt
           exit $p.ExitCode
       - name: Render privacy-safe desktop previews
-        working-directory: out
+        working-directory: windows/out
         run: |
           $p = Start-Process build\MuseGlimmer.exe -ArgumentList '--preview' -PassThru -Wait
           if ($p.ExitCode) { Get-Content preview-error.txt; throw 'Failed to render' }
           if ((Get-ChildItem shots/*.png).Count -ne 4) { throw 'Missing screens' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: screenshots
-          path: out/shots/*.png
+          path: windows/out/shots/*.png
           retention-days: 2
       - name: Build self-contained installer and test installed client
         run: ./package.ps1
       - name: Save tested distribution as a draft
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: inputs.prepare_draft && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -eu
-          gh release create v1.6 out/release/* --draft --prerelease --target "$GITHUB_SHA" --title 'Muse Glimmer 1.6 · Windows x64 预览版' --notes-file docs/release.md
+          gh release create v1.6.0 out/release/*.exe out/release/*.html --draft --target "$GITHUB_SHA" --title 'Muse Glimmer 1.6 · macOS 和 Windows' --notes-file ../docs/release.md

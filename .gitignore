@@ -14,3 +14,5 @@ shots/
 .privacy-local
 .env*
 __pycache__/
+
+dist/

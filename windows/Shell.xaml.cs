@@ -108,7 +108,7 @@ public partial class Shell : Window
     }
     void Help(object s,RoutedEventArgs e){
         var local=Path.Combine(AppContext.BaseDirectory,"Guide.html");
-        Open(File.Exists(local)?local:"https://github.com/LiuyiLab/Muse-Glimmer-Windows");
+        Open(File.Exists(local)?local:"https://github.com/LiuyiLab/Muse-Glimmer");
     }
     void Open(string path){try{Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception ex){Warn(ex.Message);}}
     void License(object s,RoutedEventArgs e)=>Open("https://huggingface.co/meta-models/"+Engine.Model+(Group=="bf16"?"":"-"+Group.ToUpperInvariant()));

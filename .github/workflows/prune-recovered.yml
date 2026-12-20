@@ -1,7 +1,7 @@
 name: Prune resolved test failures
 on:
   workflow_run:
-    workflows: ["Windows x64"]
+    workflows: ["Windows x64", "macOS arm64"]
     types: [completed]
   workflow_dispatch:
   # Weekly fallback for new workflow names and missed notifications.

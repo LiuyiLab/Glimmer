@@ -1,19 +1,28 @@
-## Windows x64 首个预览版
+## 一次发布，按系统选择安装包
 
-适用于支持 AVX2 的 Windows 10 2004 及以上 x64 电脑。建议 Windows 11、32 GB 内存、模型盘留出 23 GB。
+客户端版本为 1.6，本次统一发布的标签为 v1.6.0。已有 Mac 版或 Windows 预览版的用户可以继续使用，无需迁移模型。**只下载自己电脑对应的一个安装包。**
 
-**[下载安装程序 EXE](https://github.com/LiuyiLab/Muse-Glimmer-Windows/releases/download/v1.6/Muse-Glimmer-1.6-Windows-x64-Setup.exe)**　·　[离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer-Windows/releases/download/v1.6/Muse-Glimmer-1.6-Windows-Guide.html)　·　[校验文件](https://github.com/LiuyiLab/Muse-Glimmer-Windows/releases/download/v1.6/SHA256SUMS)
+| 电脑 | 安装程序 | 图文说明 |
+| --- | --- | --- |
+| Apple 芯片 Mac · macOS 14+ | **[下载 Mac 版 DMG](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-arm64.dmg)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-Guide.html) |
+| Windows 10 2004+ · x64、AVX2 | **[下载 Windows 预览版 EXE](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-Windows-x64-Setup.exe)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-Windows-Guide.html) |
 
-1. 双击 EXE，点击「安装」，完成后打开客户端。安装包自带桌面运行环境，未做商业代码签名。
-2. 进入「模型与环境」，建议保留 GGUF 4bit 和 CPU。选好目录，阅读并同意上游条款后点「开始下载」。标准组件约 17.4 GB，已有相同文件可校验复用。
-3. 校验成功后点「连接模型」，看到绿色「本地就绪」即可对话。点「附件」阅读文档，或在「个人知识库」导入文件夹。
+建议 32 GB 以上内存，模型盘留出 23 GB。标准 GGUF 模型和组件约 17.4 GB，客户端安装后按需下载。[查看校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/SHA256SUMS)
 
-![模型与环境示例](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer-Windows/v1.6/docs/setup.png)
+### 在 Mac 上安装
 
-**多份文档一起问**　按文件夹归类，自动同步目录变化，跨文档检索和回答。点击回答下方的资料编号定位 PDF 页或文字段落。
+打开 DMG，将 Muse Glimmer 拖进「应用程序」。启动后打开「模型与下载」，选 GGUF 4bit，阅读并同意许可后开始下载。完成后点击「连接模型」。本版未经 Apple 公证。[Mac 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v1.6.0/macos/README.md)
 
-![点击编号查看出处，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer-Windows/v1.6/docs/answer.png)
+<img src="https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v1.6.0/macos/docs/images/first-run.png" width="530" alt="Mac 模型下载向导">
 
-[完整使用步骤和常见问题](https://github.com/LiuyiLab/Muse-Glimmer-Windows/blob/v1.6/docs/guide.md) · [模型与许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)
+### 在 Windows 上安装
 
-**验证范围**　Windows 自动构建、安装和小型 GGUF 实际推理测试。完整 30B 在用户电脑上的速度、内存占用、视觉与视频推理尚待实机验证。Vulkan 和 DFlash 为实验选项。扫描页识别与视频解码依赖系统组件。图中对话为演示资料。请核对重要结论。
+双击 Setup.exe，点击「安装」，从桌面打开客户端。在「模型与环境」选 GGUF，建议首次使用 CPU。已有权重可选择原目录，下载补齐后连接模型。安装程序未经商业代码签名。[Windows 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v1.6.0/windows/docs/guide.md)
+
+![Windows 模型下载向导](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v1.6.0/windows/docs/setup.png)
+
+### 试试跨文档问答
+
+导入资料文件夹，选取分类，提问「对比各份资料的结论并列出出处」。点击回答下方的编号打开 PDF 页或文字段落，回到原文核对。两端均支持本地对话、文档与图片、视频抽帧和知识库同步。[观看 Mac 上的完整演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)
+
+Windows 自动测试使用小型 GGUF 验证推理。完整 30B 在 Windows 实体电脑上的性能、视觉和显卡兼容性仍待验证。两端的聊天记录和知识库各自保存在本地，未启用跨设备同步。
