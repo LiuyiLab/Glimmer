@@ -1,2 +1,6 @@
 dist/
 .DS_Store
+
+.privacy-local
+.env*
+__pycache__/

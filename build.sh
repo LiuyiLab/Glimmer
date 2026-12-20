@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+python3 privacy_scan.py
 out="$PWD/dist"
 mkdir -p "$out"
 stage=$(mktemp -d "$out/stage.XXXXXX")
@@ -18,6 +19,7 @@ compile -D TEST HistoryTests.swift -o "$out/tests"
 compile -O -o "$app/Contents/MacOS/MuseGlimmer"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
+python3 privacy_scan.py --package "$stage"
 cd "$out"
 file=Muse-Glimmer-1.6-arm64.dmg
 hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.6" -format UDZO "$file"
