@@ -1,0 +1,155 @@
+using Microsoft.Win32;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
+namespace Muse;
+public partial class Shell : Window
+{
+    readonly Store db;
+    readonly Engine engine=new();
+    readonly Library lib=new();
+    readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(60)};
+    CancellationTokenSource? task;
+    ThreadLog current;
+    string? attachment;
+    bool initialized,closing,preview;
+    readonly int ram=(int)Math.Round(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes/1073741824.0);
+    static Brush ColorOf(string color)=>(Brush)new BrushConverter().ConvertFromString(color)!;
+    static string GB(long bytes)=>$"{bytes/1e9:0.0} GB";
+    static readonly string[] groups=["gguf","int4","bf16"];
+    string Group=>groups[Math.Max(0,Edition.SelectedIndex)];
+    Asset[] Plan=>Asset.Select(Group,db.Fast,db.Gpu);
+    internal Shell(Store state,bool demo=false){
+        db=state;preview=demo;current=db.Chats[0];
+        InitializeComponent();
+        Fast.IsChecked=db.Fast; GPU.IsChecked=db.Gpu;
+        initialized=true;UpdateHistory();RenderChat();RenderLibrary();Inspect();Navigate(Setup);
+        if(preview)return;
+        timer.Tick+=async (_,_)=>{if(task==null && db.Roots.Count!=0)await Sync(false);};
+        Loaded+=async (_,_)=>{timer.Start();if(db.Roots.Count>0)await Sync(false);};
+        Closing+=(_,e)=>{
+            if(task!=null){e.Cancel=true;closing=true;task.Cancel();return;}
+            try{db.Save();}catch(Exception ex){e.Cancel=true;Warn(ex.Message);return;}
+            timer.Stop();engine.Dispose();CleanSession();
+        };
+        CleanSession();
+    }
+    static void CleanSession(){
+        var dir=Path.Combine(Store.Home,"engine");
+        if(!Directory.Exists(dir))return;
+        foreach(var s in Directory.EnumerateDirectories(dir,"session-*")){
+            if(!Guid.TryParseExact(Path.GetFileName(s)[8..],"N",out _))continue;
+            try{if(!File.GetAttributes(s).HasFlag(FileAttributes.ReparsePoint)) Directory.Delete(s,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+    }
+    void Warn(string msg)=>MessageBox.Show(this,msg,"Muse Glimmer",MessageBoxButton.OK,MessageBoxImage.Information);
+    void Navigate(UIElement panel){
+        foreach(var pair in new (UIElement page,Button btn)[]{(Chat,ChatNav),(Setup,SetupNav),(LibraryView,LibNav)}){
+            bool show=pair.page==panel;
+            pair.page.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+            pair.btn.Background=show?ColorOf("#E1E7FC"):Brushes.Transparent;
+            pair.btn.FontWeight=show?FontWeights.SemiBold:FontWeights.Normal;
+        }
+    }
+    void ChatView(object sender,RoutedEventArgs e)=>Navigate(Chat);
+    void LibView(object sender,RoutedEventArgs e)=>Navigate(LibraryView);
+    void SetupView(object sender,RoutedEventArgs e)=>Navigate(Setup);
+    void Cancel(object sender,RoutedEventArgs e)=>task?.Cancel();
+    void Note(string s){ if(!closing)WorkNote.Text=s; }
+    async Task Run(string title,Func<CancellationToken,Task> action,bool download=false){
+        if(task!=null){Warn("当前任务进行中，请等待完成或先停止。");return;}
+        using var cts=new CancellationTokenSource();task=cts;
+        WorkBar.Visibility=Visibility.Visible;
+        Abort.Content=download?"暂停":"停止";Meter.IsIndeterminate=!download;Meter.Value=0;
+        History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=AddDir.IsEnabled=false;
+        Note(title);
+        try{await action(cts.Token);}
+        catch(OperationCanceledException){if(!closing)Status.Text=download?"已暂停，可续传":"任务已停止";}
+        catch(Exception ex){if(!closing)Warn(ex.Message);}
+        finally{
+            WorkBar.Visibility=Visibility.Collapsed;task=null;
+            History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=AddDir.IsEnabled=true;
+            Inspect();
+            if(closing) Close();
+        }
+    }
+    bool Supported=>OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)&&RuntimeInformation.OSArchitecture==Architecture.X64 && System.Runtime.Intrinsics.X86.Avx2.IsSupported && ram>=20;
+    bool Complete=>Asset.Select("gguf",db.Fast,db.Gpu).All(a=>File.Exists(a.Target(db.Folder)) && new FileInfo(a.Target(db.Folder)).Length==a.Bytes);
+    void Inspect(){
+        if(!initialized)return;
+        var set=Plan;
+        long total=set.Sum(x=>x.Bytes),left=set.Sum(x=>x.Remaining(db.Folder));
+        string storage="空间待检测";
+        try{storage=GB(new DriveInfo(Path.GetPathRoot(db.Folder)!).AvailableFreeSpace)+" 可用";}catch{}
+        Machine.Text=preview?"Windows x64    ·    设备与空间检测示例":$"Windows {RuntimeInformation.OSArchitecture}    ·    {ram} GB 内存    ·    {storage}";
+        Advice.Text=preview?"推荐 GGUF 4bit，先用 CPU 连接。首次完整下载建议预留 23 GB。":
+            !Supported?"需要 Windows 10 2004 或更新版、x64、AVX2、至少 20 GB 内存。当前配置不支持直接加载。":
+            ram<32?"内存偏紧。推荐 GGUF 标准版，关闭 DFlash，先退出其他大型应用。":"推荐 GGUF 4bit，先用 CPU 连接。独立显卡可尝试 Vulkan，速度取决于驱动和显存。";
+        Location.Text=preview?"模型文件夹  /  Muse-Glimmer-1.5-30B-GGUF":db.Folder;
+        Options.Visibility=Group=="gguf"?Visibility.Visible:Visibility.Collapsed;
+        SizeInfo.Text=preview?"完整下载约 17.4 GB，包含 Windows CPU 引擎和视觉组件。":$"完整大小 {GB(total)}   ·   待下载 {GB(left)}   ·   "+(Group=="gguf"?(Complete?"组件已找到，连接时校验":"同步下载 Windows 引擎"):"仅下载权重与配套文件");
+        Download.Content=left==0?"校验文件":left<total?"继续下载":"开始下载";
+        Download.IsEnabled=Consent.IsChecked==true;
+        LoadModel.IsEnabled=Group=="gguf"&&Complete&&Supported&&!engine.Ready;
+        Status.Text=engine.Ready?"本地就绪":Complete?"组件已找到":"等待配置";
+        Light.Fill=ColorOf(engine.Ready?"#18A77A":"#E1A054");
+        Connection.Content=engine.Ready?"断开连接":"连接模型";
+        GPU.IsEnabled=Fast.IsEnabled=!engine.Ready;
+    }
+    void ChangeEdition(object s,SelectionChangedEventArgs e){if(initialized){Consent.IsChecked=false;Inspect();}}
+    void ChangeConsent(object s,RoutedEventArgs e)=>Inspect();
+    void OptionsChanged(object s,RoutedEventArgs e){
+        db.Gpu=GPU.IsChecked==true;db.Fast=Fast.IsChecked==true;Inspect();
+    }
+    void Recheck(object s,RoutedEventArgs e)=>Inspect();
+    void ChooseFolder(object s,RoutedEventArgs e){
+        if(engine.Ready){Warn("请先断开当前模型。");return;}
+        var picker=new OpenFolderDialog{Title="选择保存模型或已有 GGUF 文件的文件夹"};
+        if(picker.ShowDialog(this)==true){db.Folder=picker.FolderName;db.Save();Inspect();}
+    }
+    void Help(object s,RoutedEventArgs e){
+        var local=Path.Combine(AppContext.BaseDirectory,"Guide.html");
+        Open(File.Exists(local)?local:"https://github.com/LiuyiLab/Muse-Glimmer-Windows");
+    }
+    void Open(string path){try{Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception ex){Warn(ex.Message);}}
+    void License(object s,RoutedEventArgs e)=>Open("https://huggingface.co/meta-models/"+Engine.Model+(Group=="bf16"?"":"-"+Group.ToUpperInvariant()));
+    async void DownloadClick(object s,RoutedEventArgs e){
+        if(Consent.IsChecked!=true)return;
+        if(Group=="gguf"&&!Supported){Warn(Advice.Text);return;}
+        var plan=Plan; string path=db.Folder; db.Save();
+        bool ok=false;
+        await Run("正在核验已有文件…",async ct=>{
+            foreach(var drive in plan.GroupBy(a=>Path.GetPathRoot(a.Target(path))!)){
+                if(new DriveInfo(drive.Key).AvailableFreeSpace<drive.Sum(x=>x.Remaining(path))+1_000_000_000)
+                    throw new IOException($"磁盘 {drive.Key} 空间不足，请更换位置或清理空间。");
+            }
+            long total=plan.Sum(a=>a.Bytes),start=total-plan.Sum(a=>a.Remaining(path)),done=start;
+            var clock=Stopwatch.StartNew();
+            var tick=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(400)};
+            tick.Tick+=(_,_)=>{
+                long val=Interlocked.Read(ref done);
+                Meter.Value=100.0*val/total;
+                Note($"下载与校验   {GB(val)} / {GB(total)}     ·     {Math.Max(0,val-start)/1e6/Math.Max(1,clock.Elapsed.TotalSeconds):0.0} MB/s     ·     {Meter.Value:0.0}%");
+            };
+            tick.Start();
+            try{
+                await Parallel.ForEachAsync(plan,new ParallelOptions{MaxDegreeOfParallelism=3,CancellationToken=ct},(a,t)=>new ValueTask(a.Fetch(path,n=>Interlocked.Add(ref done,n),t)));
+                ok=true;
+            }finally{tick.Stop();}
+        },true);
+        if(ok&&!closing)Warn(Group=="gguf"?"文件校验通过。点击「连接模型」开始使用。":"文件已校验。此格式需配合其他推理环境使用。");
+    }
+    void ConnectClick(object s,RoutedEventArgs e){
+        if(engine.Ready){engine.Stop();CleanSession();Inspect();return;}
+        Edition.SelectedIndex=0;
+        if(!Complete||!Supported){Navigate(Setup);Inspect();return;}
+        StartModel(s,e);
+    }
+    async void StartModel(object s,RoutedEventArgs e){
+        if(!Supported||!Complete||engine.Ready)return;
+        db.Save();
+        await Run("检查本地组件…",async ct=>{
+            await engine.Start(db.Folder,db.Fast,db.Gpu,Note,ct);
+            Navigate(Chat);Prompt.Focus();
+        });
+    }
+}

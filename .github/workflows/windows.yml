@@ -31,3 +31,14 @@ jobs:
           $p = Start-Process build\MuseGlimmer.exe -ArgumentList '--check' -PassThru -Wait
           Get-Content checks.txt
           exit $p.ExitCode
+      - name: Render privacy-safe desktop previews
+        working-directory: out
+        run: |
+          $p = Start-Process build\MuseGlimmer.exe -ArgumentList '--preview' -PassThru -Wait
+          if ($p.ExitCode) { Get-Content preview-error.txt; throw 'Failed to render' }
+          if ((Get-ChildItem shots/*.png).Count -ne 4) { throw 'Missing screens' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: out/shots/*.png
+          retention-days: 2
