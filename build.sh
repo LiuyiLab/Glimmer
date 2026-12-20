@@ -11,7 +11,7 @@ cp Muse.icns Setup.command "$app/Contents/Resources/"
 bash docs/manual.sh "$stage/使用说明.html"
 ln -s /Applications "$stage/Applications"
 compile(){
- xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-cache-path "$out/cache" Muse.swift Guide.swift Catalog.swift Download.swift Materials.swift Library.swift Reading.swift "$@"
+ xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-cache-path "$out/cache" Muse.swift Guide.swift Catalog.swift Download.swift Materials.swift Library.swift Reading.swift Knowledge.swift "$@"
 }
 compile -D TEST HistoryTests.swift -o "$out/tests"
 "$out/tests"
@@ -19,7 +19,7 @@ compile -O -o "$app/Contents/MacOS/MuseGlimmer"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 cd "$out"
-file=Muse-Glimmer-1.3.1-arm64.dmg
-hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.3.1" -format UDZO "$file"
+file=Muse-Glimmer-1.4-arm64.dmg
+hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.4" -format UDZO "$file"
 hdiutil verify "$file"
 shasum -a 256 "$file" > SHA256SUMS

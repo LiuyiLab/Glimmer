@@ -6,174 +6,307 @@ struct LibraryPanel: View {
   @Environment(\.dismiss) var dismiss
   @State private var query = ""
   @State private var pasted = ""
-  @State private var doc: SourceDoc?
+  @State private var selected: UUID?
+  @State private var category: String?
+  @State private var semantic = true
+  @State private var editing = false
+  @State private var renaming = false
+  @State private var deleting = false
+  @State private var name = ""
   @State private var removing: SourceDoc?
   @State private var error = ""
   @State private var loading = false
-  @State private var importTask: Task<Void, Never>?
+  @State private var progress = ""
+  @State private var report: ImportReport?
+  @State private var showingReport = false
+  @State private var importTask: Task<Void,Never>?
   @State private var mode = 0
-  init(e: Engine) {
-    self.e = e
-    _doc = State(initialValue: e.books.first)
+  @State private var searching = false
+  @State private var result = SearchResults(hits:[],semantic:false)
+
+  init(e:Engine) {
+    self.e=e
+    let initial=e.useLibrary ? e.scope : nil
+    _category=State(initialValue:initial)
+    _selected=State(initialValue:e.categories.filter(e.books,initial).first?.id)
+    _semantic=State(initialValue:e.useSemantic)
   }
-  var results: [Match] { Match.search(e.books, query, limit: 12) }
-  func choose() {
-    let panel = NSOpenPanel()
-    panel.allowedContentTypes = SourceDoc.types
-    panel.allowsMultipleSelection = true
-    guard panel.runModal() == .OK else { return }
-    let urls = panel.urls
-    loading = true
-    error = ""
-    importTask = Task {
-      defer { loading = false }
-      for url in urls {
-        do {
-          let item = try await withThrowingTaskGroup(of: SourceDoc.self) { group in
-            group.addTask { try SourceDoc.read(url) }
-            return try await group.next()!
-          }
-          try Task.checkCancellation()
-          try e.addBook(item)
-          doc = item
-          query = ""
-        } catch {
-          if !Task.isCancelled {
-            self.error = url.lastPathComponent + " · " + error.localizedDescription
-          }
-          return
-        }
-      }
+  var documents:[SourceDoc] { e.categories.filter(e.books,category) }
+  var doc:SourceDoc? { documents.first{$0.id==selected} }
+  var filter:String { query.trimmingCharacters(in:.whitespacesAndNewlines) }
+  var target:String { category==nil || category=="" ? "未分类" : category! }
+  var canEdit:Bool { category != nil && category != "" }
+  func select(_ value:String?) {
+    category=value
+    selected=e.categories.filter(e.books,value).first?.id
+    error="";report=nil
+  }
+  func choose(folder:Bool) {
+    let panel=NSOpenPanel()
+    panel.canChooseDirectories=folder
+    panel.canChooseFiles = !folder
+    panel.allowsMultipleSelection=true
+    panel.resolvesAliases=false
+    if !folder {panel.allowedContentTypes=SourceDoc.types}
+    panel.message="导入到「\(target)」"+(folder ? "，包含所选文件夹的子目录。":"。")
+    guard panel.runModal() == .OK else {return}
+    let urls=panel.urls
+    error="";report=nil;loading=true;query=""
+    importTask=Task {
+      defer { loading=false;importTask=nil }
+      report=await e.importFiles(urls,folders:folder,category:category ?? "") { progress=$0 }
+      selected=documents.first?.id
     }
   }
-  func bookRow(_ item: SourceDoc) -> some View {
-    let bg: Color = doc?.id == item.id ? accent.opacity(0.13) : Color.gray.opacity(0.06)
-    return HStack {
-      Button(action: { self.doc = item }) {
-        VStack(alignment: .leading, spacing: 5) {
-          Text(item.title).fontWeight(.semibold)
-          Text("\(item.count) 字 · \(item.parts.count) 段").font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading)
-      }.buttonStyle(.plain)
-      Button("移除", systemImage: "trash") { removing = item }.labelStyle(.iconOnly)
-    }.padding(10).background(bg, in: RoundedRectangle(cornerRadius: 9))
+  func categoryRow(_ value:String?, _ title:String, _ icon:String) -> some View {
+    Button {select(value)} label:{
+      HStack(spacing:7) {
+        Image(systemName:icon).frame(width:16)
+        Text(title).lineLimit(1)
+        Spacer(minLength:3)
+        Text("\(e.categories.filter(e.books,value).count)").monospacedDigit().font(.caption)
+      }.padding(8).contentShape(Rectangle())
+    }.buttonStyle(.plain)
+      .foregroundStyle(category==value ? accent : Color.primary)
+      .background(category==value ? accent.opacity(0.13) : .clear,in:RoundedRectangle(cornerRadius:8))
+      .help(title)
   }
-  @ViewBuilder var listing: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 8) {
-        if query.isEmpty {
-          if e.books.isEmpty {
-            ContentUnavailableView(
-              "还没有资料", systemImage: "books.vertical", description: Text("导入后可跨对话查找、引用或分段处理全文。"))
-          }
-          ForEach(e.books) { (item: SourceDoc) in bookRow(item) }
-          if let doc {
-            Text(doc.parts.first?.text ?? "").lineLimit(5).textSelection(.enabled).padding(8)
-          }
-        } else {
-          let matches = results
-          if matches.isEmpty { Text("未找到匹配内容，试试更短的关键词。") }
-          ForEach(matches) { hit in
-            VStack(alignment: .leading, spacing: 5) {
-              Text(hit.ref).bold().foregroundStyle(accent)
-              Text(hit.part.text).textSelection(.enabled)
-            }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-          }
-        }
-      }
-    }
-  }
-  @ViewBuilder var browse: some View {
-    HStack {
-      Button("导入文档", systemImage: "doc.badge.plus") { choose() }.disabled(loading)
-      Text("PDF、Word、TXT、MD").font(.caption).foregroundStyle(.secondary)
-      Spacer()
-      if loading {
-        ProgressView().controlSize(.small)
-        Button("停止") { importTask?.cancel() }
-      } else {
-        Button("全库问答") {
-          e.useLibrary = true
-          e.source = nil
-          e.picture = nil
-          dismiss()
-        }.disabled(e.books.isEmpty)
-      }
-    }
-    TextField("输入关键词查找原文，例如「交付日期」", text: $query)
-    listing.disabled(loading)
-    if query.isEmpty, let doc {
+  var sidebar:some View {
+    VStack(alignment:.leading,spacing:6){
+      categoryRow(nil,"全部资料","square.grid.2x2")
+      categoryRow("","未分类","tray")
+      Divider().padding(.vertical,4)
       HStack {
-        Button("仅查此文") {
-          e.attach(doc, full: false)
-          dismiss()
-        }
-        Button("处理全文") {
-          e.attach(doc, full: true)
-          dismiss()
-        }.buttonStyle(.borderedProminent)
-      }.disabled(loading)
-    }
-  }
-  @ViewBuilder var pastePanel: some View {
-    TextEditor(text: $pasted).font(.body).padding(8).background(
-      .background, in: RoundedRectangle(cornerRadius: 10))
-    HStack {
-      Text("\(pasted.count) 字")
-      Spacer()
-      Button("保存到知识库") {
-        do {
-          let b = try SourceDoc(String(pasted.prefix(24)), [("", pasted)])
-          try e.addBook(b)
-          doc = b
-          mode = 0
-          pasted = ""
-        } catch { self.error = error.localizedDescription }
-      }
-      Button("本次处理全文") {
-        do {
-          e.attach(try SourceDoc("粘贴长文", [("", pasted)]), full: true)
-          dismiss()
-        } catch { self.error = error.localizedDescription }
-      }.buttonStyle(.borderedProminent)
-    }
-  }
-  var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      HStack {
-        Label("本地知识库", systemImage: "books.vertical.fill").font(.title2.bold()).foregroundStyle(
-          accent)
+        Text("我的分类").font(.caption.bold()).foregroundStyle(.secondary)
         Spacer()
-        Button("完成") { dismiss() }.disabled(loading)
-      }
-      Picker("", selection: $mode) {
-        Text("资料库 · \(e.books.count)").tag(0)
-        Text("粘贴长文").tag(1)
-      }
-      .pickerStyle(.segmented).labelsHidden().disabled(loading)
-      if mode == 0 {
-        browse
-      } else {
-        pastePanel
-      }
-      if !error.isEmpty { Text(error).foregroundStyle(.orange) }
-      Text("问答最多检索 3 段。处理全文时，原文摘录会随回答保存在本机。").font(.caption).foregroundStyle(
-        .secondary)
-    }.padding(22).frame(width: 580, height: 510).interactiveDismissDisabled(loading)
-      .alert(
-        "从知识库移除此文档？",
-        isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-        presenting: removing
-      ) { item in
-        Button("取消", role: .cancel) {}
-        Button("移除", role: .destructive) {
-          do {
-            try e.removeBook(item)
-            doc = nil
-          } catch { self.error = error.localizedDescription }
+        Button {renaming=false;name="";editing=true} label:{Image(systemName:"plus.circle")}.buttonStyle(.plain).help("新建分类")
+      }.padding(.horizontal,6)
+      ScrollView {
+        VStack(spacing:3){
+          ForEach(e.categories.names,id:\.self){value in categoryRow(value,value,"folder")}
+          if e.categories.names.isEmpty {
+            Button("新建分类"){renaming=false;name="";editing=true}.padding(.top,12)
+          }
         }
-      } message: { _ in
-        Text("原文件和已经写入历史对话的内容不受影响。")
       }
+      HStack {
+        Button("重命名"){renaming=true;name=category ?? "";editing=true}
+        Button("删除分类"){deleting=true}
+      }.controlSize(.small).disabled(!canEdit)
+    }.frame(width:157).padding(12).background(.quaternary.opacity(0.55),in:RoundedRectangle(cornerRadius:12))
+  }
+  func bookRow(_ item:SourceDoc) -> some View {
+    HStack {
+      Button {selected=item.id} label:{
+        HStack(spacing:10){
+          Image(systemName:"doc.text").font(.title2).foregroundStyle(accent)
+          VStack(alignment:.leading,spacing:4){
+            Text(item.origin ?? item.title).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+            let group=e.categories.name(item)
+            Text("\(group.isEmpty ? "未分类":group)  ·  \(item.count) 字  ·  \(item.parts.count) 段")
+              .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+          }
+          Spacer()
+        }.contentShape(Rectangle())
+      }.buttonStyle(.plain)
+      Menu("移动到"){
+        ForEach([""]+e.categories.names,id:\.self){value in
+          Button(value.isEmpty ? "未分类":value){
+            do {
+              try e.move(item,to:value)
+              if !documents.contains(where:{$0.id==selected}) {selected=documents.first?.id}
+            } catch {self.error=error.localizedDescription}
+          }.disabled(e.categories.name(item)==value)
+        }
+      }.fixedSize().controlSize(.small)
+      Button("移除",systemImage:"trash"){removing=item}.labelStyle(.iconOnly).buttonStyle(.plain).help("从知识库移除")
+    }.padding(10).background(selected==item.id ? accent.opacity(0.1) : Color.gray.opacity(0.055),in:RoundedRectangle(cornerRadius:9))
+  }
+  var browser:some View {
+    VStack(alignment:.leading,spacing:11){
+      HStack {
+        Button("导入文档",systemImage:"doc.badge.plus"){choose(folder:false)}
+        Button("导入文件夹",systemImage:"folder.badge.plus"){choose(folder:true)}
+        Spacer()
+        Text("导入至「\(target)」").font(.caption).lineLimit(1).foregroundStyle(.secondary)
+      }
+      HStack {
+        TextField("输入问题、关键词或编号",text:$query).textFieldStyle(.roundedBorder)
+        if !query.isEmpty {Button("清空"){query=""}.controlSize(.small)}
+        Picker("",selection:$semantic) {
+          Text("语义检索").tag(true)
+          Text("关键词").tag(false)
+        }.labelsHidden().pickerStyle(.segmented).frame(width:160)
+      }
+      if filter.isEmpty {
+        ScrollView {
+          LazyVStack(alignment:.leading,spacing:6) {
+            ForEach(documents){bookRow($0)}
+          }
+        }.overlay {
+          if documents.isEmpty {
+            ContentUnavailableView("暂无资料",systemImage:"books.vertical",description:Text("可导入 PDF、Word、TXT 和 Markdown，或粘贴长文。"))
+          }
+        }
+        if let doc,let p=doc.parts.first {
+          VStack(alignment:.leading,spacing:6){
+            Text("原文预览  ·  "+p.label).font(.caption.bold()).foregroundStyle(.secondary)
+            Text(p.text).lineLimit(3).textSelection(.enabled)
+          }.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
+        }
+      } else {
+        HStack {
+          Text(searching ? "正在检索…" : "匹配 \(result.hits.count) 段 · 最多显示 12 段").font(.caption).foregroundStyle(.secondary)
+          if !searching && semantic && !result.semantic {Text("本次使用关键词").font(.caption).foregroundStyle(.orange)}
+        }
+        ScrollView {
+          LazyVStack(alignment:.leading,spacing:8){
+            ForEach(result.hits){ hit in
+              VStack(alignment:.leading,spacing:6){
+                Button(hit.location){
+                  selected=hit.document;query=""
+                }.buttonStyle(.plain).foregroundStyle(accent).fontWeight(.medium)
+                Text(hit.passage.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+              }.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
+            }
+          }
+        }.overlay{ if !searching && result.hits.isEmpty {Text("未找到匹配内容，请调整问题或分类。").foregroundStyle(.secondary)} }
+      }
+      HStack{
+        if filter.isEmpty,let doc {
+          Button("仅查此文"){e.useSemantic=semantic;e.attach(doc,full:false);dismiss()}
+          Button("处理全文"){e.attach(doc,full:true);dismiss()}
+        }
+        Spacer()
+        Button(category==nil ? "全库问答":"分类问答"){
+          e.askLibrary(category,semantic:semantic)
+          if !filter.isEmpty && e.draft.isEmpty {e.draft=filter}
+          dismiss()
+        }.buttonStyle(.borderedProminent).disabled(documents.isEmpty)
+      }
+    }
+  }
+
+  var paste:some View {
+    VStack {
+      TextEditor(text:$pasted).font(.body).padding(8).background(.background,in:RoundedRectangle(cornerRadius:10))
+      HStack {
+        Text("\(pasted.count) 字").foregroundStyle(.secondary)
+        Spacer()
+        Button("保存到「\(target)」"){
+          do {
+            let b=try SourceDoc(String(pasted.prefix(24)),[("",pasted)])
+            try e.addBook(b,category:category ?? "")
+            selected=b.id;mode=0;pasted="";query="";error=""
+          } catch {self.error=error.localizedDescription}
+        }.lineLimit(1)
+        Button("本次处理全文"){
+          do {e.attach(try SourceDoc("粘贴长文",[("",pasted)]),full:true);dismiss()}
+          catch {self.error=error.localizedDescription}
+        }.buttonStyle(.borderedProminent)
+      }
+    }
+  }
+  struct SearchKey: Equatable {
+    let text:String
+    let category:String?
+    let semantic:Bool
+    let ids:[UUID]
+  }
+  var body:some View {
+    VStack(alignment:.leading,spacing:15) {
+      HStack{
+        Label("个人专业知识库",systemImage:"books.vertical.fill").font(.title2.bold()).foregroundStyle(accent)
+        Spacer()
+        Picker("",selection:$mode) {Text("资料库").tag(0);Text("粘贴长文").tag(1)}
+          .labelsHidden().pickerStyle(.segmented).frame(width:175).disabled(loading)
+        Button("完成"){dismiss()}.disabled(loading)
+      }
+      HStack(spacing:18){
+        sidebar
+        if mode==0 {browser} else {paste}
+      }.disabled(loading || !e.libraryError.isEmpty)
+      if loading {
+        HStack{
+          ProgressView().controlSize(.small)
+          Text(progress).lineLimit(1)
+          Spacer()
+          Button("停止"){importTask?.cancel()}
+        }
+      } else if !e.libraryError.isEmpty || !error.isEmpty {
+        Text(e.libraryError.isEmpty ? error:e.libraryError).foregroundStyle(.orange).lineLimit(2)
+      } else if let report {
+        HStack{
+          Text(report.summary)
+          if !report.failures.isEmpty {Button("查看失败详情"){showingReport=true}}
+        }
+      } else {
+        Text("资料仅保存在本机。语义检索结合词义与关键词，问答最多引用 3 段，原文随对话保存。")
+          .font(.caption).foregroundStyle(.secondary)
+      }
+    }.padding(20).frame(width:802,height:520).interactiveDismissDisabled(loading)
+      .task(id:SearchKey(text:filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id))) {
+        guard !filter.isEmpty else {return}
+        searching=true;result=SearchResults(hits:[],semantic:false)
+        do{
+          try await Task.sleep(nanoseconds:300_000_000)
+          let found=try await KnowledgeSearch.shared.search(documents,filter,semantic:semantic,limit:12)
+          try Task.checkCancellation()
+          result=found;searching=false
+        } catch {if !Task.isCancelled {searching=false;self.error=error.localizedDescription}}
+      }
+      .sheet(isPresented:$showingReport){
+        VStack(alignment:.leading) {
+          Text("未导入的文件").font(.headline)
+          ScrollView { Text(report?.failures.joined(separator:"\n") ?? "").textSelection(.enabled) }
+          Button("完成"){showingReport=false}
+        }.padding().frame(width:500,height:300)
+      }
+      .alert(renaming ? "重命名分类":"新建分类",isPresented:$editing){
+        TextField("分类名称",text:$name)
+        Button("取消",role:.cancel){}
+        Button("保存"){
+          let clean=name.trimmingCharacters(in:.whitespacesAndNewlines)
+          do{try e.editCategory(renaming ? category:nil,to:clean);select(clean)}
+          catch {self.error=error.localizedDescription}
+        }
+      }
+      .alert("删除分类？",isPresented:$deleting){
+        Button("取消",role:.cancel){}
+        Button("删除分类",role:.destructive){
+          do{try e.editCategory(category,to:nil);select("")}
+          catch {self.error=error.localizedDescription}
+        }
+      } message:{Text("分类中的资料将移回「未分类」，文件和历史问答均会保留。")}
+      .alert("从知识库移除此文档？",isPresented:Binding(get:{removing != nil},set:{if !$0{removing=nil}}),presenting:removing){item in
+        Button("取消",role:.cancel){}
+        Button("移除",role:.destructive){
+          do{try e.removeBook(item);selected=documents.first?.id}
+          catch {self.error=error.localizedDescription}
+        }
+      } message:{_ in Text("原文件和已经写入历史对话的内容不受影响。")}
+  }
+}
+struct EvidenceList: View {
+  let refs: [Reference]
+  let answer: String
+  var body: some View {
+    VStack(alignment:.leading,spacing:7) {
+      let cited = refs.filter { answer.contains("[\($0.id)]") }
+      Text(cited.isEmpty ? "检索原文 · 回答未标注对应段落" : "原文出处 · 点开核对")
+        .font(.caption).foregroundStyle(.secondary)
+      ForEach(refs) { ref in
+        DisclosureGroup {
+          ScrollView {
+            Text(ref.passage.text).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+              .fixedSize(horizontal:false,vertical:true).padding(6)
+          }.frame(maxHeight:165)
+        } label: {
+          Text((cited.contains(ref) ? "" : "备查  ")+ref.location)
+            .font(.callout).foregroundStyle(cited.contains(ref) ? accent : Color.secondary)
+            .fixedSize(horizontal:false,vertical:true)
+        }
+      }
+    }.padding(10).background(accent.opacity(0.055),in:RoundedRectangle(cornerRadius:10))
   }
 }

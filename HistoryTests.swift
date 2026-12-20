@@ -111,6 +111,92 @@ import PDFKit
             for row in rows {precondition(parsed.contains(row.filter{!$0.isWhitespace}))}
         }
     }
+    let legacy=try SourceDoc("原有文档",[("","已有的未分类资料。")])
+    let kb=Archive(p.appendingPathComponent("Personal"))
+    let files=Shelf(url:kb.dir.appendingPathComponent("Knowledge"))
+    try files.save(legacy)
+    let original=try Data(contentsOf:files.path(legacy.id))
+    let engine=Engine(archive:kb)
+    precondition(engine.categories.name(legacy)=="" && engine.books==[legacy])
+    try engine.editCategory(nil,to:"书目")
+    try engine.editCategory(nil,to:"教学")
+    do {try engine.editCategory(nil,to:"教学");fatalError()}catch is Problem{}
+    let folder=p.appendingPathComponent("资料")
+    let sub=folder.appendingPathComponent("子目录")
+    try FileManager.default.createDirectory(at:sub,withIntermediateDirectories:true)
+    for (filename,value) in [("目录.txt","图书归还处设在东门蓝色柜台。"),("子目录/目录.txt","宾馆位于湖畔。"),("子目录/手册.MD","登记码 0836"),(".隐藏.txt","隐藏"),("~$锁定.docx","临时"),("忽略.csv","忽略"),("空白.txt"," ")] {
+      try value.write(to:folder.appendingPathComponent(filename),atomically:true,encoding:.utf8)
+    }
+    try FileManager.default.createSymbolicLink(at:sub.appendingPathComponent("循环"),withDestinationURL:folder)
+    let firstBatch=await engine.importFiles([folder],folders:true,category:"书目"){_ in}
+    precondition(firstBatch.added==3 && firstBatch.failures.count==1 && firstBatch.skipped==4)
+    let again=await engine.importFiles([folder],folders:true,category:"教学"){_ in}
+    precondition(again.duplicates==3 && again.added==0 && engine.books.count==4)
+    try engine.editCategory("书目",to:"读者服务")
+    let reloaded=Engine(archive:kb)
+    let docs=reloaded.categories.filter(reloaded.books,"读者服务")
+    precondition(docs.count==3 && reloaded.categories.filter(reloaded.books,"")==[legacy])
+    let hotel=docs.first{$0.origin=="资料/子目录/目录.txt"}!
+    try reloaded.move(hotel,to:"教学")
+    try reloaded.editCategory("教学",to:nil)
+    let check=Engine(archive:kb)
+    precondition(check.categories.name(hotel)=="" && check.books.count==4)
+    let oldBytes=try Data(contentsOf:files.path(legacy.id))
+    precondition(original==oldBytes)
+    let idHits=try await KnowledgeSearch.shared.search(docs,"0836",semantic:true)
+    precondition(idHits.hits.count==1 && idHits.hits.first?.title=="资料/子目录/手册.MD")
+    let exact=try await KnowledgeSearch.shared.search(docs,"书籍",semantic:false)
+    precondition(exact.hits.isEmpty)
+    let page=try SourceDoc("报名.pdf",[("第3页 · ","审核编号 9457，地点在南门。")])
+    let hit=try await KnowledgeSearch.shared.search([page],"9457",semantic:false)
+    let line=Line(user:false,text:Reference.normalize("南门【1】[0][99]",count:1),references:hit.hits)
+    precondition(line.text=="南门[1]（出处未核实）（出处未核实）")
+    precondition(line.annotated.contains("[1] 报名.pdf · 第3页 · 第1段") && line.annotated.contains("审核编号 9457"))
+    try check.addBook(page,category:"读者服务")
+    check.lines=[Line(user:true,text:"审核地点？"),line];precondition(check.flush())
+    try check.removeBook(page)
+    let after=Engine(archive:kb)
+    precondition(after.lines.last==line && !after.books.contains(page))
+    let interrupted=Task {await after.importFiles([folder],folders:true,category:""){_ in}}
+    interrupted.cancel()
+    let cancelled=await interrupted.value
+    precondition(cancelled.stopped && cancelled.added==0)
+    print("PASS legacy knowledge, categories, nested folders, duplicates, errors, symlinks, cancellation, citation validation, copy and persistence")
+    if CommandLine.arguments.contains("--semantic") {
+      let en=try SourceDoc("Staff",[("","Please contact the doctor at reception.")])
+      for _ in 0..<3 {
+        for (q,expected) in [("书籍","图书"),("酒店","宾馆"),("physician","doctor")] {
+          let result=try await KnowledgeSearch.shared.search(docs+[en],q,semantic:true)
+          precondition(result.semantic && result.hits.first?.passage.text.contains(expected)==true)
+        }
+        let outside=try await KnowledgeSearch.shared.search(after.categories.filter(after.books,"读者服务"),"酒店",semantic:true)
+        precondition(!outside.hits.contains{$0.document==hotel.id})
+        let none=try await KnowledgeSearch.shared.search(docs,"火星轨道",semantic:true)
+        precondition(none.hits.isEmpty)
+      }
+      print("PASS semantic and keyword distinction, Chinese, English, no match, category isolation x3")
+    }
+    if CommandLine.arguments.contains("--knowledge") {
+      let qa=Engine(archive:Archive(p.appendingPathComponent("QA")))
+      defer { qa.shutdown() }
+      try qa.editCategory(nil,to:"读者服务")
+      let guide=try SourceDoc("读者指南.txt",[("","读者借阅服务：图书归还处设在东门蓝色柜台，开放到晚上八点。")])
+      try qa.addBook(guide,category:"读者服务")
+      try qa.addBook(SourceDoc("其他分馆.txt",[("","书籍送到西门。")]))
+      await qa.connect()
+      guard qa.ready else {print(qa.warning);exit(1)}
+      qa.askLibrary("读者服务",semantic:true)
+      qa.draft="书籍应该送到哪里？请简短回答并标注出处。"
+      qa.send()
+      for _ in 0..<180 where qa.busy { try await Task.sleep(nanoseconds:1_000_000_000) }
+      let last=try qa.archive.read(qa.active).lines.last
+      print(qa.warning,last?.text ?? "")
+      guard !qa.busy, let last, !last.user, last.text.contains("东门"), !last.text.contains("西门"),
+        last.text.contains("[1]"),last.references?.map(\.document)==[guide.id],
+        last.references?.first?.passage==guide.parts.first else {exit(1)}
+      print("PASS scoped semantic QA with a persisted, numbered original passage")
+      return
+    }
     let store=Archive(p)
     if CommandLine.arguments.contains("--smoke") {
         let e=Engine(archive:store)

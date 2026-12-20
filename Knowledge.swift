@@ -1,0 +1,234 @@
+import Foundation
+import NaturalLanguage
+
+// nil scope means all documents. The empty name is reserved for uncategorized items.
+struct Categories: Codable, Equatable {
+  var names = [String]()
+  var assignments = [String:String]()
+  func name(_ doc: SourceDoc) -> String { assignments[doc.id.uuidString] ?? "" }
+  func filter(_ books: [SourceDoc], _ scope: String?) -> [SourceDoc] {
+    guard let scope else { return books }
+    return books.filter { name($0) == scope }
+  }
+  mutating func set(_ doc: SourceDoc, _ category: String) throws {
+    guard category.isEmpty || names.contains(category) else { throw Problem("分类已不存在，请重新选择。") }
+    assignments[doc.id.uuidString] = category.isEmpty ? nil : category
+  }
+  mutating func edit(_ old: String?, to new: String?) throws {
+    if let old, !names.contains(old) { throw Problem("分类不存在。") }
+    if let new {
+      guard !new.isEmpty, new.count <= 32, !["未分类","全部资料"].contains(new),
+            !names.contains(where: { $0 != old && $0.localizedCaseInsensitiveCompare(new) == .orderedSame })
+      else { throw Problem("请输入不重复的分类名（1 至 32 字），避开「未分类」和「全部资料」。") }
+    }
+    if let old {
+      names.removeAll { $0 == old }
+      for (id,name) in assignments where name == old { assignments[id] = new }
+    }
+    if let new { names.append(new); names.sort { $0.localizedStandardCompare($1) == .orderedAscending } }
+  }
+}
+
+extension Shelf {
+  var catalog: URL { url.appendingPathComponent("Organization/categories.json") }
+  func categories() throws -> Categories {
+    guard FileManager.default.fileExists(atPath: catalog.path) else { return Categories() }
+    return try JSONDecoder().decode(Categories.self, from: Data(contentsOf: catalog))
+  }
+  func saveCategories(_ value: Categories) throws {
+    try FileManager.default.createDirectory(at: catalog.deletingLastPathComponent(), withIntermediateDirectories:true)
+    try JSONEncoder().encode(value).write(to: catalog, options:.atomic)
+  }
+}
+
+struct ImportList: Sendable {
+  struct Entry: Sendable { let url: URL; let relative: String? }
+  var files = [Entry]()
+  var skipped = 0
+  var failures = [String]()
+  static func scan(_ selected: [URL], folders: Bool) throws -> ImportList {
+    var list = ImportList()
+    let keys: Set<URLResourceKey> = [.isRegularFileKey,.isSymbolicLinkKey,.isDirectoryKey,.isHiddenKey,.isPackageKey]
+    func visit(_ item: URL, relative: String?) throws {
+      try Task.checkCancellation()
+      do {
+        let v = try item.resourceValues(forKeys: keys)
+        if v.isSymbolicLink == true || v.isHidden == true || item.lastPathComponent.hasPrefix("~$") {
+          list.skipped += 1
+        } else if v.isDirectory == true && folders && v.isPackage != true {
+          let children = try FileManager.default.contentsOfDirectory(at: item, includingPropertiesForKeys: Array(keys))
+          for u in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            try visit(u,relative: (relative ?? item.lastPathComponent) + "/" + u.lastPathComponent)
+          }
+        } else if v.isRegularFile == true && ["md","txt","pdf","docx","doc"].contains(item.pathExtension.lowercased()) {
+          list.files.append(Entry(url:item,relative:relative))
+        } else { list.skipped += 1 }
+      } catch is CancellationError { throw CancellationError() }
+      catch { list.failures.append((relative ?? item.lastPathComponent)+" · "+error.localizedDescription) }
+    }
+    for u in selected { try visit(u,relative:nil) }
+    return list
+  }
+}
+
+struct ImportReport {
+  var added=0, duplicates=0, skipped=0
+  var failures=[String]()
+  var stopped=false
+  var summary:String {
+    (stopped ? "已停止 · " : "") + "新增 \(added) 份 · 重复 \(duplicates) · 跳过 \(skipped) · 失败 \(failures.count)"
+  }
+}
+
+@MainActor extension Engine {
+  func editCategory(_ old:String?, to new:String?) throws {
+    var next=categories
+    try next.edit(old,to:new)
+    try shelf.saveCategories(next)
+    categories=next
+    if let old, scope==old {scope=new ?? ""}
+  }
+  func move(_ doc:SourceDoc, to category:String) throws {
+    var next=categories
+    try next.set(doc,category)
+    try shelf.saveCategories(next)
+    categories=next
+  }
+  func askLibrary(_ category:String?, semantic:Bool) {
+    scope=category; useSemantic=semantic; useLibrary=true; source=nil; picture=nil; warning=""
+  }
+  func importFiles(_ urls:[URL], folders:Bool, category:String,
+                   progress:(String)->Void) async -> ImportReport {
+    var result=ImportReport()
+    do {
+      progress("正在查找可导入的文件…")
+      let batch=try await withThrowingTaskGroup(of:ImportList.self) { group in
+        group.addTask {try ImportList.scan(urls,folders:folders)}
+        return try await group.next()!
+      }
+      result.skipped=batch.skipped; result.failures=batch.failures
+      for (i,item) in batch.files.enumerated() {
+        try Task.checkCancellation()
+        progress("\(i+1)/\(batch.files.count) · "+item.url.lastPathComponent)
+        do {
+          var doc=try await withThrowingTaskGroup(of:SourceDoc.self) { group in
+            group.addTask { try SourceDoc.read(item.url) }
+            return try await group.next()!
+          }
+          try Task.checkCancellation()
+          doc.origin=item.relative
+          if books.contains(where:{$0.title==doc.title && $0.parts==doc.parts}) {
+            result.duplicates+=1; continue
+          }
+          try addBook(doc,category:category)
+          result.added+=1
+        } catch is CancellationError { throw CancellationError() }
+        catch { result.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription) }
+      }
+    } catch is CancellationError {result.stopped=true}
+    catch {result.failures.append(error.localizedDescription)}
+    return result
+  }
+}
+
+struct Reference: Codable, Equatable, Sendable, Identifiable {
+  let id:Int
+  let document:UUID
+  let title:String
+  let passage:Passage
+  var location:String { "[\(id)] \(title) · \(passage.label)" }
+  static func normalize(_ answer:String, count:Int) -> String {
+    let re=try! NSRegularExpression(pattern:#"[\[【［]\s*([0-9]+)\s*[\]】］]"#)
+    var output=answer
+    for m in re.matches(in:answer,range:NSRange(answer.startIndex...,in:answer)).reversed() {
+      guard let digits=Range(m.range(at:1),in:answer),let r=Range(m.range,in:output) else {continue}
+      let n=Int(answer[digits]) ?? 0
+      output.replaceSubrange(r,with:n>0 && n<=count ? "[\(n)]" : "（出处未核实）")
+    }
+    return output
+  }
+}
+
+extension Line {
+  var annotated:String {
+    guard let refs=references,!refs.isEmpty else {return text}
+    return text+"\n\n检索原文\n"+refs.map{$0.location+"\n"+$0.passage.text}.joined(separator:"\n\n")
+  }
+}
+
+struct SearchResults: Sendable {
+  let hits:[Reference]
+  let semantic:Bool
+}
+
+// Keep the system's vector models and bounded in-memory passage cache off the main actor.
+actor KnowledgeSearch {
+  static let shared=KnowledgeSearch()
+  private var words=[NLLanguage:NLEmbedding]()
+  private var sentences=[NLLanguage:NLEmbedding]()
+  private var vectors=[String:[Double]]()
+  private let fillers:Set<String>=["请问","如何","请","什么","怎么","多少","哪儿","哪里","怎样","哪些","可以","提供","怎样做","请用","问题","请简","简短","回答","标注","出处","资料","根据","应该","可以","里的","中的","的是","并标","原文","在哪","the","was","and","are","where","what","how","for","does","when","with"]
+  func search(_ docs:[SourceDoc], _ question:String, semantic:Bool, limit:Int=3) throws -> SearchResults {
+    let q=question.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+    let lang:NLLanguage=q.contains(where:{!$0.isASCII && $0.isLetter}) ? .simplifiedChinese : .english
+    let active=semantic && q.contains(where:\.isLetter)
+    if active {
+      if words[lang]==nil {words[lang]=NLEmbedding.wordEmbedding(for:lang)}
+      if sentences[lang]==nil {sentences[lang]=NLEmbedding.sentenceEmbedding(for:lang)}
+    }
+    let content=q.components(separatedBy:CharacterSet(charactersIn:"？?。！!；;")).filter{
+      !$0.contains("标注出处") && !$0.contains("只回答") && !$0.contains("简短回答")
+    }.joined(separator:" ")
+    let terms=content.isEmpty ? q:content
+    let tokenizer=NLTokenizer(unit:.word)
+    tokenizer.setLanguage(lang);tokenizer.string=terms
+    let tokens=Set(tokenizer.tokens(for:terms.startIndex..<terms.endIndex).map{String(terms[$0])}
+      .filter{!fillers.contains($0) && $0.count>1})
+    let keys=Match.keywords(terms).subtracting(fillers).filter { $0.count > 1 || terms.count == 1 || $0.allSatisfy(\.isNumber) }
+    var nearby=[String:Double]()
+    if active, let model=words[lang] {
+      for token in tokens.sorted().prefix(24) where token.contains(where:\.isLetter) {
+        try Task.checkCancellation()
+        for (word,distance) in model.neighbors(for:token,maximumCount:6) where word.count>1 && distance<0.99 {
+          nearby[word]=max(nearby[word] ?? 0, 3 + (1-distance)*20)
+        }
+      }
+    }
+    let sentence=active ? sentences[lang] : nil
+    let query=sentence?.vector(for:terms)
+    var ranked=[(Double,SourceDoc,Passage)]()
+    for doc in docs {
+      for part in doc.parts {
+        try Task.checkCancellation()
+        let text=part.text.lowercased()
+        var score=0.0
+        if !q.isEmpty && text.contains(q) {score+=100}
+        for term in keys where text.contains(term) {score+=Double(min(term.count,10))}
+        for term in tokens where text.contains(term) {score+=10}
+        let related=nearby.compactMap { text.contains($0.key) ? $0.value : nil }.sorted(by:>)
+        score+=related.prefix(3).reduce(0,+)
+        // Sentence embeddings also encode writing style. Require a term or a
+        // neighboring word before applying sentence similarity as a reranker.
+        guard score>0 else {continue}
+        if let query, let sentence {
+          let id=lang.rawValue+doc.id.uuidString+part.label
+          let vec=vectors[id] ?? sentence.vector(for:text)
+          if let vec {
+            if vectors.count>=5000 {vectors.removeAll(keepingCapacity:true)}
+            vectors[id]=vec
+            var dot=0.0,a=0.0,b=0.0
+            for (x,y) in zip(query,vec){dot+=x*y;a+=x*x;b+=y*y}
+            let similarity=dot/max(1e-10,sqrt(a*b))
+            score+=max(0,similarity)*4
+          }
+        }
+        ranked.append((score,doc,part))
+      }
+    }
+    let top=ranked.sorted{$0.0>$1.0}.prefix(limit)
+    let hits=top.enumerated().map { (i,t) in
+      Reference(id:i+1,document:t.1.id,title:t.1.origin ?? t.1.title,passage:t.2)
+    }
+    return SearchResults(hits:hits,semantic:active && (words[lang] != nil || query != nil))
+  }
+}

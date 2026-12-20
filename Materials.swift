@@ -14,6 +14,7 @@ struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
   let id: UUID
   let title: String
   let parts: [Passage]
+  var origin: String? = nil
   var count: Int { parts.reduce(0) { $0 + $1.text.count } }
   init(_ title: String, _ pages: [(String, String)]) throws {
     self.title = String(title.prefix(100))
