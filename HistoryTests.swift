@@ -46,6 +46,27 @@ import Foundation
         }
         return
     }
+    let text=String(repeating:"山河日月。文档分块测试，保留所有文字。",count:1000)+"登记编号 7391"
+    let long=try SourceDoc("长文",[("",text)])
+    precondition(long.parts.count>10 && long.parts.map(\.text).joined()==text)
+    let other=try SourceDoc("资料",[("第2页 · ","书店活动场地为二楼阅览室。")])
+    let matches=Match.search([long,other],"书店活动场地在哪里？")
+    precondition(matches.first?.ref=="资料 · 第2页 · 第1段")
+    precondition(Match.search([long,other],"7391").first?.part==long.parts.last)
+    precondition(Match.search([long,other],"月球背面").isEmpty)
+    let shelf=Shelf(url:p.appendingPathComponent("library"))
+    try shelf.save(long);try shelf.save(other)
+    let savedBooks=try shelf.load()
+    precondition(savedBooks.count==2 && savedBooks.contains(other))
+    try shelf.remove(long)
+    let remaining=try shelf.load()
+    precondition(remaining==[other])
+    let txt=p.appendingPathComponent("段落.txt")
+    try text.write(to:txt,atomically:true,encoding:.utf8)
+    let parsed=try SourceDoc.read(txt)
+    precondition(parsed.parts==long.parts)
+    do{_=try SourceDoc("空白",[("","  ")]);fatalError()}catch is Problem{}
+    print("PASS long UTF-8 round trip, last section, source references, no match, persistent library, deletion, TXT and empty input")
     let store=Archive(p)
     if CommandLine.arguments.contains("--smoke") {
         let e=Engine(archive:store)

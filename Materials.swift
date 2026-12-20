@@ -1,0 +1,209 @@
+import AVFoundation
+import PDFKit
+import SwiftUI
+import UniformTypeIdentifiers
+import Vision
+
+struct Passage: Codable, Equatable, Sendable {
+  let label: String
+  let text: String
+}
+
+struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
+  let id: UUID
+  let title: String
+  let parts: [Passage]
+  var count: Int { parts.reduce(0) { $0 + $1.text.count } }
+  init(_ title: String, _ pages: [(String, String)]) throws {
+    self.title = String(title.prefix(100))
+    id = UUID()
+    var result = [Passage]()
+    for (page, text) in pages {
+      let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+      if value.isEmpty { continue }
+      for block in Self.split(value, limit: 1500) {
+        result.append(Passage(label: page + "第\(result.count+1)段", text: block))
+      }
+    }
+    guard !result.isEmpty else { throw Problem("未提取到可读文字，请检查文件格式或加密状态。") }
+    parts = result
+  }
+  static func split(_ s: String, limit: Int) -> [String] {
+    var out = [String]()
+    var buffer = ""
+    var size = 0
+    for c in s {
+      let n = c.utf8.count
+      if !buffer.isEmpty && size + n > limit {
+        out.append(buffer)
+        buffer = ""
+        size = 0
+      }
+      buffer.append(c)
+      size += n
+      if size > limit * 3 / 4 && "。！？\n".contains(c) {
+        out.append(buffer)
+        buffer = ""
+        size = 0
+      }
+    }
+    if !buffer.isEmpty { out.append(buffer) }
+    return out
+  }
+  static let types = ["pdf", "docx", "doc", "txt", "md"].compactMap {
+    UTType(filenameExtension: $0)
+  }
+  static func read(_ url: URL) throws -> SourceDoc {
+    let ext = url.pathExtension.lowercased()
+    var pages = [(String, String)]()
+    switch ext {
+    case "pdf":
+      guard let pdf = PDFDocument(url: url), !pdf.isLocked, pdf.allowsCopying else {
+        throw Problem("PDF 无法读取、已加密或不允许复制。")
+      }
+      for i in 0..<pdf.pageCount {
+        try Task.checkCancellation()
+        let text = try autoreleasepool { () throws -> String in
+          guard let page = pdf.page(at: i) else { throw Problem("无法读取第 \(i+1) 页") }
+          let s = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+          if !s.isEmpty { return s }
+          let image = page.thumbnail(of: NSSize(width: 1600, height: 2000), for: .mediaBox)
+          guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            return ""
+          }
+          let request = VNRecognizeTextRequest()
+          request.recognitionLanguages = ["zh-Hans", "en-US"]
+          request.recognitionLevel = .accurate
+          try VNImageRequestHandler(cgImage: cg).perform([request])
+          return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(
+            separator: "\n")
+        }
+        pages.append(("第\(i+1)页 · ", text))
+      }
+    case "docx", "doc":
+      let task = Process()
+      let pipe = Pipe()
+      task.executableURL = URL(fileURLWithPath: "/usr/bin/textutil")
+      task.arguments = [
+        "-convert", "txt", "-format", ext, "-noload", "-encoding", "UTF-8", "-stdout", url.path,
+      ]
+      task.standardOutput = pipe
+      task.standardError = FileHandle.nullDevice
+      task.standardInput = FileHandle.nullDevice
+      try task.run()
+      let data = pipe.fileHandleForReading.readDataToEndOfFile()
+      task.waitUntilExit()
+      guard task.terminationStatus == 0, let text = String(data: data, encoding: .utf8) else {
+        throw Problem("Word 读取失败，请另存为未加密的 DOCX。")
+      }
+      pages = [("", text)]
+    case "txt", "md":
+      pages = [("", try String(contentsOf: url, encoding: .utf8))]
+    default: throw Problem("请选择 PDF、Word、TXT 或 Markdown 文件。")
+    }
+    return try SourceDoc(url.lastPathComponent, pages)
+  }
+}
+
+struct Shelf {
+  let url: URL
+  func path(_ id: UUID) -> URL { url.appendingPathComponent(id.uuidString + ".json") }
+  func save(_ doc: SourceDoc) throws {
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    try JSONEncoder().encode(doc).write(to: path(doc.id), options: .atomic)
+  }
+  func load() throws -> [SourceDoc] {
+    if !FileManager.default.fileExists(atPath: url.path) { return [] }
+    return try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+      .filter { $0.pathExtension == "json" }.map {
+        try JSONDecoder().decode(SourceDoc.self, from: Data(contentsOf: $0))
+      }
+      .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+  }
+  func remove(_ doc: SourceDoc) throws { try FileManager.default.removeItem(at: path(doc.id)) }
+}
+
+struct Match: Identifiable {
+  let title: String
+  let part: Passage
+  let score: Int
+  let id: String
+  var ref: String { "\(title) · \(part.label)" }
+  static func search(_ docs: [SourceDoc], _ question: String, limit: Int = 3) -> [Match] {
+    let q = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    let words = q.split { !$0.isLetter && !$0.isNumber }
+    var keys = Set<String>()
+    for word in words {
+      keys.insert(String(word))
+      if word.contains(where: { !$0.isASCII }) {
+        for (a, b) in zip(word, word.dropFirst()) { keys.insert(String([a, b])) }
+      }
+    }
+    var hits = [Match]()
+    for doc in docs {
+      for part in doc.parts {
+        let body = part.text.lowercased()
+        var score = 0
+        for key in keys where body.contains(key) { score += min(12, key.count) }
+        if !q.isEmpty && body.contains(q) { score += 100 }
+        if score > 0 || q.isEmpty {
+          hits.append(
+            Match(title: doc.title, part: part, score: score, id: doc.id.uuidString + part.label))
+        }
+      }
+    }
+    return Array(hits.sorted { $0.score > $1.score }.prefix(limit))
+  }
+}
+
+struct Film {
+  let jpeg: Data
+  let times: [Double]
+  static func sample(_ url: URL) async throws -> Film {
+    let asset = AVURLAsset(url: url)
+    let duration = try await asset.load(.duration).seconds
+    guard duration.isFinite, duration > 0 else { throw Problem("无法读取视频时长。") }
+    let gen = AVAssetImageGenerator(asset: asset)
+    gen.appliesPreferredTrackTransform = true
+    gen.maximumSize = CGSize(width: 540, height: 360)
+    gen.requestedTimeToleranceBefore = CMTime(
+      seconds: min(0.25, duration / 24), preferredTimescale: 600)
+    gen.requestedTimeToleranceAfter = gen.requestedTimeToleranceBefore
+    guard
+      let ctx = CGContext(
+        data: nil, width: 1620, height: 800, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { throw Problem("无法创建视频预览。") }
+    ctx.setFillColor(CGColor(gray: 0.07, alpha: 1))
+    ctx.fill(CGRect(x: 0, y: 0, width: 1620, height: 800))
+    var times = [Double]()
+    for i in 0..<6 {
+      try Task.checkCancellation()
+      let (img, time) = try await gen.image(
+        at: CMTime(seconds: (Double(i) + 0.5) * duration / 6, preferredTimescale: 600))
+      times.append(time.seconds)
+      let x = CGFloat(i % 3) * 540
+      let y = CGFloat(1 - i / 3) * 400
+      let k = min(536 / CGFloat(img.width), 356 / CGFloat(img.height))
+      let w = k * CGFloat(img.width)
+      let h = k * CGFloat(img.height)
+      ctx.draw(
+        img, in: CGRect(x: x + (540 - w) / 2, y: y + 40 + (360 - h) / 2, width: w, height: h))
+      let stamp = String(format: "%02d   %.2f s", i + 1, time.seconds)
+      ctx.textPosition = CGPoint(x: x + 16, y: y + 11)
+      CTLineDraw(
+        CTLineCreateWithAttributedString(
+          NSAttributedString(
+            string: stamp,
+            attributes: [
+              .font: NSFont.monospacedSystemFont(ofSize: 24, weight: .medium),
+              .foregroundColor: NSColor.white,
+            ])), ctx)
+    }
+    guard let image = ctx.makeImage(),
+      let data = NSBitmapImageRep(cgImage: image).representation(
+        using: .jpeg, properties: [.compressionFactor: 0.9])
+    else { throw Problem("无法生成视频抽帧图。") }
+    return Film(jpeg: data, times: times)
+  }
+}
