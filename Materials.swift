@@ -1,3 +1,4 @@
+import CoreML
 import AVFoundation
 import PDFKit
 import SwiftUI
@@ -67,16 +68,8 @@ struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
           guard let page = pdf.page(at: i) else { throw Problem("无法读取第 \(i+1) 页") }
           let s = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
           if !s.isEmpty { return s }
-          let image = page.thumbnail(of: NSSize(width: 1600, height: 2000), for: .mediaBox)
-          guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return ""
-          }
-          let request = VNRecognizeTextRequest()
-          request.recognitionLanguages = ["zh-Hans", "en-US"]
-          request.recognitionLevel = .accurate
-          try VNImageRequestHandler(cgImage: cg).perform([request])
-          return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(
-            separator: "\n")
+          let value = try Scan.read(page)
+          return value
         }
         pages.append(("第\(i+1)页 · ", text))
       }
@@ -129,8 +122,7 @@ struct Match: Identifiable {
   let score: Int
   let id: String
   var ref: String { "\(title) · \(part.label)" }
-  static func search(_ docs: [SourceDoc], _ question: String, limit: Int = 3) -> [Match] {
-    let q = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+  static func keywords(_ q: String) -> Set<String> {
     let words = q.split { !$0.isLetter && !$0.isNumber }
     var keys = Set<String>()
     for word in words {
@@ -139,6 +131,11 @@ struct Match: Identifiable {
         for (a, b) in zip(word, word.dropFirst()) { keys.insert(String([a, b])) }
       }
     }
+    return keys
+  }
+  static func search(_ docs: [SourceDoc], _ question: String, limit: Int = 3) -> [Match] {
+    let q = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    let keys = keywords(q)
     var hits = [Match]()
     for doc in docs {
       for part in doc.parts {
@@ -205,5 +202,79 @@ struct Film {
         using: .jpeg, properties: [.compressionFactor: 0.9])
     else { throw Problem("无法生成视频抽帧图。") }
     return Film(jpeg: data, times: times)
+  }
+}
+
+enum Scan {
+  private struct Row {
+    let box: CGRect
+    let text: String
+    let confidence: Float
+    var latin: Bool {
+      text.contains { $0.isASCII && $0.isLetter } && !text.contains { !$0.isASCII && $0.isLetter }
+    }
+    func accepts(_ other: Row) -> Bool {
+      let overlap = box.intersection(other.box)
+      let area = max(box.width * box.height, other.box.width * other.box.height)
+      return !overlap.isNull && overlap.width * overlap.height > 0.65 * area
+        && other.confidence > confidence && other.latin == latin
+        && text.filter(\.isNumber) == other.text.filter(\.isNumber)
+    }
+  }
+
+  static func read(_ page: PDFPage) throws -> String {
+    func render(_ width: CGFloat) throws -> CGImage {
+      let image = page.thumbnail(of: NSSize(width: width, height: width * 1.25), for: .mediaBox)
+      guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+        throw Problem("无法生成扫描页预览。")
+      }
+      return cg
+    }
+    func recognize(_ image: CGImage, _ languages: [String], cpu: Bool = false) throws -> [Row] {
+      try Task.checkCancellation()
+      let request = VNRecognizeTextRequest()
+      request.recognitionLevel = .accurate
+      request.recognitionLanguages = languages
+      request.usesLanguageCorrection = true
+      if cpu, let device = try request.supportedComputeStageDevices[.main]?.first(where: { if case .cpu = $0 { return true }; return false }) {
+        request.setComputeDevice(device, for: .main)
+      }
+      try VNImageRequestHandler(cgImage: image).perform([request])
+      return (request.results ?? []).compactMap { observation in
+        observation.topCandidates(1).first.map {
+          Row(box: observation.boundingBox, text: $0.string, confidence: $0.confidence)
+        }
+      }
+    }
+    let languages = ["zh-Hans", "en-US"]
+    let image = try render(1600)
+    var rows: [Row]
+    do { rows = try recognize(image, languages) }
+    catch { rows = try recognize(image, languages, cpu: true) }
+    // Upscaling can distort larger Chinese glyphs. Compare uncertain rows at
+    // a second scale and preserve row order, script and digits.
+    if rows.isEmpty || rows.contains(where: { $0.latin || $0.confidence < 0.4 || $0.box.height < 0.015 }) {
+      let large = try render(2400)
+      if rows.isEmpty || rows.contains(where: { !$0.latin && ($0.confidence < 0.4 || $0.box.height < 0.015) }) {
+        let second = (try? recognize(large, languages)) ?? []
+        if rows.isEmpty { rows = second }
+        else {
+          rows = rows.map { row in
+            row.latin ? row : (second.first(where: row.accepts) ?? row)
+          }
+        }
+      }
+      if rows.isEmpty || rows.contains(where: \.latin) {
+        let english = (try? recognize(large, ["en-US"])) ?? []
+        if rows.isEmpty { rows = english }
+        else {
+          rows = rows.map { row in
+            row.latin ? (english.first(where: row.accepts) ?? row) : row
+          }
+        }
+      }
+    }
+    try Task.checkCancellation()
+    return rows.map(\.text).joined(separator: "\n")
   }
 }

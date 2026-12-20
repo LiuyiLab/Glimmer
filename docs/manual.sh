@@ -25,6 +25,6 @@ echo '<span id="help"></span>'
 sed -n '/^## 按现象排查/,/^## 记录、备份/{ /^## 记录、备份/d; p; }' docs/setup.md
 echo '<span id="backup"></span>'
 sed -n '/^## 记录、备份/,$p' docs/setup.md
-} | pandoc -f gfm -t html5 --template=docs/manual.html --embed-resources --standalone --metadata title="Muse Glimmer 使用说明" -o "$1"
+} | sed -E 's%https://cdn[.]jsdelivr[.]net/gh/LiuyiLab/Muse-Glimmer-Mac@[^/]+/docs/images/%docs/images/%g' | pandoc -f gfm -t html5 --template=docs/manual.html --embed-resources --standalone --metadata title="Muse Glimmer 使用说明" -o "$1"
 grep -q 'data:image/' "$1"
 if grep -Eq '终端|shasum|<pre|<img[^>]+src="[^d]|<img[^>]+src="docs/' "$1"; then exit 1; fi

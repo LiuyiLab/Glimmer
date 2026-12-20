@@ -157,7 +157,7 @@ struct LibraryPanel: View {
         pastePanel
       }
       if !error.isEmpty { Text(error).foregroundStyle(.orange) }
-      Text("库中保存提取的文字，不改动原文件。问答按关键词检索最多 3 段。全文会逐段分析后汇总，耗时较长。").font(.caption).foregroundStyle(
+      Text("问答最多检索 3 段。处理全文时，原文摘录会随回答保存在本机。").font(.caption).foregroundStyle(
         .secondary)
     }.padding(22).frame(width: 580, height: 510).interactiveDismissDisabled(loading)
       .alert(
