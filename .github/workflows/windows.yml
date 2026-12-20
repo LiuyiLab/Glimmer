@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-2025
@@ -12,6 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
@@ -42,3 +43,13 @@ jobs:
           name: screenshots
           path: out/shots/*.png
           retention-days: 2
+      - name: Build self-contained installer and test installed client
+        run: ./package.ps1
+      - name: Save tested distribution as a draft
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          gh release create v1.6 out/release/* --draft --prerelease --target "$GITHUB_SHA" --title 'Muse Glimmer 1.6 · Windows x64 预览版' --notes-file docs/release.md
