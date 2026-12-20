@@ -23,3 +23,11 @@ jobs:
           python privacy_scan.py
       - name: Check Windows tools and pinned inference runtime
         run: ./test-runtime.ps1
+      - name: Compile client
+        run: dotnet build -c Release -o out/build
+      - name: Exercise downloader, files and actual inference
+        working-directory: out
+        run: |
+          $p = Start-Process build\MuseGlimmer.exe -ArgumentList '--check' -PassThru -Wait
+          Get-Content checks.txt
+          exit $p.ExitCode

@@ -1,0 +1,181 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Reflection;
+
+namespace Muse;
+
+record Asset(string Kind, string Name, long Bytes, string Digest, string Url)
+{
+    public static readonly Asset[] All = Read();
+    static Asset[] Read()
+    {
+        using var sr = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("MuseGlimmer.models.tsv")!);
+        return sr.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line =>
+        {
+            var a = line.TrimEnd('\r').Split('\t');
+            return new Asset(a[0], a[1], long.Parse(a[2].Replace("_","")), a[3], a[4]);
+        }).ToArray();
+    }
+    public static Asset[] Select(string group,bool fast,bool gpu) => All.Where(a =>
+        group=="gguf" ? (a.Kind=="gguf" && (fast || !a.Name.StartsWith("dflash-"))) ||
+        a.Kind==(gpu?"vulkan":"cpu") : a.Kind==group).ToArray();
+    public string Target(string folder) => Path.Combine(Kind switch {
+        "cpu" or "vulkan" => Path.Combine(Store.Home,"engine"),
+        "gguf" => folder, _ => Path.Combine(folder,Kind.ToUpperInvariant())
+    }, Name);
+    public long Remaining(string folder)
+    {
+        var name=Target(folder);
+        if(File.Exists(name)) return new FileInfo(name).Length==Bytes ? 0 : Bytes;
+        var tmp=new FileInfo(name+".part");
+        return tmp.Exists && tmp.Length<=Bytes ? Bytes-tmp.Length : Bytes;
+    }
+    public async Task<bool> Valid(string path,CancellationToken ct)
+    {
+        using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,524288,true);
+        if(stream.Length!=Bytes) return false;
+        using var hash=IncrementalHash.CreateHash(Digest.Length==64 ? HashAlgorithmName.SHA256 : HashAlgorithmName.SHA1);
+        if(Digest.Length==40) hash.AppendData(Encoding.ASCII.GetBytes($"blob {Bytes}\0"));
+        byte[] buf=new byte[524288];
+        int n;
+        while((n=await stream.ReadAsync(buf,ct))>0) hash.AppendData(buf,0,n);
+        return Convert.ToHexString(hash.GetHashAndReset()).Equals(Digest,StringComparison.OrdinalIgnoreCase);
+    }
+    static readonly HttpClient Net=new(){Timeout=TimeSpan.FromMinutes(3)};
+    public async Task Fetch(string folder,Action<long> add,CancellationToken ct,HttpClient? client=null)
+    {
+        string path=Target(folder),partial=path+".part";
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if(File.Exists(path)){
+            if(!await Valid(path,ct)) throw new IOException($"已有 {Name} 校验失败。请移走该文件后重试，原文件已保留。");
+            return;
+        }
+        for(int attempt=0;;attempt++){
+            ct.ThrowIfCancellationRequested();
+            long offset=File.Exists(partial)?new FileInfo(partial).Length:0;
+            if(offset>Bytes) throw new IOException($"请移走过大的 {Name}.part 后重试。");
+            if(offset==Bytes) break;
+            try{
+                using var req=new HttpRequestMessage(HttpMethod.Get,Url);
+                if(offset>0) req.Headers.Range=new RangeHeaderValue(offset,null);
+                using var response=await (client??Net).SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
+                response.EnsureSuccessStatusCode();
+                if(response.RequestMessage?.RequestUri?.Scheme=="http") throw new InvalidDataException("下载连接不安全。");
+                if(response.StatusCode==HttpStatusCode.PartialContent){
+                    var range=response.Content.Headers.ContentRange;
+                    if(range?.From!=offset || range.Length!=Bytes) throw new InvalidDataException("服务器续传范围不匹配。");
+                } else { add(-offset); offset=0; }
+                await using var input=await response.Content.ReadAsStreamAsync(ct);
+                await using var file=new FileStream(partial,offset>0?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,262144,true);
+                byte[] buf=new byte[262144];
+                using var idle=CancellationTokenSource.CreateLinkedTokenSource(ct);
+                while(true){
+                    idle.CancelAfter(TimeSpan.FromSeconds(75));
+                    int n=await input.ReadAsync(buf,idle.Token);
+                    if(n==0) break;
+                    if(file.Length+n>Bytes) throw new InvalidDataException("下载文件超出预期大小。");
+                    await file.WriteAsync(buf.AsMemory(0,n),ct);
+                    add(n);
+                }
+                if(file.Length!=Bytes) throw new IOException("下载中断");
+                break;
+            } catch(Exception e) when (!ct.IsCancellationRequested && attempt<3 && e is HttpRequestException or IOException or OperationCanceledException){
+                await Task.Delay(1200<<attempt,ct);
+            }
+        }
+        if(!await Valid(partial,ct)){
+            File.Move(partial,partial+".invalid-"+Guid.NewGuid().ToString("N"));
+            throw new IOException($"{Name} 校验失败，已隔离，请重新下载。");
+        }
+        File.Move(partial,path);
+    }
+}
+sealed class Engine : IDisposable
+{
+    public const string Model="Muse-Glimmer-1.5-30B";
+    Process? child;
+    readonly HttpClient http=new(new HttpClientHandler{UseProxy=false,AllowAutoRedirect=false}){Timeout=Timeout.InfiniteTimeSpan};
+    public bool Ready => child!=null && !child.HasExited && ready;
+    bool ready;
+    public void Stop(){
+        ready=false;
+        if(child!=null){
+            try{if(!child.HasExited) child.Kill(true);}catch(InvalidOperationException){}
+            child.Dispose(); child=null;
+        }
+    }
+    public void Dispose(){ Stop();http.Dispose(); }
+    public async Task Start(string folder,bool fast,bool gpu,Action<string> status,CancellationToken ct)
+    {
+        Stop();
+        var assets=Asset.Select("gguf",fast,gpu);
+        foreach(var a in assets){
+            status("核验文件 · "+a.Name);
+            if(!File.Exists(a.Target(folder)) || !await a.Valid(a.Target(folder),ct))
+                throw new InvalidDataException("请先在模型向导中下载或检查 "+a.Name);
+        }
+        string zip=assets.Single(x=>x.Kind!="gguf").Target(folder);
+        string dir=Path.Combine(Store.Home,"engine","session-"+Guid.NewGuid().ToString("N"));
+        ZipFile.ExtractToDirectory(zip,dir);
+        string exe=Directory.EnumerateFiles(dir,"llama-server.exe",SearchOption.AllDirectories).Single();
+        var args=new List<string>{"-m",assets[0].Target(folder),"--mmproj",assets[1].Target(folder),"--image-max-tokens","4096","-ngl",gpu?"999":"0","-c","8192","-np","1","--chat-template-kwargs","{\"reasoning_effort\":\"low\"}"};
+        if(fast) args.AddRange(["--model-draft",assets[2].Target(folder),"--spec-type","draft-dflash","--spec-draft-n-max","15","-ngld",gpu?"999":"0"]);
+        status("正在将模型载入内存…");
+        await Launch(exe,args,ct);
+    }
+    public async Task Launch(string exe,IEnumerable<string> arguments,CancellationToken ct)
+    {
+        using var listener=new TcpListener(IPAddress.Loopback,0);
+        listener.Start();
+        int port=((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        string auth=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        host=$"http://127.0.0.1:{port}";
+        http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",auth);
+        var info=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(exe)!};
+        foreach(var arg in new[]{"--offline","--host","127.0.0.1","--port",port.ToString(),"--cors-origins","localhost","--no-webui","--alias",Model,"--api-key",auth}.Concat(arguments))
+            info.ArgumentList.Add(arg);
+        ct.ThrowIfCancellationRequested();
+        child=Process.Start(info)??throw new IOException("无法启动本机引擎。");
+        try{
+            for(int i=0;i<900;i++){
+                ct.ThrowIfCancellationRequested();
+                if(child.HasExited) throw new IOException("引擎启动失败。请检查内存、VC++ x64 运行库，切回 CPU 并关闭 DFlash 后重试。");
+                try{
+                    using var resp=await http.GetAsync(host+"/health",ct);
+                    if(resp.IsSuccessStatusCode){
+                        var models=await http.GetStringAsync(host+"/v1/models",ct);
+                        if(models.Contains(Model)){ready=true;return;}
+                    }
+                }catch(HttpRequestException){}
+                await Task.Delay(500,ct);
+            }
+            throw new TimeoutException("模型载入超时，请检查可用内存。");
+        }catch{Stop();throw;}
+    }
+    string host="";
+    public async Task<string> Ask(IEnumerable<object> messages,Action<string> delta,CancellationToken ct,int budget=1800)
+    {
+        if(!Ready) throw new InvalidOperationException("请先连接模型。");
+        var json=JsonSerializer.Serialize(new {model=Model,messages,stream=true,temperature=0.25,max_tokens=budget,chat_template_kwargs=new {reasoning_effort="low"}});
+        using var req=new HttpRequestMessage(HttpMethod.Post,host+"/v1/chat/completions"){Content=new StringContent(json,Encoding.UTF8,"application/json")};
+        using var res=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
+        if(!res.IsSuccessStatusCode) throw new IOException($"本机引擎返回 {(int)res.StatusCode}，请缩短对话或减少图片后重试。");
+        using var reader=new StreamReader(await res.Content.ReadAsStreamAsync(ct));
+        var answer=new StringBuilder();
+        while(await reader.ReadLineAsync(ct) is string line){
+            if(!line.StartsWith("data:")) continue;
+            var item=line[5..].Trim();
+            if(item=="[DONE]") break;
+            using var data=JsonDocument.Parse(item);
+            if(data.RootElement.TryGetProperty("error",out _)) throw new IOException("引擎生成中断，请重新提问。");
+            if(!data.RootElement.TryGetProperty("choices",out var choices) || choices.GetArrayLength()==0)continue;
+            if(choices[0].GetProperty("delta").TryGetProperty("content",out var content) && content.GetString() is string part){
+                answer.Append(part);delta(part);
+            }
+        }
+        if(answer.Length==0) throw new IOException("模型没有返回正文，请重试。");
+        return answer.ToString();
+    }
+}
