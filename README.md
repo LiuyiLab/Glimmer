@@ -6,6 +6,18 @@
 <p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.6/Muse-Glimmer-1.6-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
 <p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/tag/v1.6">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/issues">反馈问题</a></p>
 
+## 康复医学备课演示
+
+[![观看 Muse Glimmer 横版演示，六分钟步行试验初评 320 米、复评 380 米，点击查看如何核对原始记录](docs/images/medical-demo.jpg)](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)
+
+**[▶ 在线播放 · 2 分 54 秒](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)**　·　[打开 MP4](https://liuyilab.github.io/Muse-Glimmer-Mac/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Muse-Glimmer-Mac/medical.zh-Hans.srt)
+
+两次六分钟步行试验相差 60 米，原始记录在哪一页？跟着一堂康复医学课，从两份 PDF 和一张扫描计时卡开始，跨文档提问、点击引用核对原页，再用图表和课堂动画整理讲稿与分镜。播放页有 10 个章节，可直接跳到想看的操作。
+
+演示使用虚构资料，客户端在本机运行。已压缩操作和等待时间。内容仅用于展示软件功能，不用于临床判断。
+
+## 客户端概览
+
 ![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@247c184974a7b36f1fb9bbfa669698fcac526dd7/docs/images/home.jpg)
 
 Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.6 会同步删除、改名和移动，并支持点击出处打开原文件**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
