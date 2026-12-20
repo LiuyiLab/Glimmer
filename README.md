@@ -16,7 +16,7 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ### 1　下载并拖入「应用程序」
 
-点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.2/Muse-Glimmer-1.2-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.2-arm64.dmg**，把下图右侧的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，再推出安装磁盘。
+点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.2/Muse-Glimmer-1.2-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.2-arm64.dmg**，把下图右侧的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
 
 ![访达中的安装窗口。把蓝色星光图标拖到 Applications 文件夹](docs/images/install.png)
 
