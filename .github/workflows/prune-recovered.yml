@@ -1,0 +1,123 @@
+name: Prune resolved test failures
+on:
+  workflow_run:
+    workflows: ["Windows x64"]
+    types: [completed]
+  workflow_dispatch:
+  # Weekly fallback for new workflow names and missed notifications.
+  schedule:
+    - cron: '32 20 * * 6'
+
+permissions:
+  actions: write
+
+concurrency:
+  group: prune-resolved-tests
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Never check out code, caches or artifacts from the triggering run.
+      - name: Verify successful jobs and remove older failures
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          """Clean only completed failures superseded by a passing run of the same tests."""
+          import json
+          import os
+          import subprocess
+          from collections import Counter
+          from pathlib import Path
+
+          def api(endpoint, method="GET"):
+              command = ["gh", "api", "--method", method, "repos/{owner}/{repo}/actions/" + endpoint]
+              response = subprocess.check_output(command)
+              return json.loads(response) if response else None
+
+          def pages(endpoint, field):
+              # Collect the full list before deleting anything so page offsets stay stable.
+              page = 1
+              while True:
+                  result = api(f"{endpoint}?per_page=100&page={page}")
+                  yield from result[field]
+                  if len(result[field]) < 100:
+                      break
+                  page += 1
+
+          def group(run, repo_id):
+              # Ignore forks, deleted head repositories and branches without a clear identity.
+              if any((run.get(k) or {}).get("id") != repo_id for k in ("repository", "head_repository")):
+                  return None
+              if not run.get("head_branch") or run.get("path") == ".github/workflows/prune-recovered.yml":
+                  return None
+              prs = ()
+              if run["event"].startswith("pull_request"):
+                  prs = tuple(sorted(p["number"] for p in run.get("pull_requests", [])))
+                  if not prs:
+                      return None
+              return (run["workflow_id"], run["head_branch"], run["event"], prs)
+
+          def recovered(red, green, repo_id):
+              key = group(red, repo_id)
+              return (key is not None and key == group(green, repo_id)
+                      and red["status"] == green["status"] == "completed"
+                      and red["conclusion"] == "failure" and green["conclusion"] == "success"
+                      and red["run_number"] < green["run_number"]
+                      and red["updated_at"] < green["updated_at"])
+
+          def matching_jobs(red, green):
+              def names(run, conclusion):
+                  jobs = pages(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs", "jobs")
+                  return Counter(job["name"] for job in jobs if job["conclusion"] == conclusion)
+              passed = names(green, "success")
+              failed = names(red, "failure")
+              return bool(passed) and not (failed - passed)
+
+          def clean(event):
+              repo_id = event["repository"]["id"]
+              trigger = event.get("workflow_run")
+              if trigger and (trigger["conclusion"] != "success" or not group(trigger, repo_id)):
+                  print("No successful local test to act on.")
+                  return 0
+              # A successful test triggers an immediate pass. Scheduled/manual runs also
+              # cover renamed and newly introduced workflows with no trigger yet.
+              endpoint = f"workflows/{trigger['workflow_id']}/runs" if trigger else "runs"
+              failures = {}
+              latest = {}
+              for run in pages(endpoint, "workflow_runs"):
+                  key = group(run, repo_id)
+                  if not key or run["status"] != "completed":
+                      continue
+                  if run["conclusion"] == "failure":
+                      failures[run["id"]] = run
+                  elif run["conclusion"] == "success":
+                      if trigger and run["id"] != trigger["id"]:
+                          continue
+                      if key not in latest or latest[key]["run_number"] < run["run_number"]:
+                          latest[key] = run
+
+              deleted = 0
+              for red in failures.values():
+                  green = latest.get(group(red, repo_id))
+                  if not green or not recovered(red, green, repo_id) or not matching_jobs(red, green):
+                      continue
+                  # A run may have been re-run while we were reading the job list.
+                  passed = api(f"runs/{green['id']}")
+                  candidate = api(f"runs/{red['id']}")
+                  if (candidate["run_attempt"] != red["run_attempt"]
+                          or passed["run_attempt"] != green["run_attempt"]
+                          or not recovered(candidate, passed, repo_id)):
+                      continue
+                  api(f"runs/{red['id']}", "DELETE")
+                  deleted += 1
+                  print(f"Removed failed run {red['id']} after success {green['id']}.")
+              print(f"Inspected {len(failures)} failures. Removed {deleted}.")
+              return deleted
+
+          if __name__ == "__main__":
+              clean(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()))
