@@ -204,7 +204,8 @@ struct Archive {
                     let p=Process()
                     p.currentDirectoryURL=folder
                     p.executableURL=folder.appendingPathComponent("llama-b13526/llama-server")
-                    p.arguments=["--offline","--host","127.0.0.1","--port","18751","--cors-origins","localhost","-m",model+"-INT4-Q4_K.gguf","--mmproj","mmproj-"+model+"-INT4.gguf","--alias",model,"--image-max-tokens","4096","-ngl","999","-fa","on","-c","8192","-np","1","--chat-template-kwargs","{\"reasoning_effort\":\"low\"}","--model-draft","dflash-"+model+"-INT4-Q4_K.gguf","--spec-type","draft-dflash","--spec-draft-n-max","15","-ngld","999"]
+                    p.arguments=["--offline","--host","127.0.0.1","--port","18751","--cors-origins","localhost","-m",model+"-INT4-Q4_K.gguf","--mmproj","mmproj-"+model+"-INT4.gguf","--alias",model,"--image-max-tokens","4096","-ngl","999","-fa","on","-c","8192","-np","1","--chat-template-kwargs","{\"reasoning_effort\":\"low\"}"]
+                    if Inspection.fast {p.arguments! += ["--model-draft","dflash-"+model+"-INT4-Q4_K.gguf","--spec-type","draft-dflash","--spec-draft-n-max","15","-ngld","999"]}
                     p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice;p.standardInput=FileHandle.nullDevice
                     try p.run();process=p
                 }
@@ -281,6 +282,14 @@ struct Archive {
 @MainActor final class Delegate:NSObject,NSApplicationDelegate {
     let engine=Engine()
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
+        if Downloads.shared.active {
+            guard engine.flush() else{return .terminateCancel}
+            Task {
+                await Downloads.shared.pauseForQuit()
+                sender.reply(toApplicationShouldTerminate:true)
+            }
+            return .terminateLater
+        }
         if engine.flush(){return .terminateNow}
         let alert=NSAlert();alert.messageText="当前对话未能保存";alert.informativeText=engine.saveError
         alert.addButton(withTitle:"返回对话");alert.addButton(withTitle:"放弃未保存的修改并退出")
@@ -292,7 +301,7 @@ struct Archive {
 struct Chat:View {
     @ObservedObject var e:Engine
 
-    @AppStorage("guide11Seen") private var seen=false
+    @AppStorage("guide12Seen") private var seen=false
     @State private var guide=false
     @FocusState private var focused:Bool
     @State private var copied:UUID?

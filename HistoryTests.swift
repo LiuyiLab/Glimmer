@@ -3,12 +3,49 @@ import Foundation
  @MainActor static func main() async throws {
     let p=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer {try? FileManager.default.removeItem(at:p)}
-    let empty=Inspection(at:p)
+    let empty=Inspection(at:p,fast:true)
     precondition(empty.missing==19234547392 && empty.issues.count>=4)
     try FileManager.default.createDirectory(at:p,withIntermediateDirectories:true)
     try Data("GGUF".utf8).write(to:p.appendingPathComponent(Inspection.files[0].0))
-    precondition(Inspection(at:p).issues.contains{$0.contains("异常")})
+    precondition(Inspection(at:p,fast:true).issues.contains{$0.contains("异常")})
     print("PASS missing runtime, missing and truncated weights")
+    precondition(!Inspection.preferFast(ram:24,free:50000000000,remaining:19000000000))
+    precondition(!Inspection.preferFast(ram:48,free:20000000000,remaining:19000000000))
+    precondition(Inspection.preferFast(ram:48,free:50000000000,remaining:19000000000))
+    precondition(Edition.gguf.assets(fast:false).count==3)
+    precondition(Edition.bf16.assets(fast:false).filter{$0.name.hasSuffix(".safetensors")}.count==12)
+    precondition(Edition.int4.assets(fast:false).filter{$0.name.hasSuffix(".safetensors")}.count==4)
+    let sample=Asset(.gguf,"sample",3,"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","https://example.invalid")
+    let partial=p.appendingPathComponent("sample.part")
+    try Data("ab".utf8).write(to:partial)
+    precondition(sample.available(p)==2)
+    try Data("abc".utf8).write(to:partial)
+    try await transfer([sample],to:p,limit:3)
+    try await transfer([sample],to:p,limit:1)
+    let saved=p.appendingPathComponent("sample")
+    try Data("bad".utf8).write(to:saved)
+    do{try await transfer([sample],to:p,limit:1);fatalError()}catch is Problem{}
+    let kept=try Data(contentsOf:saved)
+    precondition(kept==Data("bad".utf8))
+    let cancel=Task{try await Asset.run("/bin/sleep",["10"])}
+    try await Task.sleep(nanoseconds:300_000_000)
+    cancel.cancel()
+    do{_=try await cancel.value;fatalError()}catch is CancellationError{}
+    print("PASS recommendation, catalog, partial progress, hash, reuse, corruption protection and cancellation")
+    if CommandLine.arguments.contains("--network") {
+        for edition in [Edition.int4,.bf16] {
+            let batch=edition.assets(fast:false).filter{["config.json","LICENSE","generation_config.json"].contains($0.name)}
+            let dest=p.appendingPathComponent(edition.rawValue)
+            try await transfer(batch,to:dest,limit:3)
+            let u=dest.appendingPathComponent("config.json")
+            let d=try Data(contentsOf:u)
+            try d.prefix(200).write(to:dest.appendingPathComponent("config.json.part"))
+            try FileManager.default.removeItem(at:u)
+            try await transfer(batch,to:dest,limit:3)
+            print("PASS",edition.rawValue,"parallel + resume")
+        }
+        return
+    }
     let store=Archive(p)
     if CommandLine.arguments.contains("--smoke") {
         let e=Engine(archive:store)

@@ -12,7 +12,18 @@ struct Inspection {
     let ram = ProcessInfo.processInfo.physicalMemory >> 30
     let free:Int64
     let metal = MTLCreateSystemDefaultDevice()?.name
-    init(at dir:URL = folder) {
+    static func preferFast(ram:UInt64,free:Int64,remaining:Int64)->Bool {
+        ram>=32 && free>=remaining+2_000_000_000
+    }
+    var recommendedFast:Bool {
+        let bytes=Edition.gguf.assets(fast:true).reduce(Int64(0)){$0+$1.size-$1.available(folder)}
+        return Self.preferFast(ram:ram,free:free,remaining:bytes)
+    }
+    static var fast:Bool {
+        let r=Inspection(fast:false)
+        return r.ram>=32 && (UserDefaults.standard.object(forKey:"useDFlash") as? Bool ?? (length(folder.appendingPathComponent(files[2].0))==files[2].1))
+    }
+    init(at dir:URL = folder,fast:Bool = Inspection.fast) {
         let fm = FileManager.default
         var root = dir
         while !fm.fileExists(atPath:root.path) && root.path != "/" { root.deleteLastPathComponent() }
@@ -22,7 +33,7 @@ struct Inspection {
         if !fm.isExecutableFile(atPath:dir.appendingPathComponent("llama-b13526/llama-server").path) {
             issues.append("缺少可执行的 llama.cpp b13526")
         }
-        for (name,size) in Self.files {
+        for (name,size) in Self.files.prefix(fast ? 3:2) {
             let url = dir.appendingPathComponent(name)
             guard let f = try? FileHandle(forReadingFrom:url) else {
                 issues.append("缺少或无法读取 "+name)
@@ -35,52 +46,109 @@ struct Inspection {
                 missing += size
             }
         }
-        if missing > 0 && free < missing + 2_000_000_000 { issues.append("请腾出更多磁盘空间，安装需额外预留 2 GB") }
+        if missing > 0 && free < Edition.gguf.assets(fast:fast).reduce(Int64(0),{$0+$1.size-$1.available(dir)}) + 2_000_000_000 { issues.append("请腾出更多磁盘空间，安装需额外预留 2 GB") }
     }
 }
 
 struct Guide:View {
     @ObservedObject var engine:Engine
     @Environment(\.dismiss) var dismiss
-    @State private var report = Inspection()
-    @State private var error = ""
-    var body:some View {
-        VStack(alignment:.leading,spacing:16){
-            Label("Muse Glimmer  ·  初次使用",systemImage:"sparkles").font(.title.bold()).foregroundStyle(accent)
-            GroupBox {
-                VStack(alignment:.leading,spacing:7){
-                    Text("\(report.metal ?? "无 Metal")    ·    内存 \(report.ram) GB    ·    磁盘可用 \(report.free / 1_000_000_000) GB")
-                    if report.ram < 32 {Text("内存偏紧，加载前请关闭其他大型应用。").foregroundStyle(.orange)}
-                    if report.issues.isEmpty {
-                        Label("文件初检通过，连接后将验证模型服务。",systemImage:"checkmark.circle.fill").foregroundStyle(.green)
-                    }
-                    ForEach(report.issues,id:\.self){Text($0).foregroundStyle(.orange)}
-                }.frame(maxWidth:.infinity,alignment:.leading).padding(8)
-            } label:{ Text("1   检查这台 Mac").bold() }
-            Text("2   准备本地模型").font(.headline)
-            Text("首次完整下载约 19.2 GB。请先阅读[模型条款与使用政策](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)。在终端确认下载，完成后回到这里重新检测。")
-            HStack{
-                Button("打开安装终端"){
-                    guard let u=Bundle.main.url(forResource:"Setup",withExtension:"command"),NSWorkspace.shared.open(u) else {error="无法打开终端，请参阅安装说明。";return}
-                }
-                Button("模型目录"){
-                    do{try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true);NSWorkspace.shared.open(folder)}
-                    catch let e {error=e.localizedDescription}
-                }
-                Button("重新检测"){report=Inspection()}
+    @ObservedObject private var download=Downloads.shared
+    @State private var edition=Edition.gguf
+    @State private var fast=Inspection(fast:false).recommendedFast && (UserDefaults.standard.object(forKey:"useDFlash") as? Bool ?? true)
+    @State private var report=Inspection(fast:false)
+    @State private var parallel=true
+    @State private var accepted=false
+    var files:[Asset]{edition.assets(fast:fast)}
+    var total:Int64{files.reduce(0){$0+$1.size}}
+    var remaining:Int64{files.reduce(0){$0+$1.size-$1.available(edition.directory)}}
+    var canRun:Bool{report.ram>=20 && report.metal != nil}
+    var recommendation:String {
+        if report.free<remaining+2_000_000_000 && remaining>0 {return "所选版本磁盘空间不足，需额外预留 2 GB。"}
+        if !canRun {return "不建议在本机加载 30B。可连接已有服务。"}
+        return report.recommendedFast ? "推荐 GGUF 加速版 · 图文对话 + DFlash":"推荐 GGUF 标准版 · 图文对话，关闭 DFlash 以节省资源"
+    }
+    func refresh(){report=Inspection(fast:fast)}
+    func reveal(){
+        do {try FileManager.default.createDirectory(at:edition.directory,withIntermediateDirectories:true)
+            NSWorkspace.shared.open(edition.directory)
+        } catch {download.status=error.localizedDescription}
+    }
+    var choices:some View {
+        VStack(alignment:.leading,spacing:10){
+            ForEach(Edition.allCases,id:\.self){ item in
+                Button{
+                    edition=item;download.status="";accepted=false;refresh()
+                } label:{
+                    HStack(spacing:12){
+                        Image(systemName:edition==item ? "largecircle.fill.circle":"circle").foregroundStyle(accent)
+                        Text(item.rawValue).bold().frame(width:100,alignment:.leading)
+                        Text(item == .gguf ? gb(totalGGUF):item.sizeText).monospacedDigit().frame(width:78,alignment:.leading)
+                        Text(item == .gguf ? "内置引擎 · 可直接运行":(item == .bf16 && report.ram<60 ? "内存不足 · 仅下载，需另配引擎":"Safetensors · 仅下载，需另配引擎"))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }.padding(10).background(edition==item ? accent.opacity(0.12):Color.secondary.opacity(0.06),in:RoundedRectangle(cornerRadius:9))
+                }.buttonStyle(.plain)
             }
-            if !error.isEmpty {Text(error).foregroundStyle(.orange)}
-            Text("3   发送第一条消息").font(.headline)
-            Text("点击连接，等顶部显示绿色。试试「用三句话介绍月球」，按回车发送，Shift + 回车换行。也可添加图片后提问。对话和图片自动保存到本机。")
+            if edition == .gguf {
+                Toggle("DFlash 加速（额外 1.88 GB，建议 32 GB 及以上）",isOn:$fast)
+                    .disabled(report.ram<32).onChange(of:fast){_,_ in refresh();download.status=""}
+            } else {
+                Text("此版本供其他推理环境使用。下载完成后在模型目录中查看，不会切换聊天引擎。").foregroundStyle(.orange)
+            }
+        }.disabled(download.active)
+    }
+    var totalGGUF:Int64{Edition.gguf.assets(fast:fast).reduce(0){$0+$1.size}}
+    var body:some View {
+        VStack(alignment:.leading,spacing:13){
+            HStack{
+                Label("模型与下载",systemImage:"sparkles").font(.title.bold()).foregroundStyle(accent)
+                Spacer()
+                Button("模型目录"){reveal()}
+                Button("重新检测"){refresh()}.disabled(download.active)
+            }
+            Text("\(report.metal ?? "无 Metal")   ·   内存 \(report.ram) GB   ·   可用 \(gb(report.free))").foregroundStyle(.secondary)
+            Text(recommendation).font(.headline)
+            choices
+            if edition == .gguf {
+                Text(report.issues.first ?? "组件初检通过。切换加速模式后，已运行的服务需退出再启动。").foregroundStyle(report.issues.isEmpty ? Color.green:Color.orange)
+            }
             Divider()
             HStack{
-                Button("稍后再说"){dismiss()}
+                Text(remaining>0 && remaining<100_000_000 ? "还需下载 "+ByteCountFormatter.string(fromByteCount:remaining,countStyle:.file):"还需下载 "+gb(remaining)).monospacedDigit()
                 Spacer()
-                Button(report.issues.isEmpty ? "连接模型" : "尝试连接已有服务"){
-                    dismiss()
-                    Task{await engine.connect()}
-                }.buttonStyle(.borderedProminent)
+                Toggle("并行下载（最多 3 个文件）",isOn:$parallel).disabled(download.active)
             }
-        }.padding(26).frame(width:566).textSelection(.enabled)
+            HStack{
+                Toggle("我已阅读并同意",isOn:$accepted).disabled(download.active)
+                Link("模型许可与使用政策",destination:URL(string:"https://huggingface.co/meta-models/"+edition.directory.lastPathComponent+"/tree/main")!)
+                Spacer()
+                if download.active {Button("暂停"){download.pause()}}
+                else {
+                    Button(remaining==0 ? "校验文件":(remaining<total ? "继续下载":"开始下载")){
+                        refresh()
+                        guard remaining==0 || report.free>=remaining+2_000_000_000 else{download.status="空间不足，需额外预留 2 GB";return}
+                        download.start(files,dir:edition.directory,limit:parallel ? 3:1){refresh()}
+                    }.buttonStyle(.borderedProminent).disabled(!accepted || (edition == .gguf && !canRun && remaining>0))
+                }
+            }
+            if download.active {
+                ProgressView(value:Double(download.done),total:Double(total))
+                Text("\(gb(download.done)) / \(gb(total))   \(download.rate)").monospacedDigit()
+            }
+            if !download.status.isEmpty {Text(download.status).textSelection(.enabled).lineLimit(3)}
+            Divider()
+            Text("连接后等待顶部变绿，输入问题并回车发送。⇧↩ 换行，也可添加图片。对话与图片自动保存到本机。").foregroundStyle(.secondary)
+            HStack{
+                Button("关闭"){dismiss()}.disabled(download.active)
+                Spacer()
+                if edition == .gguf {
+                    Button(report.issues.isEmpty ? "连接模型":"尝试连接已有服务"){
+                        if report.issues.isEmpty {UserDefaults.standard.set(fast,forKey:"useDFlash")}
+                        dismiss();Task{await engine.connect()}
+                    }.disabled(download.active).buttonStyle(.borderedProminent)
+                }
+            }
+        }.padding(24).frame(width:602).onAppear{download.status="";refresh()}.interactiveDismissDisabled(download.active)
     }
 }
