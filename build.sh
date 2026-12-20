@@ -1,0 +1,25 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+out="$PWD/dist"
+mkdir -p "$out"
+stage=$(mktemp -d "$out/stage.XXXXXX")
+app="$stage/Muse Glimmer.app"
+mkdir -p "$app/Contents/"{Resources,MacOS}
+cp Info.plist "$app/Contents/"
+cp Muse.icns Setup.command "$app/Contents/Resources/"
+cp README.md "$stage/使用说明.md"
+ln -s /Applications "$stage/Applications"
+compile(){
+ xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-cache-path "$out/cache" Muse.swift Guide.swift "$@"
+}
+compile -D TEST HistoryTests.swift -o "$out/tests"
+"$out/tests"
+compile -O -o "$app/Contents/MacOS/MuseGlimmer"
+codesign --force --sign - "$app"
+codesign --verify --deep --strict "$app"
+cd "$out"
+file=Muse-Glimmer-1.1-arm64.dmg
+hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.1" -format UDZO "$file"
+hdiutil verify "$file"
+shasum -a 256 "$file" > SHA256SUMS
