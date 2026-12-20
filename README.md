@@ -1,9 +1,10 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Muse Glimmer 应用图标"></p>
 <h1 align="center">Muse Glimmer for Mac</h1>
-<p align="center">在自己的 Mac 上润色文稿、拆分镜头、看图提问。组件备齐后，断网也能对话。</p>
-<p align="center"><b>中文 SwiftUI 客户端 1.1</b>　·　Apple 芯片　·　macOS 14+　·　MIT</p>
+<p align="center">在 Mac 上离线写作、拆分镜头、看图提问</p>
+<p align="center"><b>中文版 1.1</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.1/Muse-Glimmer-1.1-arm64.dmg"><b>下载 Mac 安装包 ↓</b></a>　 ·　<a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/tag/v1.1">版本说明</a>　 ·　<a href="docs/setup.md">手动安装与排障</a>　 ·　<a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.1/Muse-Glimmer-1.1-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/tag/v1.1">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/issues">反馈问题</a></p>
 
 ![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](docs/images/home.jpg)
 
