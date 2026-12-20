@@ -197,6 +197,7 @@ import PDFKit
       print("PASS scoped semantic QA with a persisted, numbered original passage")
       return
     }
+    try await test15(p)
     let store=Archive(p)
     if CommandLine.arguments.contains("--smoke") {
         let e=Engine(archive:store)
@@ -241,5 +242,93 @@ import PDFKit
     let data=try Data(contentsOf:broken)
     precondition(data==Data([0]))
     print("PASS auto-save, images, draft, switch, titles, reload, interrupted reply, damaged record isolation")
+ }
+ @MainActor static func test15(_ p:URL) async throws {
+    // Isolated folder with a stable document identity, an independent history snapshot
+    // and a second category used for manual moves.
+    let syncArchive=Archive(p.appendingPathComponent("SyncArchive"))
+    let syncEngine=Engine(archive:syncArchive)
+    try syncEngine.editCategory(nil,to:"报告")
+    try syncEngine.editCategory(nil,to:"归档")
+    let root=p.appendingPathComponent("关联目录")
+    let nested=root.appendingPathComponent("第二期")
+    try FileManager.default.createDirectory(at:nested,withIntermediateDirectories:true)
+    let mainFile=root.appendingPathComponent("计划.txt")
+    try "春季图书计划 0198".write(to:mainFile,atomically:true,encoding:.utf8)
+    let batch=await syncEngine.importFiles([root],folders:true,category:"报告"){_ in}
+    precondition(batch.added==1 && syncEngine.categories.folders?.count==1)
+    let oldDoc=syncEngine.books[0],rootID=syncEngine.categories.folders![0].id
+    let snapshot=try await KnowledgeSearch.shared.search([oldDoc],"0198",semantic:true)
+    syncEngine.lines=[Line(user:true,text:"计划？"),Line(user:false,text:"0198[1]",references:snapshot.hits)]
+    precondition(syncEngine.flush())
+    try syncEngine.move(oldDoc,to:"归档")
+    try syncEngine.editCategory("报告",to:"年度报告")
+    let newFile=nested.appendingPathComponent("计划.md")
+    try "下半年安排 0734".write(to:newFile,atomically:true,encoding:.utf8)
+    try "春季图书计划 0268".write(to:mainFile,atomically:true,encoding:.utf8)
+    let reopened=Engine(archive:syncArchive)
+    reopened.attach(reopened.books.first!,full:false)
+    // The production timer executes one initial check before sleeping.
+    reopened.startSync(seconds:1)
+    for _ in 0..<60 where reopened.books.count<2 || reopened.syncing {try await Task.sleep(nanoseconds:100_000_000)}
+    precondition(reopened.books.count==2 && reopened.source?.id==oldDoc.id && reopened.source?.parts[0].text.contains("0268")==true)
+    precondition(reopened.categories.name(oldDoc)=="归档")
+    let secondDoc=reopened.books.first{$0.id != oldDoc.id}!
+    precondition(reopened.categories.name(secondDoc)=="年度报告")
+    try "春季图书计划 0527".write(to:mainFile,atomically:false,encoding:.utf8)
+    for _ in 0..<60 where reopened.source?.parts[0].text.contains("0527") != true || reopened.syncing {try await Task.sleep(nanoseconds:100_000_000)}
+    precondition(reopened.source?.parts[0].text.contains("0527")==true)
+    reopened.shutdown()
+    let latest=Engine(archive:syncArchive)
+    let updated=try await KnowledgeSearch.shared.search(latest.books,"0527",semantic:true)
+    let stale=try await KnowledgeSearch.shared.search(latest.books,"0198",semantic:true)
+    precondition(stale.hits.isEmpty && updated.hits.first?.document==oldDoc.id && latest.lines.last?.annotated.contains("0198")==true)
+    try latest.configureFolder(rootID,paused:true)
+    try "春季图书计划 0628".write(to:mainFile,atomically:true,encoding:.utf8)
+    await latest.refreshFolders()
+    precondition(latest.books.first{$0.id==oldDoc.id}!.parts[0].text.contains("0527"))
+    try latest.configureFolder(rootID,paused:false)
+    await latest.refreshFolders()
+    let expectedDoc=latest.books.first{$0.id==oldDoc.id}!
+    precondition(expectedDoc.parts[0].text.contains("0628"))
+    try "".write(to:mainFile,atomically:true,encoding:.utf8)
+    await latest.refreshFolders()
+    precondition(latest.books.contains(expectedDoc) && latest.folderStatus[rootID]?.contains("异常")==true)
+    try FileManager.default.removeItem(at:mainFile)
+    let away=p.appendingPathComponent("离线")
+    try FileManager.default.moveItem(at:root,to:away)
+    await latest.refreshFolders()
+    precondition(latest.books.count==2 && latest.books.contains(expectedDoc))
+    try FileManager.default.moveItem(at:away,to:root)
+    try latest.removeBook(secondDoc)
+    await latest.refreshFolders()
+    precondition(latest.books==[expectedDoc])
+    try latest.configureFolder(rootID,paused:nil)
+    try "新版本".write(to:mainFile,atomically:true,encoding:.utf8)
+    await latest.refreshFolders()
+    precondition(latest.books==[expectedDoc] && latest.categories.folders?.isEmpty==true)
+    print("PASS folder startup and timer, atomic replacement, same-size edits, subfolders, stable ID, saved evidence, moves, pause/resume, read failure, offline, exclusions, unlink")
+    let library=try (0..<7).map { i in
+      try SourceDoc("分馆\(i)",(0..<(i==0 ? 20:2)).map{ page in ("第\(page+1)页 · ","四月活动到场人数 \(100+i) 人，批次 \(i)-\(page)。") })
+    }
+    let combined=try await KnowledgeSearch.shared.search(library,"综合比较四月活动到场人数",semantic:false)
+    precondition(Set(combined.hits.prefix(7).map(\.document)).count==7 && combined.hits.count>7)
+    precondition(combined.hits.map(\.id)==Array(1...combined.hits.count))
+    let mixedQuery=try await KnowledgeSearch.shared.search(library,"综合比较各分馆四月活动到场人数，标注出处。只列六行，不写其他内容。",semantic:false)
+    precondition(Set(mixedQuery.hits.map(\.document)).count==7)
+    let overview=try await KnowledgeSearch.shared.search(library,"概括所有文档",semantic:false)
+    precondition(Set(overview.hits.map(\.document)).count==7)
+    let brief=try await KnowledgeSearch.shared.search(library,"106",semantic:false)
+    precondition(brief.hits.count==2 && brief.hits.allSatisfy{$0.document==library.last!.id})
+    let multiple=Reference.normalize("对照【资料1，4、6】[2][19]",count:6)
+    precondition(multiple=="对照[1][4][6][2]（出处未核实）")
+    let rich=Reference(id:17,document:UUID(),title:"项目",passage:Passage(label:"第1段",text:String(repeating:"其他文字。",count:45)+"预算上限 3821 元。"+String(repeating:"其他文字。",count:30)))
+    let excerpt=rich.material("预算上限",bytes:100)
+    precondition(excerpt.contains("3821") && excerpt.hasPrefix("[17]"))
+    precondition(rich.material("预算上限",bytes:64).contains("3821"))
+    let large=try (1...55).map{try SourceDoc("分馆报告\($0)",[("","四月活动到场人数 \($0) 人。")])}
+    let bounded=try await KnowledgeSearch.shared.search(large,"比较四月活动到场人数",semantic:false)
+    precondition(bounded.total==55 && Set(bounded.hits.map(\.document)).count==48)
+    print("PASS adaptive retrieval, multi-document diversity, coverage, focused numeric question, grouped citations and long context excerpts")
  }
 }

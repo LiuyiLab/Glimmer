@@ -4,6 +4,7 @@ import NaturalLanguage
 // nil scope means all documents. The empty name is reserved for uncategorized items.
 struct Categories: Codable, Equatable {
   var names = [String]()
+  var folders: [LinkedFolder]? = nil
   var assignments = [String:String]()
   func name(_ doc: SourceDoc) -> String { assignments[doc.id.uuidString] ?? "" }
   func filter(_ books: [SourceDoc], _ scope: String?) -> [SourceDoc] {
@@ -23,6 +24,10 @@ struct Categories: Codable, Equatable {
     }
     if let old {
       names.removeAll { $0 == old }
+      if var roots=folders {
+        for i in roots.indices where roots[i].category==old {roots[i].category=new ?? ""}
+        folders=roots
+      }
       for (id,name) in assignments where name == old { assignments[id] = new }
     }
     if let new { names.append(new); names.sort { $0.localizedStandardCompare($1) == .orderedAscending } }
@@ -72,11 +77,12 @@ struct ImportList: Sendable {
 }
 
 struct ImportReport {
-  var added=0, duplicates=0, skipped=0
+  var added=0, updated=0, duplicates=0, skipped=0
+  var unavailable=false
   var failures=[String]()
   var stopped=false
   var summary:String {
-    (stopped ? "已停止 · " : "") + "新增 \(added) 份 · 重复 \(duplicates) · 跳过 \(skipped) · 失败 \(failures.count)"
+    (stopped ? "已停止 · " : "") + "新增 \(added) 份 · 更新 \(updated) · 重复 \(duplicates) · 跳过 \(skipped) · 失败 \(failures.count)"
   }
 }
 
@@ -99,6 +105,7 @@ struct ImportReport {
   }
   func importFiles(_ urls:[URL], folders:Bool, category:String,
                    progress:(String)->Void) async -> ImportReport {
+    if folders {return await linkFolders(urls,category:category,progress:progress)}
     var result=ImportReport()
     do {
       progress("正在查找可导入的文件…")
@@ -138,12 +145,15 @@ struct Reference: Codable, Equatable, Sendable, Identifiable {
   let passage:Passage
   var location:String { "[\(id)] \(title) · \(passage.label)" }
   static func normalize(_ answer:String, count:Int) -> String {
-    let re=try! NSRegularExpression(pattern:#"[\[【［]\s*([0-9]+)\s*[\]】］]"#)
+    let re=try! NSRegularExpression(pattern:#"[\[【［]\s*(?:来源|资料|文档)?\s*([0-9]+(?:\s*[,，、]\s*[0-9]+)*)\s*[\]】］]"#)
     var output=answer
     for m in re.matches(in:answer,range:NSRange(answer.startIndex...,in:answer)).reversed() {
       guard let digits=Range(m.range(at:1),in:answer),let r=Range(m.range,in:output) else {continue}
-      let n=Int(answer[digits]) ?? 0
-      output.replaceSubrange(r,with:n>0 && n<=count ? "[\(n)]" : "（出处未核实）")
+      let labels=answer[digits].split{!$0.isNumber}.map { part -> String in
+        let n=Int(part) ?? 0
+        return n>0 && n<=count ? "[\(n)]" : "（出处未核实）"
+      }
+      output.replaceSubrange(r,with:labels.joined())
     }
     return output
   }
@@ -159,6 +169,7 @@ extension Line {
 struct SearchResults: Sendable {
   let hits:[Reference]
   let semantic:Bool
+  var total:Int=0
 }
 
 // Keep the system's vector models and bounded in-memory passage cache off the main actor.
@@ -168,18 +179,18 @@ actor KnowledgeSearch {
   private var sentences=[NLLanguage:NLEmbedding]()
   private var vectors=[String:[Double]]()
   private let fillers:Set<String>=["请问","如何","请","什么","怎么","多少","哪儿","哪里","怎样","哪些","可以","提供","怎样做","请用","问题","请简","简短","回答","标注","出处","资料","根据","应该","可以","里的","中的","的是","并标","原文","在哪","the","was","and","are","where","what","how","for","does","when","with"]
-  func search(_ docs:[SourceDoc], _ question:String, semantic:Bool, limit:Int=3) throws -> SearchResults {
+  func search(_ docs:[SourceDoc], _ question:String, semantic:Bool, limit:Int?=nil) throws -> SearchResults {
     let q=question.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+    let plan=ResearchPlan(q)
     let lang:NLLanguage=q.contains(where:{!$0.isASCII && $0.isLetter}) ? .simplifiedChinese : .english
     let active=semantic && q.contains(where:\.isLetter)
     if active {
       if words[lang]==nil {words[lang]=NLEmbedding.wordEmbedding(for:lang)}
       if sentences[lang]==nil {sentences[lang]=NLEmbedding.sentenceEmbedding(for:lang)}
     }
-    let content=q.components(separatedBy:CharacterSet(charactersIn:"？?。！!；;")).filter{
-      !$0.contains("标注出处") && !$0.contains("只回答") && !$0.contains("简短回答")
-    }.joined(separator:" ")
-    let terms=content.isEmpty ? q:content
+    // Strip only the formatting requests, not the sentence containing the query.
+    let content=q.replacingOccurrences(of:"标注出处|只回答|简短回答",with:" ",options:.regularExpression)
+    let terms=content.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? q:content
     let tokenizer=NLTokenizer(unit:.word)
     tokenizer.setLanguage(lang);tokenizer.string=terms
     let tokens=Set(tokenizer.tokens(for:terms.startIndex..<terms.endIndex).map{String(terms[$0])}
@@ -198,10 +209,14 @@ actor KnowledgeSearch {
     let query=sentence?.vector(for:terms)
     var ranked=[(Double,SourceDoc,Passage)]()
     for doc in docs {
+      let filename=(doc.title as NSString).deletingPathExtension.lowercased()
+      let byName=filename.count>1 && q.contains(filename)
+      let titleScore=tokens.filter{filename.contains($0)}.count
       for part in doc.parts {
         try Task.checkCancellation()
         let text=part.text.lowercased()
-        var score=0.0
+        var score=byName ? 12.0 : (plan.comparison ? Double(titleScore)*3 : 0)
+        if plan.overview && limit==nil {score+=0.1}
         if !q.isEmpty && text.contains(q) {score+=100}
         for term in keys where text.contains(term) {score+=Double(min(term.count,10))}
         for term in tokens where text.contains(term) {score+=10}
@@ -211,7 +226,7 @@ actor KnowledgeSearch {
         // neighboring word before applying sentence similarity as a reranker.
         guard score>0 else {continue}
         if let query, let sentence {
-          let id=lang.rawValue+doc.id.uuidString+part.label
+          let id=lang.rawValue+doc.id.uuidString+part.label+":"+String(text.hashValue)
           let vec=vectors[id] ?? sentence.vector(for:text)
           if let vec {
             if vectors.count>=5000 {vectors.removeAll(keepingCapacity:true)}
@@ -225,10 +240,11 @@ actor KnowledgeSearch {
         ranked.append((score,doc,part))
       }
     }
-    let top=ranked.sorted{$0.0>$1.0}.prefix(limit)
+    let selection=plan.select(ranked,limit:limit)
+    let top=selection.rows
     let hits=top.enumerated().map { (i,t) in
       Reference(id:i+1,document:t.1.id,title:t.1.origin ?? t.1.title,passage:t.2)
     }
-    return SearchResults(hits:hits,semantic:active && (words[lang] != nil || query != nil))
+    return SearchResults(hits:hits,semantic:active && (words[lang] != nil || query != nil),total:selection.total)
   }
 }

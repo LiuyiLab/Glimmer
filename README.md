@@ -1,16 +1,16 @@
 <p align="center"><img src="https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@771f14c46cc2f54ef351a095bd426293d6e5b197/docs/images/icon.png" width="96" alt="Muse Glimmer 应用图标"></p>
 <h1 align="center">Muse Glimmer for Mac</h1>
 <p align="center">把专业资料放在 Mac 上，按分类查找，带着原文出处回答</p>
-<p align="center"><b>中文版 1.4</b> · Apple 芯片 · macOS 14+</p>
+<p align="center"><b>中文版 1.5</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.4/Muse-Glimmer-1.4-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/tag/v1.4">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.5/Muse-Glimmer-1.5-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/tag/v1.5">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer-Mac/issues">反馈问题</a></p>
 
-![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@7adbac351a2b2f6d12a12b17874ee306c71bd47b/docs/images/home.jpg)
+![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@c70ccc98ae76571e28e109daca9dacfe705daaf8/docs/images/home.jpg)
 
-Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**1.4 新增个人专业知识库**。可以整批导入文件夹、按分类检索，回答时展开文件名和原文段落进行核对。旧资料保留在「未分类」，已有 GGUF 模型可直接复用。
+Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.5 支持跨文档综合分析和文件夹自动同步**。提问时会根据问题选择相关段落，可展开编号核对原文。沿用已有 GGUF 模型，无需重新下载。
 
-[下载带全部截图的离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.4/Muse-Glimmer-1.4-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
+[下载带全部截图的离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.5/Muse-Glimmer-1.5-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
 
 > **下载前请确认**　DMG 包含客户端、安装工具和图文说明。首次安装 GGUF 标准版约需 17.4 GB，加速版约需 19.3 GB。建议准备 32 GB 以上统一内存，并留出 23 GB 磁盘空间。当前版本未经 Apple 公证。
 
@@ -18,9 +18,11 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ### 1　下载并拖入「应用程序」
 
-点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.4/Muse-Glimmer-1.4-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.4-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
+点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer-Mac/releases/download/v1.5/Muse-Glimmer-1.5-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.5-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
 
 ![访达中的安装窗口。把蓝色星光图标拖到 Applications 文件夹](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@7adbac351a2b2f6d12a12b17874ee306c71bd47b/docs/images/install.png)
+
+上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.5」，拖拽步骤相同。
 
 从访达的「应用程序」打开 **Muse Glimmer**。升级前请先退出旧版并备份对话。已有模型可以复用。
 
@@ -52,7 +54,7 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ## 这台 Mac 能运行吗？
 
-| 项目 | 1.4 的要求与限制 |
+| 项目 | 1.5 的要求与限制 |
 | --- | --- |
 | 芯片和系统 | Apple 芯片、Metal、macOS 14 或更新版本。没有 Intel 版 |
 | 统一内存 | 低于 20 GB 时向导阻止自动加载。20 至 31 GB 可能吃紧，建议 32 GB 以上 |
@@ -88,23 +90,33 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 
 ### 个人专业知识库
 
-**1　建立分类**　点左侧「我的分类」旁的 ＋，输入「论文阅读」「教学资料」等名称。旧版文档在「未分类」。用每份资料右侧的「移动到」调整归属。可以重命名分类，删除分类只将资料移回「未分类」。
+**1　建立分类**　点左侧「我的分类」旁的 ＋，输入「论文阅读」「教学资料」等名称。没有分类的旧文档在「未分类」。用每份资料右侧的「移动到」调整归属。可以重命名分类，删除分类只将资料移回「未分类」。
 
 **2　导入文件夹**　先选分类，再点「导入文件夹」。子目录里的支持格式会一起导入。选择「全部资料」时，新资料归入「未分类」。导入完成后可查看统计和失败详情。
 
-![个人专业知识库，左侧选择读书活动，右侧展示文件夹中的 TXT、Word 和 PDF 及原文预览](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@7adbac351a2b2f6d12a12b17874ee306c71bd47b/docs/images/library.png)
+![个人专业知识库，选中阅读活动分类，查看自动更新的分馆月报](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@c70ccc98ae76571e28e109daca9dacfe705daaf8/docs/images/library.png)
 
-同名且正文相同的资料会跳过。隐藏项、符号链接、应用包和不支持的格式不导入。点击「停止」会保留已入库的资料。文件夹导入是一次性复制文字，原件修改后需要重新导入。
+同名且正文相同的资料会跳过。隐藏项、符号链接、应用包和不支持的格式不导入。点击「停止」会保留已入库的资料。单独「导入文档」仍然只保存一次文字副本。
 
-**3　用自己的话搜索**　选择「语义检索」后输入问题。例如输入「书籍」，可以找到写着「图书」的段落。客户端用 macOS 本机中英文词向量寻找相关词，再结合关键词和整句相似度排序。选择「关键词」可关闭语义扩展。纯数字查询或系统向量资源不可用时会使用关键词。搜索列表最多展示 12 个段落。
+**3　管理文件夹同步**　点右上角的「文件夹同步」，可以立即检查、暂停、恢复或解除关联。应用启动时补查一次，运行时约每 30 秒检查一次。子目录里新增的文档进入关联分类，原路径的文件修改后更新库中内容，保留手动调整的分类。
 
-**4　选择范围并提问**　点「分类问答」可限定资料范围，选「全部资料」后可用「全库问答」。清空搜索框，选中一份文档可点「仅查此文」。回到聊天窗口，确认输入框上方的范围，发送问题。
+![文件夹同步管理窗口，显示检查时间、新增与更新数量及暂停和解除操作](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@c70ccc98ae76571e28e109daca9dacfe705daaf8/docs/images/folder.png)
 
-> 例如「请列出春季活动场地和 Event code，两项分别标注来源。」
+- **从 1.4 升级**　旧版未记录完整目录位置。需要自动同步的文件夹，请再选择一次原目录。此前内容已变化的文档请核对旧副本。
+- **保护原件**　文件夹同步为单向读取，应用不会改动原文件。删除、改名、移走原件或断开磁盘时，库内旧内容会保留。读取失败时保留上次成功版本。移除库内文档后，关联期间会跳过该路径。
+- **隐私**　请只关联需要的目录，后续新文件也会自动入库。已保存的历史回答保留当时的原文，重新提问才会取新内容。
 
-![回答中的编号与原文出处一一对应，点开可查看文件名、页码和原文段落](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@7adbac351a2b2f6d12a12b17874ee306c71bd47b/docs/images/answer.jpg)
+**4　用自己的话搜索**　选择「语义检索」后输入问题。例如输入「书籍」，可以找到写着「图书」的段落。客户端用 macOS 本机中英文词向量寻找相关词，再结合关键词和整句相似度排序。选择「关键词」可关闭语义扩展。纯数字查询或系统向量资源不可用时会使用关键词。搜索列表最多展示 12 个段落。
 
-**5　核对出处**　问答最多取 3 段。点回答下方的编号展开检索时保存的原文，PDF 会标出页码，其他文档使用提取后的段号。「备查」表示检索到了该段但回答未引用。编号只能帮助定位，不能证明结论正确。资料不足时请核对原件或缩小范围。
+**5　跨文档综合分析**　点「分类问答」可限定资料范围，选「全部资料」后可用「全库问答」。清空搜索框，选中一份文档可点「仅查此文」。回到聊天窗口，确认输入框上方的范围，发送问题。
+
+> 试试「综合比较六家分馆四月读书会的到场人数，按从高到低的顺序列出，标注出处。」
+
+查一个编号时优先匹配该编号。对比、汇总或多项提问时会扩大范围，优先从不同文档各取相关段落，再补充细节。问答不受上方搜索预览 12 段的限制。为适应本机模型上下文，本版综合分析最多选取 48 段，过长时会选摘原句并提示「已选摘」。检索和摘要均可能遗漏，请对照原件确认。
+
+![六份分馆月报的到场人数排序，每项均有对应原文编号](https://cdn.jsdelivr.net/gh/LiuyiLab/Muse-Glimmer-Mac@c70ccc98ae76571e28e109daca9dacfe705daaf8/docs/images/answer.jpg)
+
+**6　核对出处**　问题下方会显示选取的文档与段落数。点回答下方的编号展开检索时保存的原文，PDF 会标出页码，其他文档使用提取后的段号。「备查」表示检索到了该段但回答未引用。编号只能帮助定位，不能证明结论正确。资料不足时请核对原件或缩小范围。
 
 复制回答或导出对话时会附带检索原文，分享前请检查隐私。点「取消引用」恢复普通聊天。
 
@@ -157,7 +169,7 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 
 ## 数据存在哪里？
 
-- **个人专业知识库**　导入的文字副本和分类信息保存在本机记录文件夹内的 Knowledge 子目录，未额外加密。点文档旁的废纸篓可删除库中副本。原文件和历史对话中的原文快照仍会保留。
+- **个人专业知识库**　导入的文字副本、分类信息和同步目录路径保存在本机记录文件夹内的 Knowledge 子目录，未额外加密。点文档旁的废纸篓可删除库中副本。原文件和历史对话中的原文快照仍会保留。
 
 - **对话、原文摘录、草稿、图片副本**　保存在 `~/Library/Application Support/Muse Glimmer/Chats`，未额外加密。侧栏「本机记录文件夹」可打开。卸载应用会保留这些文件。
 - **模型和引擎**　默认位于 `~/Models/Muse-Glimmer-1.5-30B-GGUF`，其他格式保存在各自独立目录。下载器访问 GitHub 和 Hugging Face，核验下载文件的 SHA-256。

@@ -19,6 +19,7 @@ struct LibraryPanel: View {
   @State private var progress = ""
   @State private var report: ImportReport?
   @State private var showingReport = false
+  @State private var manageSync = false
   @State private var importTask: Task<Void,Never>?
   @State private var mode = 0
   @State private var searching = false
@@ -48,7 +49,7 @@ struct LibraryPanel: View {
     panel.allowsMultipleSelection=true
     panel.resolvesAliases=false
     if !folder {panel.allowedContentTypes=SourceDoc.types}
-    panel.message="导入到「\(target)」"+(folder ? "，包含所选文件夹的子目录。":"。")
+    panel.message="导入到「\(target)」"+(folder ? "，包含子目录，并在应用运行时自动同步新增和修改。":"。")
     guard panel.runModal() == .OK else {return}
     let urls=panel.urls
     error="";report=nil;loading=true;query=""
@@ -212,6 +213,7 @@ struct LibraryPanel: View {
     let category:String?
     let semantic:Bool
     let ids:[UUID]
+    let revisions:[String?]
   }
   var body:some View {
     VStack(alignment:.leading,spacing:15) {
@@ -220,12 +222,13 @@ struct LibraryPanel: View {
         Spacer()
         Picker("",selection:$mode) {Text("资料库").tag(0);Text("粘贴长文").tag(1)}
           .labelsHidden().pickerStyle(.segmented).frame(width:175).disabled(loading)
+        Button("文件夹同步",systemImage:"arrow.triangle.2.circlepath"){manageSync=true}.disabled(loading || !e.libraryError.isEmpty)
         Button("完成"){dismiss()}.disabled(loading)
       }
       HStack(spacing:18){
         sidebar
         if mode==0 {browser} else {paste}
-      }.disabled(loading || !e.libraryError.isEmpty)
+      }.disabled(loading || e.syncing || !e.libraryError.isEmpty)
       if loading {
         HStack{
           ProgressView().controlSize(.small)
@@ -233,6 +236,8 @@ struct LibraryPanel: View {
           Spacer()
           Button("停止"){importTask?.cancel()}
         }
+      } else if e.syncing {
+        HStack { ProgressView().controlSize(.small); Text("正在同步文件夹…") }
       } else if !e.libraryError.isEmpty || !error.isEmpty {
         Text(e.libraryError.isEmpty ? error:e.libraryError).foregroundStyle(.orange).lineLimit(2)
       } else if let report {
@@ -241,11 +246,11 @@ struct LibraryPanel: View {
           if !report.failures.isEmpty {Button("查看失败详情"){showingReport=true}}
         }
       } else {
-        Text("资料仅保存在本机。语义检索结合词义与关键词，问答最多引用 3 段，原文随对话保存。")
+        Text(e.lastSync.isEmpty ? "按问题自动选取证据，支持跨文档比较。导入文件夹后，应用运行时自动同步新增和修改。" : e.lastSync).lineLimit(1)
           .font(.caption).foregroundStyle(.secondary)
       }
     }.padding(20).frame(width:802,height:520).interactiveDismissDisabled(loading)
-      .task(id:SearchKey(text:filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id))) {
+      .task(id:SearchKey(text:filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id), revisions:filter.isEmpty ? [] : documents.map{$0.tracking?.stamp})) {
         guard !filter.isEmpty else {return}
         searching=true;result=SearchResults(hits:[],semantic:false)
         do{
@@ -255,6 +260,7 @@ struct LibraryPanel: View {
           result=found;searching=false
         } catch {if !Task.isCancelled {searching=false;self.error=error.localizedDescription}}
       }
+      .sheet(isPresented:$manageSync){ FolderManager(e:e).tint(accent) }
       .sheet(isPresented:$showingReport){
         VStack(alignment:.leading) {
           Text("未导入的文件").font(.headline)
@@ -284,28 +290,34 @@ struct LibraryPanel: View {
           do{try e.removeBook(item);selected=documents.first?.id}
           catch {self.error=error.localizedDescription}
         }
-      } message:{_ in Text("原文件和已经写入历史对话的内容不受影响。")}
+      } message:{_ in Text("原文件和历史引用保留。从同步目录移除的资料会停止自动导入。")}
   }
 }
 struct EvidenceList: View {
-  let refs: [Reference]
-  let answer: String
-  var body: some View {
+  let refs:[Reference]
+  let answer:String
+  @ViewBuilder func row(_ ref:Reference) -> some View {
+    DisclosureGroup {
+      ScrollView {
+        Text(ref.passage.text).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+          .fixedSize(horizontal:false,vertical:true).padding(6)
+      }.frame(maxHeight:165)
+    } label: {
+      Text(ref.location).font(.callout).foregroundStyle(accent).fixedSize(horizontal:false,vertical:true)
+    }
+  }
+  var body:some View {
+    let cited=refs.filter{answer.contains("[\($0.id)]")}
+    let extra=refs.filter{!answer.contains("[\($0.id)]")}
     VStack(alignment:.leading,spacing:7) {
-      let cited = refs.filter { answer.contains("[\($0.id)]") }
-      Text(cited.isEmpty ? "检索原文 · 回答未标注对应段落" : "原文出处 · 点开核对")
+      Text(cited.isEmpty ? "检索原文 · 回答未标注对应段落" : "原文出处 · 引用 \(cited.count) 段 · 点开核对")
         .font(.caption).foregroundStyle(.secondary)
-      ForEach(refs) { ref in
-        DisclosureGroup {
-          ScrollView {
-            Text(ref.passage.text).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
-              .fixedSize(horizontal:false,vertical:true).padding(6)
-          }.frame(maxHeight:165)
-        } label: {
-          Text((cited.contains(ref) ? "" : "备查  ")+ref.location)
-            .font(.callout).foregroundStyle(cited.contains(ref) ? accent : Color.secondary)
-            .fixedSize(horizontal:false,vertical:true)
-        }
+      ForEach(cited.prefix(6)){row($0)}
+      if cited.count>6 {
+        DisclosureGroup("其余 \(cited.count-6) 条引用"){ForEach(cited.dropFirst(6)){row($0)}}
+      }
+      if !extra.isEmpty {
+        DisclosureGroup("备查原文（\(extra.count) 段）"){ForEach(extra){row($0)}}.font(.callout)
       }
     }.padding(10).background(accent.opacity(0.055),in:RoundedRectangle(cornerRadius:10))
   }

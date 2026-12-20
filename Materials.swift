@@ -11,7 +11,8 @@ struct Passage: Codable, Equatable, Sendable {
 }
 
 struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
-  let id: UUID
+  var id: UUID
+  var tracking: FileTrace? = nil
   let title: String
   let parts: [Passage]
   var origin: String? = nil
