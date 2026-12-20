@@ -56,6 +56,18 @@ static class Checks
                 writer.Write("<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p><w:r><w:t>Example</w:t></w:r></w:p></w:body></w:document>");
             }
             Assert((await Reader.Pages(word,token)).Single().Text=="Example","DOCX");
+            string pdf=Path.Combine(dir,"book.pdf");
+            var builder=new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+            var font=builder.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica);
+            foreach(var line in new[]{"First reference paragraph with a source number 4512","Second reference paragraph with a source number 7801"}){
+                var page=builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+                page.AddText(line,12,new UglyToad.PdfPig.Core.PdfPoint(55,640),font);
+            }
+            File.WriteAllBytes(pdf,builder.Build());
+            var pages=await Reader.Pages(pdf,token);
+            Assert(pages.Count==2 && pages[1].Text.Contains("7801") && pages[1].Number==2,"PDF text and page anchors");
+            var longBook=new Book(pdf,"","abc","hash",[new(1,new string('a',10000)+" code 5100")]);
+            Assert(Library.Search([longBook],"5100").First().Text.Contains("5100"),"long material tail retrieval");
             using var engine=new Engine();
             var exe=Directory.GetFiles("runtime","llama-server.exe",SearchOption.AllDirectories).Single();
             using var limit=new CancellationTokenSource(TimeSpan.FromMinutes(2));

@@ -65,7 +65,7 @@ public partial class Shell
             var links=new WrapPanel{Margin=new Thickness(0,7,0,0)};
             for(int i=0;i<list.Count;i++){
                 var p=list[i];
-                var link=new Button{Content=$"[{i+1}]  {Path.GetFileName(p.File)} · {Locator(p)}",ToolTip=p.Text,FontSize=12,Margin=new Thickness(0,0,6,5),Padding=new Thickness(10,6)};
+                var link=new Button{Content=$"[{i+1}]  {Path.GetFileName(p.File)} · {Locator(p)}",ToolTip=p.Text,FontSize=12,Margin=new Thickness(0,0,6,5),Padding=new Thickness(10,6,10,6)};
                 link.Click+=async (_,_)=>await Reveal(p);
                 links.Children.Add(link);
             }

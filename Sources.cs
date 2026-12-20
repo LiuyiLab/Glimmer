@@ -40,8 +40,8 @@ public partial class Shell
         if(db.Roots.Count==0)Summary.Text="支持 PDF、Word (.docx)、TXT、Markdown 和 CSV。请选择专门存放资料的文件夹。";
         foreach(var r in db.Roots){
             var panel=new StackPanel();var top=new DockPanel();
-            var change=new Button{Content="更改分类",Padding=new Thickness(10,6)};
-            var remove=new Button{Content="断开",Margin=new Thickness(7,0,0,0),Padding=new Thickness(10,6)};
+            var change=new Button{Content="更改分类",Padding=new Thickness(10,6,10,6)};
+            var remove=new Button{Content="断开",Margin=new Thickness(7,0,0,0),Padding=new Thickness(10,6,10,6)};
             remove.Click+=async (_,_)=>{
                 if(MessageBox.Show(this,"停止同步此文件夹？原文件和已保存对话不受影响。","断开文件夹",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 db.Roots.Remove(r);db.Save();await Sync(false);
@@ -56,7 +56,7 @@ public partial class Shell
             panel.Children.Add(new TextBlock{Text=r.Path,Style=(Style)FindResource("Muted"),Margin=new Thickness(0,3,0,10)});
             var books=lib.Books.Values.Where(b=>b.File.StartsWith(r.Path.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase)).OrderBy(b=>b.File).ToList();
             foreach(var b in books.Take(16)){
-                var row=new Button{Content=Path.GetFileName(b.File),ToolTip=b.File,Style=(Style)FindResource("Nav"),Padding=new Thickness(1,4)};
+                var row=new Button{Content=Path.GetFileName(b.File),ToolTip=b.File,Style=(Style)FindResource("Nav"),Padding=new Thickness(1,4,1,4)};
                 row.Click+=async (_,_)=>await Reveal(Library.Pieces(b).First());panel.Children.Add(row);
             }
             if(books.Count>16)panel.Children.Add(new TextBlock{Text=$"共 {books.Count} 份，显示前 16 份",Style=(Style)FindResource("Muted")});
