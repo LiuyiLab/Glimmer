@@ -141,7 +141,7 @@ public partial class Shell
                 }
             }else if(library){
                 Note("同步资料并扩展检索词…");
-                if(!Paused)await RefreshBooks(true,ct);
+                if(!Paused)await RefreshBooks(false,ct);
                 var books=lib.Books.Values.Where(Library.Current).Where(b=>category==null||category=="全部分类"||b.Category==category).ToArray();
                 if(books.Length==0)throw new IOException("当前分类没有可读内容，请检查知识库的同步结果。");
                 var expanded=await engine.Ask([User("只列出下列问题的至多六个检索词及同义词，不要回答。问题："+question)],_=>{},ct,140);

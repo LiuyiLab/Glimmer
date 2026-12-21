@@ -59,6 +59,32 @@ static class Checks
         });
         Assert(mixed.Books.Count==2 && lastPage==2 && mixed.Errors.Count==2 && mixed.Errors[0].Contains("手动跳过"),
             "skip current PDF during read, corrupt document, next PDF page progress and tail text");
+        var copies=Directory.CreateDirectory(Path.Combine(trial,"copies")).FullName;
+        var duplicate=Path.Combine(copies,"d.txt");
+        File.Copy(Path.Combine(trial,"d.txt"),duplicate);
+        File.WriteAllText(Path.Combine(trial,"指南.txt"),"阅读安排");
+        File.WriteAllText(Path.Combine(trial,"notes.txt"),"systematic review");
+        var state=new Store{Roots=[new(trial,"未分类",true)]};
+        var roots=state.Roots.ToArray();
+        await mixed.Refresh(roots,true,default);
+        Assert(mixed.Duplicates==1 && mixed.Failed==2 && mixed.Books.Count==4 &&
+            mixed.Books.Values.Any(b=>b.Category=="指南与共识") && mixed.Books.Values.Any(b=>b.Category=="综述与荟萃分析"),"classification and duplicate paths");
+        for(int pass=0;pass<3;pass++){
+            mixed=new Library();mixed.Restore(state);reads=0;
+            await mixed.Refresh(roots,true,default,null,(i,n,f,p,m)=>reads++);
+            Assert(reads==0 && mixed.Duplicates==1 && mixed.Failed==2 && mixed.Remaining==0,"restart with no duplicate or failed file reads");
+        }
+        File.WriteAllText(duplicate,"changed copy");
+        await mixed.Refresh(roots,false,default,null,(i,n,f,p,m)=>{Assert(n==1,"incremental total");reads++;});
+        Assert(reads==1 && mixed.Books[duplicate].Category=="未分类","only changed duplicate reopens");
+        await mixed.Refresh([new(trial,"教学")],true,default);
+        Assert(mixed.Books.Values.All(b=>b.Category=="教学"),"explicit category wins");
+        await mixed.Refresh(roots,true,default,null,null,true);
+        Assert(mixed.Failed==1 && mixed.Duplicates==0 && mixed.Books.Count==6,"explicit retry of failed and skipped items");
+        File.Copy(Path.Combine(trial,"d.txt"),duplicate,true);
+        // Existing records are never collapsed, even when their contents later converge.
+        await mixed.Refresh(roots,false,default);
+        Assert(mixed.Books.Count==6,"retain previously indexed records");
         using var reader=new ImportWorker();
         bool expired=false;
         try{await reader.Read(new(pdf,null),(_,_)=>{},default,TimeSpan.Zero);}

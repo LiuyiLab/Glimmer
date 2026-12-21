@@ -119,6 +119,7 @@
       <WrapPanel x:Name="LibraryTools">
        <Button x:Name="AddDir" Content="＋ 导入文件夹" Style="{StaticResource Go}" Click="AddRoot"/>
        <Button x:Name="SyncNow" Content="立即同步" Click="Resync" Margin="9,0"/>
+       <Button x:Name="Retry" Content="重试失败项" Click="RetryFailed" Margin="0,0,9,0"/>
        <Button x:Name="BatchSwitch" Content="批量移除" Click="ToggleBatch" Margin="0,0,9,0"/>
        <Button Content="使用知识库提问  →" Click="AskBooks"/>
       </WrapPanel>

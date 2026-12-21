@@ -8,11 +8,12 @@ public partial class Shell
     void ShowImport(int i,int total,string file,int page,int pages){
         SkipFile.Visibility=Visibility.Visible;
         Meter.IsIndeterminate=false;Meter.Value=100.0*(i-1)/total;
-        Note($"{i}/{total}  "+(pages>0?$"·  第 {page}/{pages} 页  ":"")+"·  "+file);
+        Note($"{lib.Phase}  {i}/{total} · 剩余 {total-i+1}  "+(pages>0?$"·  第 {page}/{pages} 页  ":"")+"·  "+file);
     }
     async Task RefreshBooks(bool deep,CancellationToken ct,bool retry=false){
         var roots=db.Roots.ToArray();
         var excluded=db.Excluded.ToArray();
+        Note("检查文件变动与重复记录…");
         Abort.Content="停止并保留进度";
         bool ended=false;
         var change=new Progress<(int,int,string,int,int)>(p=>{
@@ -27,11 +28,14 @@ public partial class Shell
             RenderLibrary();
         }
     }
-    Task Sync(bool deep,bool retry=false)=>Run("检查资料文件夹…",ct=>RefreshBooks(deep,ct,retry));
+    Task Sync(bool deep,bool retry=false)=>Run("检查文件变动与重复记录…",ct=>RefreshBooks(deep,ct,retry));
     async void Resync(object s,RoutedEventArgs e){
-        bool resume=Paused;
+
         if(selecting)SetBatch(false);
-        await Sync(!resume,!resume);
+        await Sync(false);
+    }
+    async void RetryFailed(object s,RoutedEventArgs e){
+        if(!Paused && !selecting)await Sync(false,true);
     }
     void SetBatch(bool value){
         selecting=value;BatchSwitch.Content=value?"退出多选":"批量移除";
@@ -39,7 +43,7 @@ public partial class Shell
         NormalList.Visibility=value?Visibility.Collapsed:Visibility.Visible;
         NameFilter.Clear();
         FilterList();
-        AddDir.IsEnabled=!value&&!Paused;
+        AddDir.IsEnabled=!value&&!Paused;Retry.IsEnabled=!Paused&&!value&&lib.Failed>0;
     }
     void ToggleBatch(object s,RoutedEventArgs e)=>SetBatch(!selecting);
     void FilterBooks(object s,TextChangedEventArgs e){if(initialized)FilterList();}
@@ -66,15 +70,16 @@ public partial class Shell
         catch(Exception ex){Warn("移除失败，请检查本地存储。"+ex.Message);}
     }
     void AskBooks(object s,RoutedEventArgs e){NewChat(s,e);UseKB.IsChecked=true;}
-    string? Category(string initial){
+    (string name,bool auto)? Category(string initial,bool automatic){
         var input=new TextBox{Text=initial,Padding=new Thickness(8),Margin=new Thickness(0,0,0,16)};
         var ok=new Button{Content="保存分类",IsDefault=true,HorizontalAlignment=HorizontalAlignment.Right};
         var panel=new StackPanel{Margin=new Thickness(22)};
-        panel.Children.Add(input);panel.Children.Add(ok);
+        var auto=new CheckBox{Content="本地自动分类（上方名称用于未识别资料）",IsChecked=automatic,Margin=new Thickness(0,0,0,16)};
+        panel.Children.Add(input);panel.Children.Add(auto);panel.Children.Add(ok);
         var dlg=new Window{Title="设置分类名称",Width=365,SizeToContent=SizeToContent.Height,Content=panel,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         ok.Click+=(_,_)=>{if(!string.IsNullOrWhiteSpace(input.Text)&&input.Text.Trim()!="全部分类")dlg.DialogResult=true;};
         input.SelectAll();input.Focus();
-        return dlg.ShowDialog()==true?input.Text.Trim():null;
+        return dlg.ShowDialog()==true?(input.Text.Trim(), auto.IsChecked==true):null;
     }
     async void AddRoot(object s,RoutedEventArgs e){
         var dlg=new OpenFolderDialog{Title="选择资料文件夹，包含子目录"};
@@ -84,19 +89,20 @@ public partial class Shell
         if(db.Roots.Any(r=>Under(dir,r.Path)||Under(r.Path,dir))||Under(dir,Store.Home)||Under(Store.Home,dir)){
             Warn("该目录与已有知识库或客户端数据目录重叠，请单独选择资料目录。");return;
         }
-        var name=Category("我的资料");if(name==null)return;
-        db.Roots.Add(new(dir,name));db.Save();RenderLibrary();await Sync(false);
+        var name=Category("未分类",true);if(name==null)return;
+        db.Roots.Add(new(dir,name.Value.name,name.Value.auto));db.Save();RenderLibrary();await Sync(false);
     }
     void RenderLibrary(){
         string? old=Scope.SelectedItem as string;
-        var categories=new[]{"全部分类"}.Concat(db.Roots.Select(r=>r.Category)).Distinct().ToArray();
+        var categories=new[]{"全部分类"}.Concat(db.Roots.Select(r=>r.Category)).Concat(lib.Books.Values.Select(b=>b.Category)).Distinct().ToArray();
         Scope.ItemsSource=categories;Scope.SelectedItem=old!=null&&categories.Contains(old)?old:categories[0];
         Sources.Children.Clear();
         AddDir.IsEnabled=!Paused && !selecting;
         BatchSwitch.IsEnabled=selecting||lib.Books.Count>0;
+        Retry.IsEnabled=!Paused&&!selecting&&lib.Failed>0;
         SyncNow.Content=Paused?"继续导入":"立即同步";
         if(selecting)FilterList();
-        Summary.Text=$"{db.Roots.Count} 个文件夹   ·   {lib.Books.Count} 份资料   ·   "+(Paused?"导入已暂停，已完成的资料会保留":"空闲时每分钟检查");
+        Summary.Text=$"已收录 {lib.Books.Count}  ·  重复 {lib.Duplicates}  ·  失败或跳过 {lib.Failed}  ·  "+(Paused?"已暂停，继续时核对剩余项":$"剩余 {lib.Remaining}  ·  每分钟检查变动");
         if(db.Roots.Count==0)Summary.Text="支持 PDF、Word (.docx)、TXT、Markdown 和 CSV。请选择专门存放资料的文件夹。";
         foreach(var r in db.Roots){
             var panel=new StackPanel();var top=new DockPanel();
@@ -108,16 +114,16 @@ public partial class Shell
                 try{lib.Disconnect(db,r);RenderLibrary();await Sync(false);}catch(Exception ex){Warn(ex.Message);}
             };
             change.Click+=async (_,_)=>{
-                if(Category(r.Category) is string name){db.Roots[db.Roots.IndexOf(r)]=new(r.Path,name);db.Save();await Sync(false);}
+                if(Category(r.Category,r.Auto) is {} name){db.Roots[db.Roots.IndexOf(r)]=new(r.Path,name.name,name.auto);db.Save();await Sync(true);}
             };
             DockPanel.SetDock(remove,Dock.Right);DockPanel.SetDock(change,Dock.Right);
             top.Children.Add(remove);top.Children.Add(change);
-            top.Children.Add(new TextBlock{Text=r.Category,FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
+            top.Children.Add(new TextBlock{Text=r.Auto?"自动分类 · 默认 "+r.Category:r.Category,FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
             panel.Children.Add(top);
             panel.Children.Add(new TextBlock{Text=r.Path,Style=(Style)FindResource("Muted"),Margin=new Thickness(0,3,0,10)});
             var books=lib.Books.Values.Where(b=>b.File.StartsWith(r.Path.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase)).OrderBy(b=>b.File).ToList();
             foreach(var b in books.Take(16)){
-                var row=new Button{Content=Path.GetFileName(b.File),ToolTip=b.File,Style=(Style)FindResource("Nav"),Padding=new Thickness(1,4,1,4)};
+                var row=new Button{Content=(r.Auto?b.Category+"   ·   ":"")+Path.GetFileName(b.File),ToolTip=b.File,Style=(Style)FindResource("Nav"),Padding=new Thickness(1,4,1,4)};
                 row.Click+=async (_,_)=>await Reveal(Library.Pieces(b).First());panel.Children.Add(row);
             }
             if(books.Count>16)panel.Children.Add(new TextBlock{Text=$"共 {books.Count} 份，显示前 16 份",Style=(Style)FindResource("Muted")});
