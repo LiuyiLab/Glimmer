@@ -10,7 +10,7 @@ mkdir -p "$app/Contents/"{Resources,MacOS}
 cp Info.plist "$app/Contents/"
 cp Muse.icns Setup.command "$app/Contents/Resources/"
 bash docs/manual.sh "$stage/使用说明.html"
-cp "$stage/使用说明.html" "$out/Muse-Glimmer-1.6.1-Guide.html"
+cp "$stage/使用说明.html" "$out/Muse-Glimmer-1.6.2-Guide.html"
 ln -s /Applications "$stage/Applications"
 compile(){
  xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-cache-path "$out/cache" Muse.swift Guide.swift Catalog.swift Download.swift Materials.swift Library.swift Reading.swift Knowledge.swift Research.swift FolderSync.swift Original.swift "$@"
@@ -22,7 +22,7 @@ codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 python3 ../privacy_scan.py --package "$stage"
 cd "$out"
-file=Muse-Glimmer-1.6.1-arm64.dmg
-hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.6.1" -format UDZO "$file"
+file=Muse-Glimmer-1.6.2-arm64.dmg
+hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.6.2" -format UDZO "$file"
 hdiutil verify "$file"
 shasum -a 256 "$file" > SHA256SUMS

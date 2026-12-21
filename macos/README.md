@@ -3,10 +3,10 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Muse Glimmer 应用图标"></p>
 <h1 align="center">Muse Glimmer for Mac</h1>
 <p align="center">让知识库跟着文件夹更新，点击回答中的出处直达原文</p>
-<p align="center"><b>中文版 1.6.1</b> · Apple 芯片 · macOS 14+</p>
+<p align="center"><b>中文版 1.6.2</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.1">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
 
 ## 康复医学备课演示
 
@@ -22,9 +22,9 @@
 
 ![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](docs/images/home.jpg)
 
-Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.6.1 支持暂停后续导、跳过卡住的文件和批量移除库内副本**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
+Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.6.2 支持增量同步和本地自动分类**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
 
-[下载带全部截图的离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
+[下载带全部截图的离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
 
 > **下载前请确认**　DMG 包含客户端、安装工具和图文说明。首次安装 GGUF 标准版约需 17.4 GB，加速版约需 19.3 GB。建议准备 32 GB 以上统一内存，并留出 23 GB 磁盘空间。当前版本未经 Apple 公证。
 
@@ -32,11 +32,11 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ### 1　下载并拖入「应用程序」
 
-点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.6.1-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
+点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.6.2-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
 
 ![访达中的安装窗口。把蓝色星光图标拖到 Applications 文件夹](docs/images/install.png)
 
-上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.6.1」，拖拽步骤相同。
+上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.6.2」，拖拽步骤相同。
 
 从访达的「应用程序」打开 **Muse Glimmer**。升级前请先退出旧版并备份对话。已有模型可以复用。
 
@@ -68,7 +68,7 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ## 这台 Mac 能运行吗？
 
-| 项目 | 1.6.1 的要求与限制 |
+| 项目 | 1.6.2 的要求与限制 |
 | --- | --- |
 | 芯片和系统 | Apple 芯片、Metal、macOS 14 或更新版本。没有 Intel 版 |
 | 统一内存 | 低于 20 GB 时向导阻止自动加载。20 至 31 GB 可能吃紧，建议 32 GB 以上 |
@@ -106,11 +106,21 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 
 **1　建立分类**　点左侧「我的分类」旁的 ＋，输入「论文阅读」「教学资料」等名称。没有分类的旧文档在「未分类」。用每份资料右侧的「移动到」调整归属。可以重命名分类，删除分类只将资料移回「未分类」。
 
-**2　导入文件夹**　先选分类，再点「导入文件夹」。子目录里的支持格式会一起导入。选择「全部资料」时，新资料归入「未分类」。导入完成后可查看统计和失败详情。
+**2　导入文件夹**　先选分类，再点「导入文件夹」。子目录里的支持格式会一起导入。选择「全部资料」时，默认对新资料自动分类。导入完成后可查看统计和失败详情。
 
 ![个人专业知识库，松林分馆活动简报已移到四月子目录](docs/images/library.png)
 
-同名且正文相同的资料会跳过。隐藏项、符号链接、应用包和不支持的格式不导入。单独「导入文档」会保存文字和原件位置，支持打开出处，文件变动不会自动入库。
+**自动分类**　选择「全部资料」后导入。客户端先匹配标题，再检查提取的正文开头，识别指南与共识、综述与荟萃分析、量表与评估、科研项目、教学资料、书籍与教材、研究论文。只使用本机关键词规则。未识别的资料保留在「未分类」。手动选择具体分类时以你的选择为准。
+
+![用本机规则分类的演示资料](docs/images/classify.png)
+
+点「自动分类」可以关闭新资料的自动分类。要整理旧资料，选择「整理现有未分类资料」并确认。客户端只用已存索引，不动已有分类。结果可用「移动到」调整。示例图使用虚构资料，部分旧版配图的按钮位置会略有不同。
+
+**增量同步**　单独显示首次导入、断点续导和增量同步。完成目录检查后，只把本轮需要解析的资料计入进度，剩余数包含当前文件。相同路径的文件未变时复用索引。同名且正文相同的副本会记录下来，原件仍有效时不再解析。失败和手动跳过的文件也会保留状态。文件变动会自动重新核对。要主动重试，进入「文件夹同步」点「重试失败项」。
+
+如看到「待核对」，表示旧版未收录的路径已保留，尚未确认是否重复。点击「文件夹同步 → 核对旧记录」并确认才会主动读取这些未变化的文件。
+
+隐藏项、符号链接、应用包和不支持的格式不导入。单独「导入文档」会保存文字和原件位置，支持打开出处，文件变动不会自动入库。
 
 **查看导入进度**　下方显示文件序号和名称。处理 PDF 时还会显示页码。识别扫描件可能较慢，可以点「跳过此文件」先处理后面的资料。PDF 或 Word 解析连续 90 秒没有进展会自动跳过，结束后可查看失败详情。
 

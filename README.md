@@ -1,18 +1,32 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 1.6.1</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 1.6.2</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.1)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
 
-## 1.6.1　导入中断后可以继续
+## 1.6.2　增量同步和本地自动分类
+
+- **减少重复读取**　先核对目录和文件信息，只处理变化项。已识别的同名重复副本、失败项和手动跳过项在重启后仍有记录。原件变化会重新核对，修复权限后也可点「重试失败项」。
+- **看清本轮进度**　首次导入、断点续导和增量同步分别提示。序号只统计本轮需要处理的文件，剩余数包含正在处理的这一份。
+- **按资料类型分类**　根据标题和已有正文开头的关键词分为指南与共识、综述与荟萃分析、量表与评估、科研项目、教学资料、书籍与教材、研究论文。全程本地运行，分类结果可复核。
+
+| Mac | Windows |
+| --- | --- |
+| 在「全部资料」导入。可在「自动分类」里关闭，或单独整理原有的未分类资料。 | 导入文件夹时勾选「本地自动分类」。已有目录可点「更改分类」启用。 |
+
+![Mac 自动分类示例，均为演示资料](macos/docs/images/classify.png)
+
+**从 1.6.1 升级**　退出旧版，安装到原位置，保留已有模型、资料索引和对话。旧版没有保存的重复与失败路径，首次核对时可能需处理一次。
+
+## 暂停、续导和批量移除
 
 1. **遇到慢文件**　查看底部的文件序号和 PDF 页码，点「跳过此文件」先处理其余资料。
 2. **下次接着导入**　点「停止并保留进度」，重启后在资料库点「继续导入」。完成且未修改的文件会跳过。断点按文件保存，未完成的文档从头读取。

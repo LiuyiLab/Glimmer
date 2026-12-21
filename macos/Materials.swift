@@ -415,7 +415,7 @@ enum ImportReader {
       return value
     } catch is CancellationError {
       if Task.isCancelled || stopRefresh {throw CancellationError()}
-      throw Problem("手动跳过，重新导入文件夹可重试。")
+      throw Problem("手动跳过，可在文件夹同步中重试失败项。")
     }
   }
 }

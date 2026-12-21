@@ -17,6 +17,9 @@ struct FileTrace:Codable, Equatable, Sendable {
   let path:String
   let stamp:String
   var birth:String?
+  // Finder tags and permission updates change ctime without changing the document.
+  // Keep the stricter stamp for checking files while reading or opening a citation.
+  var contentStamp:String {stamp.split(separator:":").prefix(5).joined(separator:":")+":"+(birth ?? "")}
   var key:String {stamp.split(separator:":").prefix(2).joined(separator:":")}
   func sameFile(_ other:FileTrace)->Bool {
     key==other.key && (birth==nil || other.birth==nil || birth==other.birth)
@@ -34,7 +37,36 @@ struct FileTrace:Codable, Equatable, Sendable {
   }
 }
 
+struct ImportMemo:Codable,Equatable {
+  enum Kind:String,Codable {case duplicate,failed,pending}
+  let root:UUID
+  let stamp:String
+  let kind:Kind
+  var original:UUID?
+  var sourceStamp:String?
+  var reason:String?
+}
+
 @MainActor extension Engine {
+  var memoURL:URL {shelf.catalog.deletingLastPathComponent().appendingPathComponent("import-state.json")}
+  func loadMemos(){
+    guard FileManager.default.fileExists(atPath:memoURL.path) else{return}
+    do {deferredFiles=try JSONDecoder().decode([String:ImportMemo].self,from:Data(contentsOf:memoURL))}
+    catch {libraryError="导入记录读取失败，已暂停同步，请检查备份。"}
+  }
+  func saveMemos(){
+    do {
+      try FileManager.default.createDirectory(at:memoURL.deletingLastPathComponent(),withIntermediateDirectories:true)
+      try JSONEncoder().encode(deferredFiles).write(to:memoURL,options:.atomic)
+    } catch {libraryError="导入进度保存失败，已暂停同步。"+error.localizedDescription}
+  }
+  var memoCounts:String {
+    let dup=deferredFiles.values.filter{$0.kind == .duplicate}.count
+    let failed=deferredFiles.values.filter{$0.kind == .failed}.count
+    let pending=deferredFiles.count-dup-failed
+    return "已收录 \(books.count) · 重复 \(dup) · 失败或跳过 \(failed)"+(pending==0 ? "":" · 待核对 \(pending)")
+  }
+
   // Old imports wrote each document before registering its root. Recover only
   // unambiguous groups lacking a catalog. Never start a scan on that inference.
   func recoverIncompleteFolders() {
@@ -67,6 +99,7 @@ struct FileTrace:Codable, Equatable, Sendable {
     if let paused {next[i].paused=paused}
     else {next.remove(at:i)}
     try storeFolders(next)
+    if paused==nil {deferredFiles=deferredFiles.filter{$0.value.root != id};saveMemos()}
     folderStatus[id]=nil
   }
 
@@ -80,11 +113,11 @@ struct FileTrace:Codable, Equatable, Sendable {
     }
   }
 
-  func refreshFolders() async {
+  func refreshFolders(retry:ImportMemo.Kind?=nil) async {
     guard !syncing,libraryError.isEmpty,let roots=categories.folders,roots.contains(where:{!$0.paused}) else {return}
     syncing=true;stopRefresh=false
     defer {syncing=false;stopRefresh=false}
-    _=await reconcile(roots.filter{!$0.paused},manual:false){_ in}
+    _=await reconcile(roots.filter{!$0.paused},manual:false,retry:retry){_ in}
   }
 
   private func displaySync(_ report:ImportReport,_ root:LinkedFolder) {
@@ -112,10 +145,12 @@ struct FileTrace:Codable, Equatable, Sendable {
         let roots=categories.folders ?? []
         var root=roots.first{$0.path==path} ?? LinkedFolder(path:path,category:category)
         if root.identity==nil {root.identity=try LinkedFolder.identifier(path)}
+        let phase=root.incomplete==true ? "断点续导":roots.contains(where:{$0.id==root.id}) ? "增量同步":"首次导入"
         let keepPaused=root.paused && root.incomplete != true
         root.paused=true; root.incomplete=true
         try storeFolders(roots.filter{$0.id != root.id}+[root])
-        let batch=await reconcile([root],manual:true,progress:progress)[root.id] ?? ImportReport()
+        let batch=await reconcile([root],manual:true,phase:phase,progress:progress)[root.id] ?? ImportReport()
+        report.unchanged+=batch.unchanged;report.pending+=batch.pending
         report.moved+=batch.moved
         report.added+=batch.added;report.updated+=batch.updated;report.skipped+=batch.skipped
         report.duplicates+=batch.duplicates;report.failures+=batch.failures
@@ -132,7 +167,8 @@ struct FileTrace:Codable, Equatable, Sendable {
 
   // Inventory every active root before removing anything. A file may have
   // crossed root boundaries, or its previous name may already be in use.
-  private func reconcile(_ roots:[LinkedFolder],manual:Bool,progress:(String)->Void) async -> [UUID:ImportReport] {
+  private func reconcile(_ roots:[LinkedFolder],manual:Bool,retry:ImportMemo.Kind?=nil,phase:String="增量同步",progress:(String)->Void) async -> [UUID:ImportReport] {
+    importReads=0;syncSummary="正在核对文件变动与重复记录…"
     var reports=Dictionary(uniqueKeysWithValues:roots.map{($0.id,ImportReport())})
     var snapshots=[UUID:Inventory]()
     let before=books
@@ -188,19 +224,51 @@ struct FileTrace:Codable, Equatable, Sendable {
     let missing=managed.filter {doc in
       !claimed.contains(doc.id) && !seen.contains(doc.tracking!.path) && Inventory.absent(doc.tracking!.path)
     }
-    for (i,item) in entries.enumerated() {
+    let previous=deferredFiles
+    var changes=0
+    defer {
+      if previous != deferredFiles {saveMemos()}
+      syncSummary=memoCounts+(reports.values.contains(where:{$0.stopped}) ? " · 已停止":" · 剩余 0")
+    }
+    // Only retire a memo after a complete scan of its own folder.
+    deferredFiles=deferredFiles.filter{path,m in seen.contains(path) || snapshots[m.root]?.failures.isEmpty != true}
+    let originals=Dictionary(uniqueKeysWithValues:before.map{($0.id,$0)})
+    let traces=Dictionary(uniqueKeysWithValues:entries.map{($0.trace.path,$0.trace.contentStamp)})
+    var work=[Inventory.File]()
+    for item in entries {
       let root=item.root,trace=item.trace
       if Task.isCancelled || stopRefresh {reports[root.id]?.stopped=true;return reports}
-      let old=prior[trace.path]
-      if old?.tracking==trace {
-        if manual {reports[root.id]?.duplicates+=1}
+      if let saved=prior[trace.path]?.tracking,saved.path==trace.path,saved.contentStamp==trace.contentStamp {
+        reports[root.id]?.unchanged+=1
+        deferredFiles[trace.path]=nil
         continue
       }
-      if !manual && deferredFiles[trace.path]==trace.stamp {
-        reports[root.id]?.skipped+=1
-        continue
+      if let m=deferredFiles[trace.path],m.root==root.id,m.stamp==trace.contentStamp,m.kind != retry {
+        switch m.kind {
+        case .duplicate:
+          if let id=m.original,let source=originals[id],source.tracking?.contentStamp==m.sourceStamp,
+             source.tracking.map({traces[$0.path]==$0.contentStamp || (try? FileTrace(URL(fileURLWithPath:$0.path)))==$0}) ?? true {
+            reports[root.id]?.duplicates+=1;continue
+          }
+        case .failed:
+          reports[root.id]?.failures.append(item.url.lastPathComponent+" · "+(m.reason ?? "已跳过"));continue
+        case .pending:reports[root.id]?.pending+=1;continue
+        }
       }
-      let label="\(i+1)/\(entries.count) · "+item.url.lastPathComponent
+      work.append(item)
+    }
+    let stage=retry == .pending ? "核对旧记录":retry == .failed ? "重试失败项":phase
+    for (i,item) in work.enumerated() {
+      let root=item.root,trace=item.trace,old=prior[trace.path]
+      if Task.isCancelled || stopRefresh {reports[root.id]?.stopped=true;return reports}
+      let label="\(stage) \(i+1)/\(work.count) · 剩余 \(work.count-i) · "+item.url.lastPathComponent
+      defer {
+        if deferredFiles[trace.path] != previous[trace.path] {
+          changes+=1
+          if changes%32==0 {saveMemos()}
+        }
+      }
+      importReads+=1
       progress(label)
       do {
         var doc=try await readForImport(item.url,trace:trace,label:label)
@@ -221,15 +289,16 @@ struct FileTrace:Codable, Equatable, Sendable {
           else if match.parts==doc.parts {reports[root.id]?.duplicates+=1}
           if match.parts != doc.parts {reports[root.id]?.updated+=1}
         } else {
-          if books.contains(where:{$0.title==doc.title && $0.parts==doc.parts && !missing.contains($0)}) {
+          if let original=books.first(where:{$0.title==doc.title && $0.parts==doc.parts && !missing.contains($0)}) {
+            deferredFiles[trace.path]=ImportMemo(root:root.id,stamp:trace.contentStamp,kind:.duplicate,original:original.id,sourceStamp:original.tracking?.contentStamp)
             reports[root.id]?.duplicates+=1;continue
           }
-          try addBook(doc,category:root.category)
+          try addImported(doc,category:root.category)
           reports[root.id]?.added+=1
         }
       } catch is CancellationError {reports[root.id]?.stopped=true;return reports}
       catch {
-        deferredFiles[trace.path]=trace.stamp
+        deferredFiles[trace.path]=ImportMemo(root:root.id,stamp:trace.contentStamp,kind:.failed,reason:error.localizedDescription)
         reports[root.id]?.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription)
       }
     }
@@ -303,14 +372,27 @@ struct FolderManager: View {
   @Environment(\.dismiss) var dismiss
   @State var error=""
   @State var removal:LinkedFolder?
+  @State var confirmPending=false
+  func canRetry(_ kind:ImportMemo.Kind)->Bool {
+    let active=Set((e.categories.folders ?? []).filter{!$0.paused}.map(\.id))
+    return e.deferredFiles.values.contains{$0.kind==kind && active.contains($0.root)}
+  }
   var body:some View {
     VStack(alignment:.leading,spacing:15) {
       HStack {
         Label("文件夹同步",systemImage:"arrow.triangle.2.circlepath").font(.title2.bold()).foregroundStyle(accent)
         Spacer()
         if e.syncing {ProgressView().controlSize(.small)}
+        Button("重试失败项"){dismiss();Task{await e.refreshFolders(retry:.failed)}}.disabled(e.syncing || !canRetry(.failed))
+        if e.deferredFiles.values.contains(where:{$0.kind == .pending}) {
+          Button("核对旧记录"){confirmPending=true}.disabled(e.syncing || !canRetry(.pending))
+        }
         Button("立即检查"){Task{await e.refreshFolders()}}.disabled(e.syncing || (e.categories.folders ?? []).allSatisfy(\.paused))
         Button("完成"){dismiss()}
+      }
+      Text(e.memoCounts).font(.callout).monospacedDigit()
+      if e.deferredFiles.values.contains(where:{$0.kind == .pending}) {
+        Text("待核对是旧版未收录的路径。仅点击「核对旧记录」或文件变化时才会读取。").font(.caption)
       }
       Text("运行时约每 30 秒检查一次，启动时补查。改名或移动会更新路径。删除文件或移出同步范围会移除库内副本，历史引用仍保留。")
         .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
@@ -344,7 +426,11 @@ struct FolderManager: View {
       }
       if !error.isEmpty {Text(error).foregroundStyle(.orange)}
       Text("目录不可用时保留资料。暂停或解除同步不会删除资料，知识库不会修改原文件。").font(.caption).foregroundStyle(.secondary)
-    }.padding(20).frame(width:600,height:385)
+    }.padding(20).frame(width:716,height:430)
+    .alert("读取旧版未收录的原文件？",isPresented:$confirmPending){
+      Button("取消",role:.cancel){}
+      Button("开始核对"){dismiss();Task{await e.refreshFolders(retry:.pending)}}
+    } message:{Text("将读取启用目录中的待核对文件，可能耗时较长。已经收录且未修改的文件会跳过。")}
     .alert("解除此文件夹的同步？",isPresented:Binding(get:{removal != nil},set:{if !$0{removal=nil}}),presenting:removal){root in
       Button("取消",role:.cancel){}
       Button("解除同步"){do{try e.configureFolder(root.id,paused:nil)}catch{self.error=error.localizedDescription}}

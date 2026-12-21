@@ -16,6 +16,8 @@ struct LibraryPanel: View {
   @State private var name = ""
   @State private var removing: SourceDoc?
   @State private var bulk = false
+  @State private var organize = false
+  @State private var classifying = false
   @State private var marked = Set<UUID>()
   @State private var confirmBatch = false
   @State private var nameFilter = ""
@@ -164,6 +166,13 @@ struct LibraryPanel: View {
         Button("导入文档",systemImage:"doc.badge.plus"){choose(folder:false)}
         Button("导入文件夹",systemImage:"folder.badge.plus"){choose(folder:true)}
         Spacer()
+        Menu("自动分类"){
+          Toggle("新导入的未分类资料",isOn:Binding(get:{e.categories.autoClassify != false},set:{value in
+            var next=e.categories;next.autoClassify=value
+            do{try e.shelf.saveCategories(next);e.categories=next}catch{self.error=error.localizedDescription}
+          }))
+          Button("整理现有未分类资料…"){organize=true}
+        }.fixedSize().disabled(bulk || classifying)
         Button(bulk ? "退出多选":"批量移除"){
           bulk.toggle();marked=[];nameFilter="";query="";notice="";report=nil;error=""
         }.disabled(documents.isEmpty && !bulk)
@@ -288,7 +297,7 @@ struct LibraryPanel: View {
       if loading || e.syncing {
         HStack {
           ProgressView().controlSize(.small)
-          let value=e.readProgress.isEmpty ? (loading ? progress:"正在检查同步文件夹…"):e.readProgress
+          let value=e.readProgress.isEmpty ? (loading ? progress:e.syncSummary):e.readProgress
           Text(value).lineLimit(1).truncationMode(.middle).help(value).monospacedDigit()
           Spacer()
           if !e.readProgress.isEmpty {Button("跳过此文件"){e.currentRead?.cancel()}}
@@ -304,7 +313,7 @@ struct LibraryPanel: View {
           if !report.failures.isEmpty {Button("查看失败详情"){showingReport=true}}
         }
       } else {
-        Text(e.lastSync.isEmpty ? "按问题自动选取证据，支持跨文档比较。点击出处查看原文。关联目录内的增删、改名和移动会自动同步。" : e.lastSync).lineLimit(1)
+        Text(e.memoCounts+(e.syncSummary.hasSuffix("剩余 0") ? " · 剩余 0":"")).help(e.lastSync).lineLimit(1)
           .font(.caption).foregroundStyle(.secondary)
       }
     }.padding(20).frame(width:838,height:552).interactiveDismissDisabled(loading)
@@ -327,6 +336,17 @@ struct LibraryPanel: View {
           Button("完成"){showingReport=false}
         }.padding().frame(width:500,height:300)
       }
+      .alert("整理现有未分类资料？",isPresented:$organize){
+        Button("取消",role:.cancel){}
+        Button("开始整理"){
+          classifying=true;notice="正在本机分类…";error=""
+          Task {
+            defer {classifying=false}
+            do{let n=try await e.classifyUnassigned();select(nil);notice="已分类 \(n) 份，未识别的资料保留在未分类。"}
+            catch{self.error=error.localizedDescription}
+          }
+        }
+      } message:{Text("根据已保存的标题和正文片段匹配指南、综述、量表、科研项目、教学、书籍、论文。保留已有分类，不读取原文件。")}
       .alert(renaming ? "重命名分类":"新建分类",isPresented:$editing){
         TextField("分类名称",text:$name)
         Button("取消",role:.cancel){}

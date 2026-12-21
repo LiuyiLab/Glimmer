@@ -4,6 +4,7 @@ import NaturalLanguage
 // nil scope means all documents. The empty name is reserved for uncategorized items.
 struct Categories: Codable, Equatable {
   var names = [String]()
+  var autoClassify:Bool?
   var committedRemoval:UUID?
   var folders: [LinkedFolder]? = nil
   var assignments = [String:String]()
@@ -80,11 +81,12 @@ struct ImportList: Sendable {
 struct ImportReport {
   var moved=0, removed=0
   var added=0, updated=0, duplicates=0, skipped=0
+  var unchanged=0, pending=0
   var unavailable=false
   var failures=[String]()
   var stopped=false
   var summary:String {
-    (stopped ? "已停止 · " : "") + "新增 \(added) 份 · 更新 \(updated) · 重复 \(duplicates) · 跳过 \(skipped) · 失败 \(failures.count)"
+    (stopped ? "已停止 · " : "") + "新增 \(added)  · 已有 \(unchanged) · 更新 \(updated) · 重复 \(duplicates) · 跳过 \(skipped) · 失败 \(failures.count)"+(pending>0 ? " · 待核对 \(pending)":"")
   }
 }
 
@@ -127,6 +129,7 @@ struct ImportReport {
         progress(label)
         do {
           let start=try FileTrace(item.url)
+          if books.contains(where:{$0.original==start || $0.tracking==start}) {result.unchanged+=1;continue}
           var doc=try await readForImport(item.url,trace:start,label:label)
           doc.original=start
           try Task.checkCancellation()
@@ -139,7 +142,7 @@ struct ImportReport {
             }
             result.duplicates+=1; continue
           }
-          try addBook(doc,category:category)
+          try addImported(doc,category:category)
           result.added+=1
         } catch is CancellationError { throw CancellationError() }
         catch { result.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription) }
@@ -298,5 +301,53 @@ extension Shelf {
     }
     // A failure to clean up after commit must not bring records back.
     try? recoverRemoval()
+  }
+}
+
+// Prefer a manually chosen category. Classification uses only the extracted
+// text already in memory, including when organizing an existing library.
+enum LocalClassification {
+  static let rules:[(String,[String])] = [
+    ("指南与共识",["指南","专家共识","临床路径","guideline","expert consensus"]),
+    ("综述与荟萃分析",["综述","系统评价","荟萃分析","meta-analysis","systematic review","scoping review"]),
+    ("量表与评估",["量表","评分表","评定表","评估表","questionnaire","rating scale"]),
+    ("科研项目",["课题申报","申请书","开题报告","研究方案","伦理审查","研究计划","study protocol"]),
+    ("教学资料",["课件","教案","教学大纲","讲义","授课","lecture notes"]),
+    ("书籍与教材",["教材","专著","教科书","手册","isbn","textbook","handbook"]),
+    ("研究论文",["研究论文","临床研究","随机对照","队列研究","original article","randomized trial","doi:","doi.org/"])
+  ]
+  static func suggest(_ doc:SourceDoc)->String? {
+    let intro=doc.parts.prefix(4).map{String($0.text.prefix(500))}.joined(separator:" ")
+    for sample in [doc.title.lowercased(),intro.lowercased()] {
+      for (label,words) in rules where words.contains(where:{sample.contains($0)}) {return label}
+    }
+    return nil
+  }
+}
+
+@MainActor extension Engine {
+  func addImported(_ doc:SourceDoc,category:String)throws {
+    guard category.isEmpty,categories.autoClassify != false,let name=LocalClassification.suggest(doc) else {
+      try addBook(doc,category:category);return
+    }
+    if !categories.names.contains(name){try editCategory(nil,to:name)}
+    try addBook(doc,category:name)
+  }
+  func classifyUnassigned() async throws ->Int {
+    guard !syncing,libraryError.isEmpty else {throw Problem("请等待同步完成。")}
+    let docs=books.filter{categories.name($0).isEmpty}
+    let suggestions=await Task.detached(priority:.utility) {
+      docs.compactMap{doc in LocalClassification.suggest(doc).map{(doc.id,$0)}}
+    }.value
+    guard !syncing,libraryError.isEmpty else {throw Problem("请等待同步完成。")}
+    let byID=Dictionary(uniqueKeysWithValues:books.map{($0.id,$0)})
+    var next=categories,n=0
+    for (id,label) in suggestions {
+      guard let doc=byID[id],next.name(doc).isEmpty else {continue}
+      if !next.names.contains(label){try next.edit(nil,to:label)}
+      try next.set(doc,label);n+=1
+    }
+    try shelf.saveCategories(next);categories=next
+    return n
   }
 }

@@ -132,7 +132,7 @@ import PDFKit
     let firstBatch=await engine.importFiles([folder],folders:true,category:"书目"){_ in}
     precondition(firstBatch.added==3 && firstBatch.failures.count==1 && firstBatch.skipped==4)
     let again=await engine.importFiles([folder],folders:true,category:"教学"){_ in}
-    precondition(again.duplicates==3 && again.added==0 && engine.books.count==4)
+    precondition(again.unchanged==3 && again.added==0 && engine.books.count==4)
     try engine.editCategory("书目",to:"读者服务")
     let reloaded=Engine(archive:kb)
     let docs=reloaded.categories.filter(reloaded.books,"读者服务")
@@ -200,6 +200,7 @@ import PDFKit
     }
     try await test15(p)
     try await test16(p)
+    try await testIncremental(p)
     try await testInterruptedImport(p)
     let store=Archive(p)
     if CommandLine.arguments.contains("--smoke") {
@@ -500,6 +501,53 @@ import PDFKit
 }
 
 extension Tests {
+ @MainActor static func testIncremental(_ base:URL) async throws {
+    let root=base.appendingPathComponent("import-162")
+    let fm=FileManager.default
+    let archive=Archive(base.appendingPathComponent("archive-162"))
+    for name in ["a","b"] {
+      let dir=root.appendingPathComponent(name)
+      try fm.createDirectory(at:dir,withIntermediateDirectories:true)
+      try "研究方案".write(to:dir.appendingPathComponent("指南.txt"),atomically:true,encoding:.utf8)
+    }
+    let bad=root.appendingPathComponent("empty.txt")
+    try "".write(to:bad,atomically:true,encoding:.utf8)
+    let first=Engine(archive:archive)
+    let batch=await first.importFiles([root],folders:true,category:""){_ in}
+    precondition(batch.duplicates==1 && batch.added==1 && batch.failures.count==1)
+    precondition(first.categories.name(first.books[0])=="指南与共识")
+    try fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:root.appendingPathComponent("a/指南.txt").path)
+    try fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:bad.path)
+    for _ in 0..<3 {
+      let next=Engine(archive:archive)
+      await next.refreshFolders()
+      precondition(next.libraryError.isEmpty && next.importReads==0 && next.deferredFiles.count==2 && next.books.count==1)
+    }
+    let next=Engine(archive:archive)
+    await next.refreshFolders(retry:.failed)
+    precondition(next.importReads==1)
+    try "systematic review".write(to:bad,atomically:true,encoding:.utf8)
+    await next.refreshFolders()
+    precondition(next.importReads==1 && next.books.count==2 && next.deferredFiles.count==1)
+    let review=next.books.first{$0.title=="empty.txt"}!
+    precondition(next.categories.name(review)=="综述与荟萃分析")
+    try next.move(review,to:"")
+    let sorted=try await next.classifyUnassigned()
+    precondition(sorted==1 && next.categories.name(review)=="综述与荟萃分析")
+    try fm.removeItem(at:root.appendingPathComponent("a/指南.txt"))
+    await next.refreshFolders()
+    precondition(next.importReads==1 && next.deferredFiles.isEmpty && next.books.count==2)
+    let x=root.appendingPathComponent("pending.txt")
+    try "教学大纲".write(to:x,atomically:true,encoding:.utf8)
+    next.deferredFiles[x.path]=ImportMemo(root:next.categories.folders![0].id,stamp:try FileTrace(x).contentStamp,kind:.pending)
+    next.saveMemos()
+    let legacy=Engine(archive:archive)
+    await legacy.refreshFolders()
+    precondition(legacy.importReads==0 && legacy.books.count==2)
+    await legacy.refreshFolders(retry:.pending)
+    precondition(legacy.importReads==1 && legacy.books.count==3 && legacy.deferredFiles.isEmpty)
+    print("PASS 1.6.2 zero re-reads across three launches, duplicate promotion, retry, legacy pending, local categories")
+ }
  @MainActor static func testInterruptedImport(_ base:URL) async throws {
     let fm=FileManager.default,root=base.appendingPathComponent("断点")
     try fm.createDirectory(at:root,withIntermediateDirectories:true)
@@ -510,7 +558,7 @@ extension Tests {
     let first=Engine(archive:store)
     try first.editCategory(nil,to:"示例")
     let job=Task {await first.importFiles([root],folders:true,category:"示例"){ label in
-      if label.hasPrefix("741/") {withUnsafeCurrentTask{$0?.cancel()}}
+      if label.contains("741/750") {withUnsafeCurrentTask{$0?.cancel()}}
     }}
     let stopped=await job.value
     precondition(stopped.stopped && first.books.count==740 && first.categories.folders?.first?.paused==true)
@@ -528,7 +576,7 @@ extension Tests {
     precondition(recovered.books.count==740)
     let paused=recovered.categories.folders![0]
     let resumed=await recovered.importFiles([URL(fileURLWithPath:paused.path)],folders:true,category:paused.category){_ in}
-    precondition(resumed.duplicates==740 && resumed.added==10 && resumed.failures.isEmpty)
+    precondition(resumed.unchanged==740 && resumed.added==10 && resumed.failures.isEmpty)
     precondition(recovered.books.count==750 && savedIDs.isSubset(of:Set(recovered.books.map(\.id))))
     print("PASS interrupted at 740/750, paused across restart, legacy recovery, resume without re-reading 740")
     let firstDoc=recovered.books[0]

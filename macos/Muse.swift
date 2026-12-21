@@ -92,7 +92,9 @@ struct Archive {
     @Published var readProgress = ""
     var currentRead: Task<SourceDoc,Error>?
     var stopRefresh=false
-    var deferredFiles=[String:String]()
+    var deferredFiles=[String:ImportMemo]()
+    @Published var syncSummary=""
+    var importReads=0
     var scopeLabel:String {
         guard let scope else{return "全部资料"}
         return scope.isEmpty ? "未分类" : scope
@@ -171,7 +173,7 @@ struct Archive {
         self.archive=archive
         do{
             try archive.prepare()
-            do{books=try shelf.load();categories=try shelf.categories();recoverIncompleteFolders()}
+            do{books=try shelf.load();categories=try shelf.categories();recoverIncompleteFolders();loadMemos()}
             catch{libraryError="知识库读取失败，已暂停编辑。"+error.localizedDescription}
             for u in try FileManager.default.contentsOfDirectory(at:archive.dir,includingPropertiesForKeys:nil) where u.pathExtension=="json" {
                 guard let id=UUID(uuidString:u.deletingPathExtension().lastPathComponent) else{continue}
@@ -520,7 +522,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("客户端 1.6.1    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
+            Text("客户端 1.6.2    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
