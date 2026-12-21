@@ -16,8 +16,7 @@ struct LibraryPanel: View {
   @State private var name = ""
   @State private var removing: SourceDoc?
   @State private var bulk = false
-  @State private var organize = false
-  @State private var preview = ""
+  @State private var reviewPlan:ClassificationPlan?
   @State private var hybrid = true
   @State private var classifying = false
   @State private var marked = Set<UUID>()
@@ -184,9 +183,9 @@ struct LibraryPanel: View {
             var next=e.categories;next.autoClassify=value
             do{try e.shelf.saveCategories(next);e.categories=next}catch{self.error=error.localizedDescription}
           }))
-          Button("预览并整理未分类资料…"){
+          Button("整理与复核分类…"){
             classifying=true
-            Task{preview=await e.classificationPreview();classifying=false;organize=true}
+            Task{reviewPlan=await e.classificationPlan();classifying=false}
           }
         }.fixedSize().disabled(bulk || classifying)
         Button(bulk ? "退出多选":"批量移除"){
@@ -355,17 +354,12 @@ struct LibraryPanel: View {
           Button("完成"){showingReport=false}
         }.padding().frame(width:500,height:300)
       }
-      .alert("整理现有未分类资料？",isPresented:$organize){
-        Button("取消",role:.cancel){}
-        Button("开始整理"){
-          classifying=true;notice="正在本机分类…";error=""
-          Task {
-            defer {classifying=false}
-            do{let n=try await e.classifyUnassigned();select(nil);notice="已分类 \(n) 份，未识别的资料保留在未分类。"}
-            catch{self.error=error.localizedDescription}
-          }
-        }
-      } message:{Text("\(preview)\n\n仅整理未分类资料，保留已分配的分类，不重读原文件。")}
+      .sheet(item:$reviewPlan){plan in
+        ClassificationReview(plan:plan){picked in
+          let n=try e.applyClassification(plan,selected:picked)
+          select(nil);notice="已在本机更新 "+String(n)+" 份资料的分类。"
+        }.tint(accent)
+      }
       .alert(renaming ? "重命名分类":"新建分类",isPresented:$editing){
         TextField("分类名称",text:$name)
         Button("取消",role:.cancel){}
@@ -438,5 +432,71 @@ struct EvidenceList: View {
         DisclosureGroup("备查原文（\(extra.count) 段）"){ForEach(extra){row($0)}}.font(.callout)
       }
     }.padding(10).background(accent.opacity(0.055),in:RoundedRectangle(cornerRadius:10))
+  }
+}
+
+struct ClassificationReview:View {
+  let plan:ClassificationPlan
+  let apply:(Set<UUID>)throws->Void
+  @Environment(\.dismiss) private var dismiss
+  @State private var selected:Set<UUID>
+  @State private var prior:Bool
+  @State private var search=""
+  @State private var category=""
+  @State private var issue=""
+  init(plan:ClassificationPlan,apply:@escaping(Set<UUID>)throws->Void) {
+    self.plan=plan;self.apply=apply
+    _selected=State(initialValue:plan.defaults)
+    _prior=State(initialValue:plan.defaults.isEmpty)
+  }
+  var body:some View {
+    let rows=plan.choices.filter{prior != $0.before.isEmpty}
+    let grouped=Dictionary(grouping:rows,by:\.after)
+    let visible=rows.filter{(category.isEmpty || $0.after==category) && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search))}
+    let n=plan.defaults.count
+    VStack(alignment:.leading,spacing:14) {
+      Text("整理资料库").font(.title2.bold())
+      Text("根据文件名和已保存的正文建议分类。只修改库内分类，原文件保持原位。").foregroundStyle(.secondary)
+      Picker("范围",selection:$prior) {
+        Text("未分类建议  \(n)").tag(false)
+        Text("复核已有分类  \(plan.choices.count-n)").tag(true)
+      }.labelsHidden().pickerStyle(.segmented).onChange(of:prior){_,_ in category="";search=""}
+      HStack{
+        TextField("筛选文件名或路径",text:$search).textFieldStyle(.roundedBorder)
+        Picker("",selection:$category){
+          Text("全部建议").tag("")
+          ForEach(grouped.keys.sorted(),id:\.self){key in Text("\(key) · \(grouped[key]!.count)").tag(key)}
+        }.labelsHidden().frame(width:190)
+        Button("选中当前列表"){selected.formUnion(visible.map(\.id))}.disabled(visible.isEmpty)
+        Button("取消本列表"){selected.subtract(visible.map(\.id))}.disabled(visible.isEmpty)
+      }
+      ScrollView {
+        LazyVStack(spacing:5){
+          ForEach(visible){item in
+            HStack {
+              Toggle("",isOn:Binding(get:{selected.contains(item.id)},set:{on in
+                if on{selected.insert(item.id)}else{selected.remove(item.id)}
+              })).labelsHidden().toggleStyle(.checkbox)
+              VStack(alignment:.leading,spacing:4){
+                Text(item.title).lineLimit(1).truncationMode(.middle).help(item.title)
+                Text((item.before.isEmpty ? "未分类":item.before)+" → "+item.after).fontWeight(.medium).foregroundStyle(accent)
+              }
+              Spacer()
+              Text(item.reason).foregroundStyle(.secondary).font(.caption).lineLimit(1)
+            }.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
+          }
+        }
+      }.overlay{if visible.isEmpty{Text("当前没有匹配的建议").foregroundStyle(.secondary)}}
+      Text(issue.isEmpty ? "两个列表合计已选 \(selected.count) 份。已有分类默认不勾选，另有 \(plan.remaining) 份依据不足，保留未分类。":issue)
+        .font(.callout).foregroundStyle(issue.isEmpty ? Color.secondary:Color.orange)
+      HStack {
+        Button("全部取消选择"){selected.removeAll()}
+        Spacer()
+        Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
+        Button("应用 \(selected.count) 项分类"){
+          do{try apply(selected);dismiss()}catch{issue=error.localizedDescription}
+        }.buttonStyle(.borderedProminent).disabled(selected.isEmpty)
+      }
+    }.padding(22).frame(width:744,height:512)
   }
 }

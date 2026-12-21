@@ -29,6 +29,7 @@ class Store
     public string Folder {get;set;}=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Models",Engine.Model+"-GGUF");
     public bool Fast {get;set;}
     public bool Gpu {get;set;}
+    public List<SavedCategory> Confirmed {get;set;}=[];
     public List<string> Excluded {get;set;}=[];
     public List<Root> Roots {get;set;}=[];
     public List<ThreadLog> Chats {get;set;}=[new()];
@@ -209,6 +210,7 @@ class Library
                 Errors.Add("一份本地索引受损，可重新同步。");
             }
         }
+        CategoryChoice.Restore(db,this);
         Index.Update(Books,default);
     }
     public void Disconnect(Store db,Root root){
@@ -216,7 +218,8 @@ class Library
         var ignored=db.Excluded;
         db.Roots=original.Where(r=>r!=root).ToList();
         db.Excluded=ignored.Where(f=>!Under(root.Path,f)).ToList();
-        try{db.Save();}catch{db.Roots=original;db.Excluded=ignored;throw;}
+        var prev=db.Confirmed;db.Confirmed=prev.Where(c=>!Under(root.Path,c.File)).ToList();
+        try{db.Save();}catch{db.Confirmed=prev;db.Roots=original;db.Excluded=ignored;throw;}
         foreach(string file in deferred.Keys.Where(f=>Under(root.Path,f)).ToArray())Forget(file);
         foreach(string file in Books.Keys.Where(f=>Under(root.Path,f)).ToArray()){
             Books.Remove(file);Drop(file);
@@ -227,7 +230,8 @@ class Library
         if(files.Any(f=>!Books.ContainsKey(f)))throw new IOException("列表已变化，请重新选择。");
         var old=db.Excluded;
         db.Excluded=old.Union(files,StringComparer.OrdinalIgnoreCase).ToList();
-        try{db.Save();}catch{db.Excluded=old;throw;}
+        var prev=db.Confirmed;db.Confirmed=prev.Where(c=>!files.Contains(c.File,StringComparer.OrdinalIgnoreCase)).ToList();
+        try{db.Save();}catch{db.Confirmed=prev;db.Excluded=old;throw;}
         foreach(string file in files){Books.Remove(file);Drop(file);}
     }
     void Drop(string file){

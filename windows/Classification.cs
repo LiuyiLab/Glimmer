@@ -18,14 +18,99 @@ static class Classification {
     ];
     public static string Assign(Root root,string title,List<PageText> pages){
         if(!root.Auto)return root.Category;
+        var label=Assess(title,pages).Label;
+        return label.Length==0?root.Category:label;
+    }
+    public static (string Label,string Reason) Assess(string title,List<PageText> pages){
         var intro=string.Join(" ",pages.Take(3).Select(p=>p.Text[..Math.Min(450,p.Text.Length)])).ToLowerInvariant();
         var heading=intro[..Math.Min(120,intro.Length)];
         title=title.ToLowerInvariant();
-        if(rules[0].Words.Any(w=>title.Contains(w)||heading.Contains(w)))return rules[0].Label;
+        if(rules[0].Words.FirstOrDefault(w=>title.Contains(w)||heading.Contains(w)) is string kind)return (rules[0].Label,"文种 · "+kind);
         foreach(string sample in new[]{title,heading,intro})
             foreach(var (label,words) in rules)
-                if((sample==title||label!="研究论文")&&words.Any(sample.Contains))return label;
+                if((sample==title||label!="研究论文")&&words.FirstOrDefault(sample.Contains) is string hit)return (label,(sample==title?"文件名 · ":"正文 · ")+hit);
         string[][] signals=[["doi:","doi.org/"],["摘要","abstract"],["关键词","keywords"],["方法","methods"],["结果","results"]];
-        return signals.Count(group=>group.Any(intro.Contains))>=3?"研究论文":root.Category;
+        return signals.Count(group=>group.Any(intro.Contains))>=3?("研究论文","多项论文结构特征"):("","");
+    }
+}
+
+record SavedCategory(string File,string Digest,string Name);
+sealed class CategoryChoice {
+    public bool Apply { get;set; }
+    public string File {get;init;}="";
+    public string Digest {get;init;}="";
+    public string Before {get;init;}="";
+    public string After {get;init;}="";
+    public string Reason {get;init;}="";
+    public string Title=>Path.GetFileName(File);
+    public static List<CategoryChoice> Plan(IEnumerable<Book> books){
+        var plan=new List<CategoryChoice>();
+        foreach(var b in books){
+            var (label,reason)=Classification.Assess(b.Title,b.Pages);
+            if(label.Length==0 || label==b.Category)continue;
+            plan.Add(new(){File=b.File,Digest=b.Digest,Before=b.Category,After=label,Reason=reason,Apply=b.Category=="未分类"});
+        }
+        return plan;
+    }
+    public static void Restore(Store db,Library library){
+        foreach(var item in db.Confirmed)
+            if(library.Books.TryGetValue(item.File,out var b)&&b.Digest==item.Digest)
+                library.Books[item.File]=b with{Category=item.Name};
+    }
+    public static void Commit(Store db,Library library,IEnumerable<CategoryChoice> plan){
+        var next=db.Confirmed.ToDictionary(r=>r.File,StringComparer.OrdinalIgnoreCase);
+        foreach(var row in plan.Where(r=>r.Apply)){
+            if(!library.Books.TryGetValue(row.File,out var b)||row.Digest!=b.Digest||row.Before!=b.Category)
+                throw new IOException("资料已改变，请重新预览。");
+            next[row.File]=new(row.File,row.Digest,row.After);
+        }
+        var old=db.Confirmed;
+        db.Confirmed=next.Values.Where(r=>library.Books.ContainsKey(r.File)).ToList();
+        try{db.Save();}catch{db.Confirmed=old;throw;}
+        Restore(db,library);
+    }
+}
+
+public partial class Shell {
+    async void OrganizeLibrary(object s,RoutedEventArgs e){
+        if(selecting){Warn("请先退出多选。");return;}
+        await Run("正在本机整理分类建议…",async ct=>{
+            var plan=await Task.Run(()=>CategoryChoice.Plan(lib.Books.Values),ct);
+            ct.ThrowIfCancellationRequested();
+            if(plan.Count==0){Warn("没有新的分类建议。文件和分类均未改变。");return;}
+            var panel=new DockPanel{Margin=new Thickness(18)};
+            var dialog=new Window{Owner=this,Title="整理与复核分类",Width=820,Height=560,Content=panel,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+            var summary=new TextBlock{Text="仅根据文件名和已保存的文字给出建议。已有分类默认不勾选，确认后只更新库内分类。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};
+            var bar=new WrapPanel{Margin=new Thickness(0,12,0,0)};
+            var pick=new Button{Content="选中当前列表"};
+            var clear=new Button{Content="取消本列表",Margin=new Thickness(8,0,18,0)};
+            var cancel=new Button{Content="取消",IsCancel=true};
+            var save=new Button{Content="应用勾选项",Margin=new Thickness(8,0,0,0)};
+            var scope=new ComboBox{ItemsSource=new[]{"未分类建议","复核已有分类"},SelectedIndex=plan.Any(x=>x.Apply)?0:1,Margin=new Thickness(0,0,0,8)};
+            var grid=new DataGrid{AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,EnableRowVirtualization=true,RowHeight=31,HeadersVisibility=DataGridHeadersVisibility.Column};
+            grid.Columns.Add(new DataGridCheckBoxColumn{Header="采用",Binding=new System.Windows.Data.Binding("Apply"){UpdateSourceTrigger=System.Windows.Data.UpdateSourceTrigger.PropertyChanged},Width=60});
+            foreach(var (title,field,width) in new[]{("文件","Title",250),("当前","Before",120),("建议","After",130),("依据","Reason",170)})
+                grid.Columns.Add(new DataGridTextColumn{Header=title,Binding=new System.Windows.Data.Binding(field),Width=width,IsReadOnly=true});
+            void Display(){grid.ItemsSource=plan.Where(x=>(x.Before=="未分类")== (scope.SelectedIndex==0)).ToList();}
+            void SelectRows(bool flag){
+                grid.CommitEdit();
+                foreach(var row in grid.Items.Cast<CategoryChoice>())row.Apply=flag;
+                grid.Items.Refresh();
+            }
+            pick.Click+=(_,_)=>SelectRows(true);clear.Click+=(_,_)=>SelectRows(false);
+            save.Click+=(_,_)=>{
+                grid.CommitEdit();grid.CommitEdit();
+                var n=plan.Count(x=>x.Apply);
+                if(n>0 && MessageBox.Show(dialog,$"应用两个列表中勾选的 {n} 项分类？原文件不移动。","确认整理",MessageBoxButton.YesNo)==MessageBoxResult.Yes)dialog.DialogResult=true;
+            };
+            scope.SelectionChanged+=(_,_)=>Display();
+            foreach(var btn in new[]{pick,clear,cancel,save})bar.Children.Add(btn);
+            DockPanel.SetDock(summary,Dock.Top);DockPanel.SetDock(scope,Dock.Top);DockPanel.SetDock(bar,Dock.Bottom);
+            panel.Children.Add(summary);panel.Children.Add(scope);panel.Children.Add(bar);panel.Children.Add(grid);
+            Display();
+            if(dialog.ShowDialog()!=true)return;
+            CategoryChoice.Commit(db,lib,plan);
+            RenderLibrary();
+        });
     }
 }

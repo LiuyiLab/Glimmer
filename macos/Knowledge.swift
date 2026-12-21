@@ -322,20 +322,22 @@ enum LocalClassification {
         ("临床资料",["病历","病程记录","出院小结","出院记录","入院记录","检查报告","康复处方"]),
         ("研究论文",["研究论文","临床研究","随机对照","队列研究","original article","randomized trial"])
   ]
-  static func suggest(_ doc:SourceDoc)->String? {
+  static func suggest(_ doc:SourceDoc)->String? {assess(doc)?.0}
+  static func assess(_ doc:SourceDoc)->(String,String)? {
     let heading=String((doc.parts.first?.text ?? "").prefix(120)).lowercased()
     let title=doc.title.lowercased()
     // Genre in the heading outranks incidental research terms or a DOI in a footer.
     let intro=doc.parts.prefix(3).map{String($0.text.prefix(450))}.joined(separator:" ").lowercased()
-    if rules[0].1.contains(where:{title.contains($0) || heading.contains($0)}) {return rules[0].0}
+    if let word=rules[0].1.first(where:{title.contains($0) || heading.contains($0)}) {return (rules[0].0,"文种 · "+word)}
     for (i,sample) in [title,heading,intro].enumerated() {
-      for (label,words) in rules where words.contains(where:sample.contains) {
+      for (label,words) in rules {
+        guard let word=words.first(where:sample.contains) else{continue}
         if label=="研究论文",i>0 {continue}
-        return label
+        return (label,(i==0 ? "文件名 · ":"正文 · ")+word)
       }
     }
     let signals=[["doi:","doi.org/"],["摘要","abstract"],["关键词","keywords"],["方法","methods"],["结果","results"]]
-    if signals.filter({group in group.contains(where:intro.contains)}).count>=3 {return "研究论文"}
+    if signals.filter({group in group.contains(where:intro.contains)}).count>=3 {return ("研究论文","多项论文结构特征")}
     return nil
   }
 }
@@ -348,29 +350,57 @@ enum LocalClassification {
     if !categories.names.contains(name){try editCategory(nil,to:name)}
     try addBook(doc,category:name)
   }
-  func classificationPreview() async -> String {
-    let docs=books.filter{categories.name($0).isEmpty}
-    return await Task.detached(priority:.utility) {
-      let counts=Dictionary(grouping:docs.compactMap{LocalClassification.suggest($0)},by:{$0}).mapValues(\.count)
-      let labels=counts.keys.sorted().map{"\($0) \(counts[$0]!)"}
-      return (labels+["仍未分类 \(docs.count-counts.values.reduce(0,+))"]).joined(separator:"  ·  ")
+}
+
+struct ClassificationPlan: Identifiable, Sendable {
+  struct Choice:Identifiable,Sendable {
+    let id:UUID
+    let title:String
+    let before:String
+    let after:String
+    let reason:String
+  }
+  let id=UUID()
+  let revision:Int
+  let choices:[Choice]
+  let remaining:Int
+  var defaults:Set<UUID>{Set(choices.filter{$0.before.isEmpty}.map(\.id))}
+}
+
+@MainActor extension Engine {
+  func classificationPlan() async -> ClassificationPlan {
+    let labels=categories.assignments,docs=books,version=libraryRevision
+    return await Task.detached(priority:.utility){
+      var changes=[ClassificationPlan.Choice](),remaining=0
+      for doc in docs {
+        let old=labels[doc.id.uuidString] ?? ""
+        guard let (label,reason)=LocalClassification.assess(doc) else {
+          if old.isEmpty {remaining+=1}
+          continue
+        }
+        if old != label {
+          changes.append(.init(id:doc.id,title:doc.origin ?? doc.title,before:old,after:label,reason:reason))
+        }
+      }
+      return ClassificationPlan(revision:version,choices:changes,remaining:remaining)
     }.value
   }
-  func classifyUnassigned() async throws ->Int {
-    guard !syncing,libraryError.isEmpty else {throw Problem("请等待同步完成。")}
-    let docs=books.filter{categories.name($0).isEmpty}
-    let suggestions=await Task.detached(priority:.utility) {
-      docs.compactMap{doc in LocalClassification.suggest(doc).map{(doc.id,$0)}}
-    }.value
-    guard !syncing,libraryError.isEmpty else {throw Problem("请等待同步完成。")}
-    let byID=Dictionary(uniqueKeysWithValues:books.map{($0.id,$0)})
+  @discardableResult
+  func applyClassification(_ plan:ClassificationPlan,selected:Set<UUID>) throws -> Int {
+    guard !syncing,libraryError.isEmpty else{throw Problem("请等待文件夹同步完成。")}
+    guard plan.revision==libraryRevision else{throw Problem("资料已变化，请重新预览。")}
     var next=categories,n=0
-    for (id,label) in suggestions {
-      guard let doc=byID[id],next.name(doc).isEmpty else {continue}
-      if !next.names.contains(label){try next.edit(nil,to:label)}
-      try next.set(doc,label);n+=1
+    for item in plan.choices where selected.contains(item.id) {
+      guard (next.assignments[item.id.uuidString] ?? "")==item.before else{throw Problem("分类已变化，请重新预览。")}
+      if !next.names.contains(item.after){try next.edit(nil,to:item.after)}
+      next.assignments[item.id.uuidString]=item.after
+      n+=1
     }
-    try shelf.saveCategories(next);categories=next
+    if n>0 {try shelf.saveCategories(next);categories=next}
     return n
+  }
+  func classifyUnassigned() async throws ->Int {
+    let plan=await classificationPlan()
+    return try applyClassification(plan,selected:plan.defaults)
   }
 }

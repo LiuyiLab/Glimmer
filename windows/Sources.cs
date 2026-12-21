@@ -26,6 +26,7 @@ public partial class Shell
             ended=true;SkipFile.Visibility=Visibility.Collapsed;Abort.Content="停止";
             Meter.IsIndeterminate=true;
             if(ct.IsCancellationRequested)await Task.Run(()=>lib.Index.Update(lib.Books,default));
+            CategoryChoice.Restore(db,lib);
             RenderLibrary();
         }
     }
