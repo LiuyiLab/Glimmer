@@ -20,12 +20,29 @@ sealed class LibraryClassifier {
         }
         return set.OrderBy(s=>s,StringComparer.Ordinal).ToArray();
     }
-    static string[] Abstract(Book b){
+    static readonly (string Label,string[] Context,string[] Evidence)[] genres=[
+        ("行政与事务",["简介","简历","履历","个人信息","人员信息"],["教授","医师","医生","从事","毕业","职称","工作单位","现任","专长"]),
+        ("临床资料",["病例","病案","查房","病区","门诊记录"],["主诉","病史","查体","入院","诊断","现病史"]),
+        ("会议与活动",["年会","会议","大会","分会场","研讨会","讲座","培训班","论坛"],["主持","会场","讲者","签到","参会","会务","举办","日程","主办","主讲","会议时间"]),
+        ("科研项目",["课题","基金","项目申报","研究项目","项目申请"],["立项","负责人","经费","申报","预算","结题","研究内容","项目编号"]),
+        ("教学资料",["课件","讲义","授课","教案","备课","教学设计"],["学习目标","教学目标","重点难点","本章","思考题","掌握","熟悉","教学内容","第一节"]),
+        ("课表与教务",["排班","课程","考核","监考","教务","排课"],["周次","节次","课程编号","学时","授课教师","开课学期","任课教师","课程名称"]),
+        ("研究论文",["期刊","文献","论文","journal","article"],["doi.org/","doi:","received:","accepted:","abstract","abstracts","收稿日期"]),
+        ("行政与事务",["职称","通知","聘任","考评","评审","申报材料"],["人事","申报条件","工作安排","聘任","公示","任职","申报人","申报表","附件","申报材料"]),
+        ("书籍与教材",["书籍","教材","教科书","专著","电子书"],["出版社","前言","目录","出版发行","编委会","版权","第二章"])
+    ];
+    public string? Genre(Book b){
+        var context=string.Join(" ",Folders(b).TakeLast(3).Append(b.Title)).ToLowerInvariant();
+        var text=string.Join(" ",Excerpts(b)).ToLowerInvariant();
+        var choices=genres.Where(r=>r.Context.Any(context.Contains)&&r.Evidence.Any(text.Contains)).Select(r=>r.Label).Distinct().ToList();
+        return choices.Count==1?choices[0]:null;
+    }
+    static string[] Excerpts(Book b){
         // Bounded extractive summary, including the middle and conclusion.
         int n=b.Pages.Count;
         if(n==0)return [];
         return new[]{0,1,n/3,n/2,2*n/3,n-1}.Distinct().Where(i=>i<n)
-            .SelectMany(i=>{var s=b.Pages[i].Text;return Terms(s[..Math.Min(s.Length,150)],40);}).Distinct().Order(StringComparer.Ordinal).ToArray();
+            .Select(i=>{var s=b.Pages[i].Text;return s[..Math.Min(s.Length,150)];}).ToArray();
     }
     public string[] Folders(Book b){
         foreach(var root in roots){
@@ -41,7 +58,7 @@ sealed class LibraryClassifier {
         return DirectoryPrefix+string.Concat(name.EnumerateRunes().Take(28).Select(r=>r.ToString()));
     }
     Features Make(Book b)=>new(Folders(b).TakeLast(3).Select(s=>s.ToLowerInvariant()).Distinct().Order(StringComparer.Ordinal).ToArray(),
-        Terms(Path.GetFileNameWithoutExtension(b.Title),60),Abstract(b));
+        Terms(Path.GetFileNameWithoutExtension(b.Title),60),Excerpts(b).SelectMany(t=>Terms(t,40)).Distinct().Order(StringComparer.Ordinal).ToArray());
     static IEnumerable<(string Prefix,string[] Terms,double Weight)> Fields(Features f){
         yield return ("d",f.Folder,.28);
         yield return ("t",f.Title,.34);
@@ -90,7 +107,10 @@ sealed class LibraryClassifier {
         double share=best.Sum(p=>p.Score*p.Score)/nearest.Sum(p=>p.Score*p.Score);
         if(best.Count()<2||share<.64)return ("",false);
         int support=best.Count(p=>p.Score>=.30 && p.H.Body>=.065 && (p.H.Dir>=.07||p.H.Title>=.065));
-        return (best.Key,query.Abstract.Length>=8 && share>=.82 && support>=3 && best.First().Score>=.39);
+        int corroborated=best.Count(p=>p.Score>=.20 && p.H.Body>=.04 && (p.H.Dir>=.07||p.H.Title>=.05));
+        bool strong=share>=.82 && support>=3 && best.First().Score>=.39;
+        bool consensus=corroborated>=3 && share>=.87 && (best.First().Score>=.30 || share>=.94);
+        return (best.Key,query.Abstract.Length>=8 && (strong||consensus));
     }
 }
 

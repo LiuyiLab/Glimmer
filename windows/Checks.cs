@@ -192,6 +192,8 @@ static class Checks
             var train=Enumerable.Range(1,5).Select(i=>Example(i,"观测数据","观星",body21)).ToArray();
             var query21=Example(9,"未分类","观星",body21);
             var unknown21=Example(10,"未分类","观星","江山");
+            Assert(new LibraryClassifier([],[root21]).Genre(Example(12,"未分类","学术会议","请主讲老师到会场签到"))=="会议与活动","directory and summary corroborate");
+            Assert(new LibraryClassifier([],[root21]).Genre(Example(13,"未分类","学术会议","其他内容"))==null,"a folder alone is not a topic");
             var group21=CategoryChoice.Plan([..train,query21,unknown21],[root21]);
             Assert(group21.Count==2&&group21.Single(x=>x.Apply).After=="观测数据"&&group21.Single(x=>x.IsFolder).After=="目录 · 观星","local trained model, folder fallback");
             Assert(CategoryChoice.Plan([query21],[root21]).Single().IsFolder,"isolated library and weak evidence");

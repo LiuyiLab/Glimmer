@@ -63,7 +63,9 @@ sealed class CategoryChoice {
             if(label.Length==0 && apply){
                 var guess=model.Predict(b);
                 var group=LibraryClassifier.Group(model.Folders(b));
-                if(guess.Strong){label=guess.Label;reason="本机模型 · 多项吻合";}
+                var genre=model.Genre(b);
+                if(genre!=null&&(!guess.Strong||guess.Label==genre)){label=genre;reason="目录或文件名 · 正文佐证";}
+                else if(guess.Strong&&genre==null){label=guess.Label;reason="本机模型 · 多项吻合";}
                 else if(group.Length>0){label=group;reason="按来源目录归组";apply=false;}
                 else{label=guess.Label;reason="本机模型 · 请复核";apply=false;}
             }
