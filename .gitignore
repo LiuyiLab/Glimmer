@@ -16,3 +16,7 @@ shots/
 __pycache__/
 
 dist/
+
+# Private retrieval caches
+*.fts17
+Search17.sqlite*

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       prepare_draft:
-        description: "Stage Windows files for the joint v1.6.2 release"
+        description: "Stage Windows files for the joint v1.7.0 release"
         required: false
         type: boolean
         default: false
@@ -62,4 +62,4 @@ jobs:
         shell: bash
         run: |
           set -eu
-          gh release create v1.6.2 out/release/*.exe out/release/*.html --draft --target "$GITHUB_SHA" --title 'Muse Glimmer 1.6.2 · macOS 和 Windows' --notes-file ../docs/release.md
+          gh release create v1.7.0 out/release/*.exe out/release/*.html --draft --target "$GITHUB_SHA" --title 'Muse Glimmer 1.7.0 · macOS 和 Windows' --notes-file ../docs/release.md

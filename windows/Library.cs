@@ -146,6 +146,7 @@ static class Reader
 }
 class Library
 {
+    public readonly LocalSearch Index=new();
     public Dictionary<string,Book> Books=new(StringComparer.OrdinalIgnoreCase);
     public List<string> Errors=[];
     public static bool Current(Book book){
@@ -207,6 +208,7 @@ class Library
                 Errors.Add("一份本地索引受损，可重新同步。");
             }
         }
+        Index.Update(Books,default);
     }
     public void Disconnect(Store db,Root root){
         var original=db.Roots;
@@ -228,7 +230,7 @@ class Library
         foreach(string file in files){Books.Remove(file);Drop(file);}
     }
     void Drop(string file){
-        try{Forget(file);File.Delete(Entry(file));}
+        try{Forget(file);File.Delete(Entry(file));Index.Remove(file);}
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){Errors.Add("本地缓存清理失败，请检查目录权限。");}
     }
     public async Task Refresh(Root[] roots,bool deep,CancellationToken ct,IEnumerable<string>? excluded=null,
@@ -318,6 +320,7 @@ class Library
             if(!failedRoots.Any(root=>Under(root,file)))Drop(file);
         }
         foreach(string file in deferred.Keys.Where(f=>!seen.Contains(f)&&!failedRoots.Any(root=>Under(root,f))).ToArray())Forget(file);
+        Index.Update(Books,ct);
         File.Delete(Marker);
     }
     public static IEnumerable<Passage> Pieces(Book b){

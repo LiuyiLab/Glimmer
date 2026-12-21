@@ -322,7 +322,7 @@ struct LibraryPanel: View {
         searching=true;result=SearchResults(hits:[],semantic:false)
         do{
           try await Task.sleep(nanoseconds:300_000_000)
-          let found=try await KnowledgeSearch.shared.search(documents,filter,semantic:semantic,limit:12)
+          let found=try await e.lookup(filter,category:category,semantic:semantic,limit:12)
           try Task.checkCancellation()
           result=found;searching=false
         } catch {if !Task.isCancelled {searching=false;self.error=error.localizedDescription}}

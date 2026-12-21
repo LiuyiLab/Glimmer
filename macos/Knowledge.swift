@@ -105,7 +105,7 @@ struct ImportReport {
     categories=next
   }
   func askLibrary(_ category:String?, semantic:Bool) {
-    scope=category; useSemantic=semantic; useLibrary=true; source=nil; picture=nil; warning=""
+    queryMode = .strict;scope=category; useSemantic=semantic; useLibrary=true; source=nil; picture=nil; warning=""
   }
   func importFiles(_ urls:[URL], folders:Bool, category:String,
                    progress:(String)->Void) async -> ImportReport {

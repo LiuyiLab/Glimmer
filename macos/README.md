@@ -3,9 +3,9 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Muse Glimmer 应用图标"></p>
 <h1 align="center">Muse Glimmer for Mac</h1>
 <p align="center">让知识库跟着文件夹更新，点击回答中的出处直达原文</p>
-<p align="center"><b>中文版 1.6.2</b> · Apple 芯片 · macOS 14+</p>
+<p align="center"><b>中文版 1.7.0 · 本地构建</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg"><b>下载已发布的 1.6.2 · DMG ↓</b></a></p>
 <p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
 
 ## 康复医学备课演示
@@ -22,9 +22,9 @@
 
 ![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](docs/images/home.jpg)
 
-Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.6.2 支持增量同步和本地自动分类**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
+Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.7.0 默认从已同步的本地资料中检索**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
 
-[下载带全部截图的离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
+[下载 1.6.2 离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
 
 > **下载前请确认**　DMG 包含客户端、安装工具和图文说明。首次安装 GGUF 标准版约需 17.4 GB，加速版约需 19.3 GB。建议准备 32 GB 以上统一内存，并留出 23 GB 磁盘空间。当前版本未经 Apple 公证。
 
@@ -32,11 +32,11 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ### 1　下载并拖入「应用程序」
 
-点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.6.2-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
+在「下载」文件夹双击 **Muse-Glimmer-1.7.0-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
 
 ![访达中的安装窗口。把蓝色星光图标拖到 Applications 文件夹](docs/images/install.png)
 
-上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.6.2」，拖拽步骤相同。
+上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.7.0」，拖拽步骤相同。
 
 从访达的「应用程序」打开 **Muse Glimmer**。升级前请先退出旧版并备份对话。已有模型可以复用。
 
@@ -68,7 +68,7 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ## 这台 Mac 能运行吗？
 
-| 项目 | 1.6.2 的要求与限制 |
+| 项目 | 1.7.0 的要求与限制 |
 | --- | --- |
 | 芯片和系统 | Apple 芯片、Metal、macOS 14 或更新版本。没有 Intel 版 |
 | 统一内存 | 低于 20 GB 时向导阻止自动加载。20 至 31 GB 可能吃紧，建议 32 GB 以上 |
@@ -145,7 +145,19 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 - **离线保护**　整个关联文件夹不可用、目录被替换或扫描不完整时，暂缓清理。读取失败时保留上次成功版本。暂停或解除关联也保留已导入资料。
 - **隐私**　请只关联需要的目录，后续新文件也会自动入库。已保存的历史回答保留当时的原文，重新提问才会取新内容。
 
-**4　用自己的话搜索**　选择「语义检索」后输入问题。例如输入「书籍」，可以找到写着「图书」的段落。客户端用 macOS 本机中英文词向量寻找相关词，再结合关键词和整句相似度排序。选择「关键词」可关闭语义扩展。纯数字查询或系统向量资源不可用时会使用关键词。搜索列表最多展示 12 个段落。
+**4　直接在聊天里查资料**　新对话默认使用「智能检索」。导入一次后，直接问「根据我的课表，周三上午上什么课？」即可。回答下方列出可点开的原文出处。需要追问时，在同一段对话里问「那在哪里上课？」。
+
+![智能检索自动找到演示课表，并提供原文出处](docs/images/search.png)
+
+- **智能检索** 会自动查找相关资料。明确问个人资料却查不到时，请补充课程名、学期或文件名。一般问题无匹配时可以直接对话。
+- **仅查知识库** 要求有资料依据。还可以在知识库里点「分类问答」限定范围。
+- **普通对话** 跳过查库。当前对话里已有的内容仍可能作为上下文，想从空白开始请先新建对话。
+
+**首次索引与同步**　输入框右侧分别显示已建立全文索引和语义向量的文档数。旧资料从已保存的文字建立索引，无需重新导入。以后按变动更新。全文索引就绪即可使用，文档标题和开头的语义向量在后台补齐。检索只选取相关资料，不会将全库发送给模型。
+
+**审阅试卷和论文**　试试「逐题检查秋季天文学试卷 A 卷，和答案对照」。自动审阅一次最多四份，范围太宽请补充文件名、年份、卷别，或选中一份点「处理全文」。长文会分段汇总，出处指向命中的片段，仍需核对原题和数字。
+
+**用自己的话搜索**　选择「语义检索」后输入问题。例如输入「书籍」，可以找到写着「图书」的段落。客户端结合本机全文索引、常用同义词和文档相似度排序。选择「关键词」可关闭语义扩展。纯数字查询或系统向量资源不可用时会使用关键词。搜索列表最多展示 12 个段落。
 
 **5　跨文档综合分析**　点「分类问答」可限定资料范围，选「全部资料」后可用「全库问答」。清空搜索框，选中一份文档可点「仅查此文」。回到聊天窗口，确认输入框上方的范围，发送问题。
 

@@ -14,6 +14,32 @@ static class Checks
             return Task.FromResult(res);
         }
     }
+    static void CheckIndex(string temp){
+        string dir=Path.Combine(temp,"search");
+        Directory.CreateDirectory(dir);
+        Book Save(string name,string text){
+            string path=Path.Combine(dir,name);
+            File.WriteAllText(path,text);
+            var info=new FileInfo(path);
+            return new(path,"教学",$"{info.Length}/{info.LastWriteTimeUtc.Ticks}",Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),[new(1,text)]);
+        }
+        var course=Save("秋季课程表.txt","周二上午有课，代号 781211");
+        var paper=Save("课程试卷A.txt","第一题 832472");
+        var books=new[]{course,paper}.ToDictionary(b=>b.File);
+        var index=new LocalSearch();
+        index.Update(books,default);
+        Assert(index.Count==2 && index.Built==2 && index.Find(books,"这学期我有哪些课",null,default).First().File==course.File,"default timetable retrieval");
+        var plan=QuestionPlan.Create("在个人专业知识库里，你看不到吗",[new(true,"逐题检查课程试卷"),new(false,"请上传")],0);
+        Assert(plan.Enabled && plan.Required && plan.Follow && plan.Review && index.Find(books,plan.Query,null,default).First().File==paper.File,"follow-up exam review");
+        Assert(!QuestionPlan.Create("我的试卷",[],2).Enabled && QuestionPlan.Create("你好",[],1).Required && !QuestionPlan.Create("你好",[],0).Enabled,"chat scope and mode");
+        index=new LocalSearch();index.Update(books,default);
+        Assert(index.Built==0 && index.Find(books,"832472","其他",default).Count==0 && index.Find(books,"832472",null,default).Count==1,"restart reuses cache and respects categories");
+        books[paper.File]=Save(paper.Title,"第一题 832473");
+        index.Update(books,default);
+        Assert(index.Built==1 && index.Find(books,"832472",null,default).Count==0 && index.Find(books,"832473",null,default).Count==1,"incremental digest update");
+        books.Remove(paper.File);index.Update(books,default);
+        Assert(index.Find(books,"832473",null,default).Count==0 && File.Exists(paper.File),"index removal preserves original");
+    }
     static async Task CheckImport(string temp,string pdf){
         string folder=Path.Combine(temp,"resume");
         Directory.CreateDirectory(folder);
@@ -120,13 +146,16 @@ static class Checks
             Root[] roots=[new(dir,"读书会")];
             var library=new Library();
             await library.Refresh(roots,true,token);
+            Assert(library.Index.Find(library.Books,"阅读活动",null,token).Select(x=>x.File).Distinct().Count()==2,"automatic indexing after folder import");
             Assert(Library.Search(library.Books.Values,"综合阅读活动").Count==2,"two sources");
             File.Move(file,file+".txt");
             File.WriteAllText(file2,"新规定");
             await library.Refresh(roots,false,token);
+            Assert(library.Index.Find(library.Books,"5821",null,token).Single().File==file+".txt" && library.Index.Find(library.Books,"周六",null,token).Count==0,"updated and moved files in live index");
             Assert(!library.Books.ContainsKey(file) && Library.Search(library.Books.Values,"5821").Single().File==file+".txt","move and edit");
             File.Delete(file+".txt");
             await library.Refresh(roots,false,token);
+            Assert(library.Index.Find(library.Books,"5821",null,token).Count==0 && library.Index.Count==1,"deleted file removed from live index");
             Assert(library.Books.Count==1 && Library.Search(library.Books.Values,"5821").Count==0,"remove stale passages");
             string word=Path.Combine(dir,"guide.docx");
             using(var archive=ZipFile.Open(word,ZipArchiveMode.Create)){
@@ -144,6 +173,7 @@ static class Checks
             File.WriteAllBytes(pdf,builder.Build());
             var pages=await Reader.Pages(pdf,token);
             Assert(pages.Count==2 && pages[1].Text.Contains("7801") && pages[1].Number==2,"PDF text and page anchors");
+            CheckIndex(temp);
             await CheckImport(temp,pdf);
             var longBook=new Book(pdf,"","abc","hash",[new(1,new string('a',10000)+" code 5100")]);
             Assert(Library.Search([longBook],"5100").First().Text.Contains("5100"),"long material tail retrieval");

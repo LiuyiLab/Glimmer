@@ -20,7 +20,7 @@ rules = {
 mail = re.compile(r'[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}\b')
 allowed = {'contributors@project.invalid','noreply@anthropic.com'}
 media = {'.png','.jpg','.jpeg','.webp','.gif','.ico','.icns','.xlsx','.pdf','.docx','.mp4','.zip'}
-blocked = {'.gguf','.db','.sqlite','.sqlite3','.log','.key','.pem','.p12','.dmg','.bundle','.bak','.pfx','.kdbx'}
+blocked = {'.fts17','.sqlite-wal','.sqlite-shm','.gguf','.db','.sqlite','.sqlite3','.log','.key','.pem','.p12','.dmg','.bundle','.bak','.pfx','.kdbx'}
 failures = set()
 count = 0
 

@@ -12,7 +12,7 @@ header{letter-spacing:2px;color:#4458c8;font-size:13px;font-weight:bold}h1,h2{li
 h2{margin-top:48px;padding-top:25px;border-top:1px solid #dbe2f0;font-size:22px}
 img{width:100%;display:block;border-radius:13px;box-shadow:0 8px 22px #1d346313;margin:18px 0}
 a{color:#394fcc}b{color:#1d388b}
-</style><header>WINDOWS  /  1.6.2　 ·　 离线图文指南</header>''']
+</style><header>WINDOWS  /  1.7.0　 ·　 离线图文指南</header>''']
 for line in source.splitlines():
     if not line:continue
     match=re.fullmatch(r'!\[(.*?)\]\(([\w-]+\.png)\)',line)

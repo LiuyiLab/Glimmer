@@ -25,6 +25,7 @@ public partial class Shell
         }finally{
             ended=true;SkipFile.Visibility=Visibility.Collapsed;Abort.Content="停止";
             Meter.IsIndeterminate=true;
+            if(ct.IsCancellationRequested)await Task.Run(()=>lib.Index.Update(lib.Books,default));
             RenderLibrary();
         }
     }
@@ -69,7 +70,7 @@ public partial class Shell
         try{lib.Exclude(db,chosen);SetBatch(false);RenderLibrary();}
         catch(Exception ex){Warn("移除失败，请检查本地存储。"+ex.Message);}
     }
-    void AskBooks(object s,RoutedEventArgs e){NewChat(s,e);UseKB.IsChecked=true;}
+    void AskBooks(object s,RoutedEventArgs e){NewChat(s,e);Mode.SelectedIndex=1;}
     (string name,bool auto)? Category(string initial,bool automatic){
         var input=new TextBox{Text=initial,Padding=new Thickness(8),Margin=new Thickness(0,0,0,16)};
         var ok=new Button{Content="保存分类",IsDefault=true,HorizontalAlignment=HorizontalAlignment.Right};
@@ -168,7 +169,7 @@ public partial class Shell
         shell.current.Lines.Add(new(true,"对比活动安排和志愿者指南，大家分别几点到场？"));
         shell.current.Lines.Add(new(false,"读者 9:00 在东门签到 [1]。志愿者 8:30 在服务台集合 [2]，比读者早半小时。",[new(@"资料库\读书会\春季活动安排.pdf","1",3,"演示"),new(@"资料库\读书会\志愿者指南.docx","2",7,"演示")]));
         shell.UpdateHistory();shell.RenderChat();shell.Navigate(shell.Chat);
-        shell.UseKB.IsChecked=true;shell.Scope.SelectedIndex=1;
+        if(shell.Mode.SelectedIndex!=0 || shell.Scope.SelectedIndex!=0)throw new InvalidOperationException("Smart search should default to all categories.");
         Shot("answer");
     }
 }

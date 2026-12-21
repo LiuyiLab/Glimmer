@@ -196,8 +196,29 @@ import PDFKit
         last.text.contains("[1]"),last.references?.map(\.document)==[guide.id],
         last.references?.first?.passage==guide.parts.first else {exit(1)}
       print("PASS scoped semantic QA with a persisted, numbered original passage")
+      qa.switchTo()
+      let course=try SourceDoc("秋季课程表.txt",[("","秋季课程表：周三上午的课程是天文学，地点为蓝色教室。")])
+      try qa.addBook(course)
+      precondition(qa.queryMode == .smart && !qa.useLibrary)
+      qa.draft="根据我的课表，周三上午上什么课？"
+      qa.send()
+      for _ in 0..<180 where qa.busy {try await Task.sleep(nanoseconds:1_000_000_000)}
+      let auto=try qa.archive.read(qa.active).lines.last
+      guard !qa.busy,let auto,!auto.user,auto.text.contains("天文学"),auto.references?.first?.document==course.id else{print(qa.warning);exit(1)}
+      print("PASS default smart chat retrieved timetable, answered and saved source")
+      qa.switchTo()
+      let paper=try SourceDoc("天文学试卷A.docx",[("","第1题：演示观测站的编号是什么？")])
+      let key=try SourceDoc("天文学试卷A答案.docx",[("","第1题答案：演示观测站编号为 829471。")])
+      try qa.addBook(paper);try qa.addBook(key)
+      qa.draft="逐题检查天文学试卷，列出每一题的答案。"
+      qa.send()
+      for _ in 0..<180 where qa.busy {try await Task.sleep(nanoseconds:1_000_000_000)}
+      let review=try qa.archive.read(qa.active).lines.last
+      guard !qa.busy,let review,!review.user,review.text.contains("829471"),Set(review.references?.map(\.document) ?? [])==[paper.id,key.id] else{print(qa.warning);exit(1)}
+      print("PASS automatic exam and answer review with both source links")
       return
     }
+    try await testIndex(p)
     try await test15(p)
     try await test16(p)
     try await testIncremental(p)
@@ -246,6 +267,55 @@ import PDFKit
     let data=try Data(contentsOf:broken)
     precondition(data==Data([0]))
     print("PASS auto-save, images, draft, switch, titles, reload, interrupted reply, damaged record isolation")
+ }
+ @MainActor static func testIndex(_ base:URL) async throws {
+    let store=Archive(base.appendingPathComponent("Search"))
+    let e=Engine(archive:store)
+    let exam=try SourceDoc("康复课程试卷A.docx",[("","运动方向；第一题。机密代号 736209。")])
+    let solution=try SourceDoc("康复课程试卷A答案.docx",[("","运动方向；第一题答案如下。")])
+    let time=try SourceDoc("周课程表.txt",[("","周二在蓝色教学楼授课。")])
+    try e.editCategory(nil,to:"课程")
+    try e.addBook(exam);try e.addBook(solution);try e.addBook(time,category:"课程")
+    let first=try await e.lookup("课表",category:nil,semantic:true)
+    precondition(first.hits.first?.document==time.id)
+    let history=[Line(user:true,text:"逐题检查康复课程试卷"),Line(user:false,text:"请上传")]
+    let plan=Lookup("在个人专业知识库里，你看不到吗",prior:history,mode:.smart)
+    precondition(plan.enabled && plan.required && plan.follow && plan.review)
+    let hit=try await e.lookup(plan.query,category:nil,semantic:true)
+    precondition(Set(e.reviewDocuments(hit.hits,query:plan.query).map(\.id))==[exam.id,solution.id])
+    precondition(!Lookup("你好",prior:[],mode:.smart).enabled)
+    precondition(!Lookup("谢谢",prior:[Line(user:false,text:"",references:hit.hits)],mode:.smart).enabled)
+    precondition(e.reviewDocuments(hit.hits,query:"检查康复课程试卷B卷").isEmpty)
+    precondition(!Lookup("搜索我的课表",prior:history,mode:.chat).enabled)
+    precondition(Lookup("任意问题",prior:[],mode:.strict).required)
+    let outside=try await e.lookup("736209",category:"课程",semantic:false)
+    precondition(outside.hits.isEmpty)
+    let index=LocalIndex(store.dir)
+    let changes=try await index.update(e.books,generation:0)
+    precondition(changes==0)
+    try e.removeBook(exam)
+    let stale=try await e.lookup("736209",category:nil,semantic:false)
+    precondition(stale.hits.isEmpty)
+    let doc=try SourceDoc("安排名单.txt",[("","调课代号 396841")])
+    try e.addBook(doc)
+    let added=try await e.lookup("396841",category:nil,semantic:false)
+    precondition(added.hits.first?.document==doc.id)
+    let reopened=Engine(archive:store)
+    let persisted=try await reopened.lookup("396841",category:nil,semantic:false)
+    precondition(persisted.hits.first?.document==doc.id)
+    let f=base.appendingPathComponent("changed")
+    try FileManager.default.createDirectory(at:f,withIntermediateDirectories:true)
+    let url=f.appendingPathComponent("first.txt")
+    try "094832".write(to:url,atomically:true,encoding:.utf8)
+    _=await reopened.importFiles([f],folders:true,category:""){_ in}
+    let original=try await reopened.lookup("094832",category:nil,semantic:false)
+    precondition(original.hits.count==1)
+    try "094833".write(to:url,atomically:true,encoding:.utf8)
+    await reopened.refreshFolders()
+    let previous=try await reopened.lookup("094832",category:nil,semantic:false)
+    let changed=try await reopened.lookup("094833",category:nil,semantic:false)
+    precondition(previous.hits.isEmpty && changed.hits.first?.document==original.hits.first?.document)
+    print("PASS 1.7 local FTS, modes, follow-up, scope, restart reuse, change, deletion and review selection")
  }
  @MainActor static func test15(_ p:URL) async throws {
     // Isolated folder with a stable document identity, an independent history snapshot
