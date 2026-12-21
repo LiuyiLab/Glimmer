@@ -1,14 +1,14 @@
-## Windows x64 2.0.0 预览版
+## Windows x64 2.1.0 预览版
 
 适用于支持 AVX2 的 Windows 10 2004 及以上 x64 电脑。建议 Windows 11、32 GB 内存、模型盘留出 23 GB。
 
-**[下载安装程序 EXE](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.0.0/Muse-Glimmer-2.0.0-Windows-x64-Setup.exe)**　·　[离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.0.0/Muse-Glimmer-2.0.0-Windows-Guide.html)　·　[校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.0.0/SHA256SUMS)
+**[下载安装程序 EXE](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-x64-Setup.exe)**　·　[离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-Guide.html)　·　[校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/SHA256SUMS)
 
 1. 双击 EXE，点击「安装」，勾选「查看离线图文指南」后点「完成」。安装包自带桌面运行环境，未做商业代码签名。
 2. 进入「模型与环境」，建议保留 GGUF 4bit 和 CPU。选好目录，阅读并同意上游条款后点「开始下载」。标准组件约 17.4 GB，已有相同文件可校验复用。
 3. 校验成功后点「连接模型」，看到绿色「本地就绪」即可对话。点「附件」阅读文档，或在「个人知识库」导入文件夹。
 
-![模型与环境示例](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.0.0/windows/docs/setup.png)
+![模型与环境示例](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/setup.png)
 
 ## 直接在聊天里查资料
 
@@ -24,22 +24,22 @@
 
 **查看进度**　资料按文件逐份保存。底部显示当前文件序号、名称和 PDF 页码。遇到耗时过长的扫描件，可以点「跳过此文件」。文档解析连续 90 秒没有进展时，程序会跳过这一份，继续处理后面的文件。同步结束后检查提示，文件修改后会自动重试。若只调整了权限或 OCR 组件，可点「重试失败项」。
 
-![底部显示文件进度、PDF 页码和跳过按钮](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.0.0/windows/docs/import.png)
+![底部显示文件进度、PDF 页码和跳过按钮](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/import.png)
 
 **暂停与继续**　点「停止并保留进度」。退出并重新打开客户端后，进入「个人知识库」点「继续导入」。暂停期间自动同步也停止，仍可使用已经保存且原文件未改动的资料。继续时会核对目录，已完成且未修改的资料会跳过，未完成的文件从头处理。
 
-![暂停后，顶部显示继续导入，已完成的资料仍在列表中](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.0.0/windows/docs/resume.png)
+![暂停后，顶部显示继续导入，已完成的资料仍在列表中](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/resume.png)
 
 **批量移除**　点「批量移除」，可按分类、路径或文件名筛选。逐项勾选或点「全选当前列表」，核对底部数量，再点「移除所选」并确认。更改筛选条件会清空勾选。
 
-![勾选文档后核对数量，点击右下角的移除所选](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.0.0/windows/docs/bulk.png)
+![勾选文档后核对数量，点击右下角的移除所选](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/bulk.png)
 
 原文件和历史对话中的引用保留。已移除的路径在同步时会被跳过。要重新收录，先完成当前导入，再断开该文件夹并重新添加。这样会重建整个文件夹的索引，同时清除该目录的所有排除记录。
 
 **多份文档一起问**　按文件夹归类，自动同步目录变化，跨文档检索和回答。点击回答下方的资料编号定位 PDF 页或文字段落。
 
-![点击编号查看出处，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.0.0/windows/docs/answer.png)
+![点击编号查看出处，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/answer.png)
 
-[完整使用步骤和常见问题](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.0.0/windows/docs/guide.md) · [模型与许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)
+[完整使用步骤和常见问题](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.1.0/windows/docs/guide.md) · [模型与许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)
 
 **验证范围**　Windows 自动构建、安装和小型 GGUF 实际推理测试。完整 30B 在用户电脑上的速度、内存占用、视觉与视频推理尚待实机验证。Vulkan 和 DFlash 为实验选项。扫描页识别与视频解码依赖系统组件。图中对话为演示资料。请核对重要结论。

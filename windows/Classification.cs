@@ -51,28 +51,26 @@ sealed class CategoryChoice {
     public string After {get;init;}="";
     public string Reason {get;init;}="";
     public string Title=>Path.GetFileName(File);
-    public static List<CategoryChoice> Plan(IEnumerable<Book> books){
+    public bool IsFolder=>After.StartsWith(LibraryClassifier.DirectoryPrefix,StringComparison.Ordinal);
+    public static List<CategoryChoice> Plan(IEnumerable<Book> books,IEnumerable<Root>? roots=null){
+        var all=books.ToArray();
+        var model=new LibraryClassifier(all,roots);
         var plan=new List<CategoryChoice>();
-        // A conservative, library-local nearest-title vote. No cross-library examples.
-        static HashSet<string> Features(Book b)=>LocalSearch.Tokens(Path.GetFileNameWithoutExtension(b.File))
-            .Where(t=>t.Length>=2&&!t.StartsWith('#')&&!t.All(char.IsDigit)).ToHashSet();
-        var labels=books.Where(b=>b.Category!="未分类"&&b.Category.Length>0)
-            .GroupBy(b=>b.Category).Select(g=>(Name:g.Key,Terms:g.SelectMany(Features).GroupBy(t=>t)
-                .Where(t=>t.Count()>=2).Select(t=>t.Key).ToHashSet())).Where(c=>c.Terms.Count>=3).ToList();
-        foreach(var b in books){
+        foreach(var b in all){
             var (label,reason)=Classification.Assess(b.Title,b.Pages);
-            bool inferred=false;
-            if(label.Length==0 && b.Category=="未分类"){
-                var features=Features(b);
-                var best=labels.Select(c=>(c.Name,N:features.Count(c.Terms.Contains))).OrderByDescending(c=>c.N).Take(2).ToArray();
-                if(best.Length>0 && best[0].N>=Math.Max(3,features.Count*0.65) && (best.Length==1||best[0].N>=best[1].N+2)){
-                    label=best[0].Name;reason="同库相似标题 · 请复核";inferred=true;
-                }
+            bool apply=b.Category=="未分类";
+            if(b.Category.StartsWith(LibraryClassifier.DirectoryPrefix,StringComparison.Ordinal))continue;
+            if(label.Length==0 && apply){
+                var guess=model.Predict(b);
+                var group=LibraryClassifier.Group(model.Folders(b));
+                if(guess.Strong){label=guess.Label;reason="本机模型 · 多项吻合";}
+                else if(group.Length>0){label=group;reason="按来源目录归组";apply=false;}
+                else{label=guess.Label;reason="本机模型 · 请复核";apply=false;}
             }
             if(label.Length==0 || label==b.Category)continue;
-            plan.Add(new(){File=b.File,Digest=b.Digest,Before=b.Category,After=label,Reason=reason,Apply=!inferred&&b.Category=="未分类"});
+            plan.Add(new(){File=b.File,Digest=b.Digest,Before=b.Category,After=label,Reason=reason,Apply=apply});
         }
-        return plan;
+        return plan.OrderByDescending(r=>r.Apply).ThenBy(r=>r.IsFolder).ToList();
     }
     public static void Restore(Store db,Library library){
         foreach(var item in db.Confirmed)
@@ -97,18 +95,19 @@ public partial class Shell {
     async void OrganizeLibrary(object s,RoutedEventArgs e){
         if(selecting){Warn("请先退出多选。");return;}
         await Run("正在本机整理分类建议…",async ct=>{
-            var plan=await Task.Run(()=>CategoryChoice.Plan(lib.Books.Values),ct);
+            var plan=await Task.Run(()=>CategoryChoice.Plan(lib.Books.Values,db.Roots),ct);
             ct.ThrowIfCancellationRequested();
             if(plan.Count==0){Warn("没有新的分类建议。文件和分类均未改变。");return;}
             var panel=new DockPanel{Margin=new Thickness(18)};
             var dialog=new Window{Owner=this,Title="整理与复核分类",Width=820,Height=560,Content=panel,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-            var summary=new TextBlock{Text="依据文件名、正文和同库相似标题给出建议。相似标题与已有分类默认不勾选，确认后只更新库内分类。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};
+            var summary=new TextBlock{Text="本机模型参考文件夹、文件名、正文摘要和已有分类。高把握的未分类建议已勾选，目录归组需单独选择。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};
             var bar=new WrapPanel{Margin=new Thickness(0,12,0,0)};
             var pick=new Button{Content="选中当前列表"};
+            var folders=new Button{Content=$"选中目录归组（{plan.Count(r=>r.IsFolder)}）",Margin=new Thickness(8,0,0,0),IsEnabled=plan.Any(r=>r.IsFolder)};
             var clear=new Button{Content="取消本列表",Margin=new Thickness(8,0,18,0)};
             var cancel=new Button{Content="取消",IsCancel=true};
             var save=new Button{Content="应用勾选项",Margin=new Thickness(8,0,0,0)};
-            var scope=new ComboBox{ItemsSource=new[]{"未分类建议","复核已有分类"},SelectedIndex=plan.Any(x=>x.Apply)?0:1,Margin=new Thickness(0,0,0,8)};
+            var scope=new ComboBox{ItemsSource=new[]{"未分类建议","复核已有分类"},SelectedIndex=plan.Any(x=>x.Before=="未分类")?0:1,Margin=new Thickness(0,0,0,8)};
             var grid=new DataGrid{AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,EnableRowVirtualization=true,RowHeight=31,HeadersVisibility=DataGridHeadersVisibility.Column};
             grid.Columns.Add(new DataGridCheckBoxColumn{Header="采用",Binding=new System.Windows.Data.Binding("Apply"){UpdateSourceTrigger=System.Windows.Data.UpdateSourceTrigger.PropertyChanged},Width=60});
             foreach(var (title,field,width) in new[]{("文件","Title",250),("当前","Before",120),("建议","After",130),("依据","Reason",170)})
@@ -119,6 +118,11 @@ public partial class Shell {
                 foreach(var row in grid.Items.Cast<CategoryChoice>())row.Apply=flag;
                 grid.Items.Refresh();
             }
+            folders.Click+=(_,_)=>{
+                grid.CommitEdit();grid.CommitEdit();
+                foreach(var row in plan.Where(r=>r.IsFolder&&r.Before=="未分类"))row.Apply=true;
+                scope.SelectedIndex=0;grid.Items.Refresh();
+            };
             pick.Click+=(_,_)=>SelectRows(true);clear.Click+=(_,_)=>SelectRows(false);
             save.Click+=(_,_)=>{
                 grid.CommitEdit();grid.CommitEdit();
@@ -126,7 +130,7 @@ public partial class Shell {
                 if(n>0 && MessageBox.Show(dialog,$"应用两个列表中勾选的 {n} 项分类？原文件不移动。","确认整理",MessageBoxButton.YesNo)==MessageBoxResult.Yes)dialog.DialogResult=true;
             };
             scope.SelectionChanged+=(_,_)=>Display();
-            foreach(var btn in new[]{pick,clear,cancel,save})bar.Children.Add(btn);
+            foreach(var btn in new[]{pick,folders,clear,cancel,save})bar.Children.Add(btn);
             DockPanel.SetDock(summary,Dock.Top);DockPanel.SetDock(scope,Dock.Top);DockPanel.SetDock(bar,Dock.Bottom);
             panel.Children.Add(summary);panel.Children.Add(scope);panel.Children.Add(bar);panel.Children.Add(grid);
             Display();

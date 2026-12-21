@@ -186,6 +186,17 @@ static class Checks
             var samples=Enumerable.Range(1,3).Select(n=>new Book($"星云光谱测定{n}.txt",n==3?"未分类":"光谱","","d"+n,[new(1,"示例")])).ToArray();
             Assert(CategoryChoice.Plan(samples).Any(c=>c.After=="光谱"&&!c.Apply),"local category examples require review");
             Assert(Classification.Assess("活动工作汇报.docx",[new(1,"教学")]).Label=="行政与事务","genre before incidental text");
+            var root21=new Root(temp,"未分类",true);
+            Book Example(int i,string category,string folder,string content)=>new(Path.Combine(temp,folder,"记录"+i+".txt"),category,"","sample"+i,[new(1,"开头"),new(2,"附页"),new(3,content),new(4,"结束")]);
+            const string body21="天体光谱测定 恒星距离估算 波长色散分析 多次采样结果 观测星图";
+            var train=Enumerable.Range(1,5).Select(i=>Example(i,"观测数据","观星",body21)).ToArray();
+            var query21=Example(9,"未分类","观星",body21);
+            var unknown21=Example(10,"未分类","观星","江山");
+            var group21=CategoryChoice.Plan([..train,query21,unknown21],[root21]);
+            Assert(group21.Count==2&&group21.Single(x=>x.Apply).After=="观测数据"&&group21.Single(x=>x.IsFolder).After=="目录 · 观星","local trained model, folder fallback");
+            Assert(CategoryChoice.Plan([query21],[root21]).Single().IsFolder,"isolated library and weak evidence");
+            Assert(CategoryChoice.Plan(train.Select(b=>b with {Category="目录 · 观星"}).Append(query21),[root21]).Single().IsFolder,"directory groups are not training labels");
+            Assert(!new LibraryClassifier(train.Concat(train.Select(b=>b with {Category="另一个类别"})),[root21]).Predict(query21).Strong,"conflicting labels");
             var categories=new Library();
             var invite=new Book("邀请函.txt","研究论文","","test1",[new(1,"文章")]);
             var schedule=new Book("课表.xlsx","未分类","","test2",[new(1,"教学任务")]);
