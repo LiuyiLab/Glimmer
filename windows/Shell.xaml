@@ -37,7 +37,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   2.1.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   2.1.1" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>
@@ -134,6 +134,19 @@
      <Grid>
       <DockPanel x:Name="NormalList">
        <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" MaxHeight="144"><StackPanel x:Name="Sources"/></ScrollViewer>
+       <WrapPanel DockPanel.Dock="Top" Margin="0,6,0,0">
+        <RadioButton x:Name="AllView" GroupName="Review" IsChecked="True" Checked="PickView" Margin="0,3,14,3"/>
+        <RadioButton x:Name="IndexedView" GroupName="Review" Checked="PickView" Margin="0,3,14,3"/>
+        <RadioButton x:Name="UnassignedView" GroupName="Review" Checked="PickView" Margin="0,3,14,3"/>
+        <RadioButton x:Name="FailedView" GroupName="Review" Checked="PickView" Margin="0,3,14,3"/>
+        <RadioButton x:Name="DuplicateView" GroupName="Review" Checked="PickView" Margin="0,3,0,3"/>
+       </WrapPanel>
+       <WrapPanel x:Name="ReviewActions" DockPanel.Dock="Top" Margin="0,6,0,0" Visibility="Collapsed">
+        <Button Content="全选列表" Click="SelectFailures" Margin="0,0,6,0"/>
+        <Button Content="重新识别所选" Click="RetrySelection" Margin="0,0,12,0"/>
+        <ComboBox x:Name="ReviewCategory" IsEditable="True" Width="144" ToolTip="选择或输入分类名称，留空取消指定"/>
+        <Button Content="指定分类" Click="LabelSelection" Margin="6,0,0,0"/>
+       </WrapPanel>
        <DockPanel DockPanel.Dock="Top" Margin="0,8">
         <Button DockPanel.Dock="Right" Content="所在文件夹" Click="ShowFolder" Margin="6,0,0,0"/>
         <Button DockPanel.Dock="Right" Content="打开原件" Click="OpenSource" Margin="6,0,0,0"/>
@@ -141,9 +154,9 @@
         <TextBox x:Name="QuickFind" TextChanged="SearchFiles" Padding="6" VerticalContentAlignment="Center" ToolTip="搜索文件名、路径、分类和已读取的正文"/>
        </DockPanel>
        <TextBlock x:Name="FileCount" Style="{StaticResource Muted}" DockPanel.Dock="Top" Margin="0,0,0,6"/>
-       <ListBox x:Name="AllFiles" PreviewKeyDown="FileKey" MouseDoubleClick="OpenSource" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" HorizontalContentAlignment="Stretch">
+       <ListBox x:Name="AllFiles" SelectionMode="Extended" PreviewKeyDown="FileKey" MouseDoubleClick="OpenSource" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" HorizontalContentAlignment="Stretch">
         <ListBox.ItemTemplate><DataTemplate>
-         <StackPanel Margin="6,5" ToolTip="{Binding File}">
+         <StackPanel Margin="6,5" ToolTip="{Binding Details}">
           <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
           <TextBlock Text="{Binding Details}" Foreground="#526583" FontSize="12" TextTrimming="CharacterEllipsis"/>
          </StackPanel>

@@ -85,6 +85,7 @@ struct ImportMemo:Codable,Equatable {
   var original:UUID?
   var sourceStamp:String?
   var reason:String?
+  var manualCategory:String?
 }
 
 @MainActor extension Engine {
@@ -100,11 +101,41 @@ struct ImportMemo:Codable,Equatable {
       try JSONEncoder().encode(deferredFiles).write(to:memoURL,options:.atomic)
     } catch {libraryError="导入进度保存失败，已暂停同步。"+error.localizedDescription}
   }
+  // Keep the last good copy on disk for recovery, but do not answer from
+  // its stale text while the current revision cannot be read.
+  var availableBooks:[SourceDoc] {
+    guard !deferredFiles.isEmpty else{return books}
+    return books.filter{doc in
+      guard let path=doc.tracking?.path else{return true}
+      return deferredFiles[path]?.kind != .failed
+    }
+  }
+  func reviewTrace(_ path:String)throws->FileTrace {
+    guard let memo=deferredFiles[path],
+          let root=categories.folders?.first(where:{$0.id==memo.root}),
+          path.hasPrefix(root.path+"/"),!root.excluded.contains(path),
+          try LinkedFolder.identifier(root.path)==root.identity else {
+      throw Problem("原目录不可用或已解除关联。")
+    }
+    let trace=try FileTrace(URL(fileURLWithPath:path))
+    guard trace.contentStamp==memo.stamp else {throw Problem("原件已变化，请同步或重新识别。")}
+    return trace
+  }
+  func labelFailure(_ path:String,as name:String?)throws {
+    guard !syncing,!changingLibrary,libraryError.isEmpty,var memo=deferredFiles[path],memo.kind == .failed,
+          name.map(categories.names.contains) ?? true else {throw Problem("记录已变化，请刷新后再试。")}
+    let original=memo
+    memo.manualCategory=name
+    deferredFiles[path]=memo
+    saveMemos()
+    if !libraryError.isEmpty {deferredFiles[path]=original;throw Problem(libraryError)}
+    objectWillChange.send()
+  }
   var memoCounts:String {
     let dup=deferredFiles.values.filter{$0.kind == .duplicate}.count
     let failed=deferredFiles.values.filter{$0.kind == .failed}.count
     let pending=deferredFiles.count-dup-failed
-    return "已收录 \(books.count) · 重复 \(dup) · 失败或跳过 \(failed)"+(pending==0 ? "":" · 待核对 \(pending)")
+    return "已收录 \(availableBooks.count) · 重复 \(dup) · 失败或跳过 \(failed)"+(pending==0 ? "":" · 待核对 \(pending)")
   }
 
   // Old imports wrote each document before registering its root. Recover only
@@ -163,11 +194,19 @@ struct ImportMemo:Codable,Equatable {
     }
   }
 
-  func refreshFolders(retry:ImportMemo.Kind?=nil) async {
+  func refreshFolders(retry:ImportMemo.Kind?=nil,only:Set<String>?=nil) async {
     guard !changingLibrary,!syncing,libraryError.isEmpty,let roots=categories.folders,roots.contains(where:{!$0.paused}) else {return}
     syncing=true;stopRefresh=false
     defer {syncing=false;stopRefresh=false}
-    _=await reconcile(roots.filter{!$0.paused},manual:false,retry:retry){_ in}
+    if let only {
+      let paths=only.filter{deferredFiles[$0]?.kind == .failed}
+      let ids=Set(paths.compactMap{deferredFiles[$0]?.root})
+      let active=roots.filter{ids.contains($0.id) && !$0.paused && $0.incomplete != true}
+      guard !active.isEmpty else{return}
+      _=await reconcile(active,manual:true,retry:.failed,only:paths){_ in}
+    }else{
+      _=await reconcile(roots.filter{!$0.paused},manual:false,retry:retry){_ in}
+    }
   }
 
   private func displaySync(_ report:ImportReport,_ root:LinkedFolder) {
@@ -217,7 +256,7 @@ struct ImportMemo:Codable,Equatable {
 
   // Inventory every active root before removing anything. A file may have
   // crossed root boundaries, or its previous name may already be in use.
-  private func reconcile(_ roots:[LinkedFolder],manual:Bool,retry:ImportMemo.Kind?=nil,phase:String="增量同步",progress:(String)->Void) async -> [UUID:ImportReport] {
+  private func reconcile(_ roots:[LinkedFolder],manual:Bool,retry:ImportMemo.Kind?=nil,only:Set<String>?=nil,phase:String="增量同步",progress:(String)->Void) async -> [UUID:ImportReport] {
     importReads=0;syncSummary="正在核对文件变动与重复记录…"
     var reports=Dictionary(uniqueKeysWithValues:roots.map{($0.id,ImportReport())})
     var snapshots=[UUID:Inventory]()
@@ -233,7 +272,8 @@ struct ImportMemo:Codable,Equatable {
       progress("正在检查「"+root.title+"」及其子目录…")
       do {
         let snapshot=try await withThrowingTaskGroup(of:Inventory.self) { group in
-          group.addTask {try Inventory(root)}
+          let paths=only?.filter{deferredFiles[$0]?.root==root.id}
+          group.addTask {try Inventory(root,only:paths)}
           return try await group.next()!
         }
         if root.identity==nil,var links=categories.folders,let index=links.firstIndex(where:{$0.id==root.id}) {
@@ -271,9 +311,9 @@ struct ImportMemo:Codable,Equatable {
     for entry in entries {bind(entry,byPath[entry.trace.path]?.first)}
     // Cross-volume moves may change identity. Reuse only a unique, identical
     // extracted document whose original path has actually disappeared.
-    let missing=managed.filter {doc in
+    let missing=only == nil ? managed.filter {doc in
       !claimed.contains(doc.id) && !seen.contains(doc.tracking!.path) && Inventory.absent(doc.tracking!.path)
-    }
+    } : []
     let previous=deferredFiles
     var changes=0
     defer {
@@ -281,7 +321,7 @@ struct ImportMemo:Codable,Equatable {
       syncSummary=memoCounts+(reports.values.contains(where:{$0.stopped}) ? " · 已停止":" · 剩余 0")
     }
     // Only retire a memo after a complete scan of its own folder.
-    deferredFiles=deferredFiles.filter{path,m in seen.contains(path) || snapshots[m.root]?.failures.isEmpty != true}
+    if only==nil {deferredFiles=deferredFiles.filter{path,m in seen.contains(path) || snapshots[m.root]?.failures.isEmpty != true}}
     let originals=Dictionary(uniqueKeysWithValues:before.map{($0.id,$0)})
     let traces=Dictionary(uniqueKeysWithValues:entries.map{($0.trace.path,$0.trace.contentStamp)})
     var work=[Inventory.File]()
@@ -319,12 +359,15 @@ struct ImportMemo:Codable,Equatable {
     var named=Dictionary(grouping:before,by:{$0.title})
     var staged=[SourceDoc]()
     var groups=categories
+    var relabeled=false
     func flushBatch(){
-      guard !staged.isEmpty else{return}
+      guard !staged.isEmpty || relabeled else{return}
+      relabeled=false
       if groups != categories {
         do{try shelf.saveCategories(groups);categories=groups}
         catch{libraryError="分类写入失败，已保留正文。请检查可用空间。";stopRefresh=true}
       }
+      guard !staged.isEmpty else{return}
       books.append(contentsOf:staged)
       staged.removeAll(keepingCapacity:true)
     }
@@ -384,6 +427,9 @@ struct ImportMemo:Codable,Equatable {
           claimed.insert(match.id)
           doc.id=match.id
           try shelf.save(doc)
+          if let label=previous[trace.path]?.manualCategory,groups.names.contains(label) {
+            groups.assignments[doc.id.uuidString]=label;relabeled=true
+          }
           named[match.title]?.removeAll{$0.id==match.id}
           named[doc.title,default:[]].append(doc)
           books[index]=doc
@@ -396,7 +442,7 @@ struct ImportMemo:Codable,Equatable {
             deferredFiles[trace.path]=ImportMemo(root:root.id,stamp:trace.contentStamp,kind:.duplicate,original:original.id,sourceStamp:original.tracking?.contentStamp)
             reports[root.id]?.duplicates+=1;continue
           }
-          var category=root.category
+          var category=previous[trace.path]?.manualCategory.flatMap{groups.names.contains($0) ? $0:nil} ?? root.category
           if category.isEmpty,groups.autoClassify != false,let suggested=LocalClassification.suggest(doc) {
             if !groups.names.contains(suggested){try groups.edit(nil,to:suggested)}
             category=suggested
@@ -409,7 +455,7 @@ struct ImportMemo:Codable,Equatable {
         }
       } catch is CancellationError {reports[root.id]?.stopped=true;return reports}
       catch {
-        deferredFiles[trace.path]=ImportMemo(root:root.id,stamp:trace.contentStamp,kind:.failed,reason:error.localizedDescription)
+        deferredFiles[trace.path]=ImportMemo(root:root.id,stamp:trace.contentStamp,kind:.failed,reason:error.localizedDescription,manualCategory:previous[trace.path]?.manualCategory)
         reports[root.id]?.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription)
       }
     }
@@ -461,19 +507,32 @@ private struct Inventory:Sendable {
     var st=stat()
     return lstat(path,&st) != 0 && errno==ENOENT
   }
-  init(_ root:LinkedFolder)throws {
+  init(_ root:LinkedFolder,only:Set<String>?=nil)throws {
     identity=try LinkedFolder.identifier(root.path)
     guard root.identity==nil || root.identity==identity else {
       throw Problem("同名目录已更换，请确认后重新关联。")
     }
-    let batch=try ImportList.scan([URL(fileURLWithPath:root.path,isDirectory:true)],folders:true)
+    let batch:ImportList
+    if let only {
+      guard root.identity==identity else {throw Problem("请先确认原目录。")}
+      let urls=only.sorted().compactMap { path -> URL? in
+        guard path.hasPrefix(root.path+"/"),!root.excluded.contains(path) else{return nil}
+        let url=URL(fileURLWithPath:path)
+        guard url.standardizedFileURL.path==path,url.resolvingSymlinksInPath().path==path else{return nil}
+        return url
+      }
+      batch=try ImportList.scan(urls,folders:false)
+    }else{
+      batch=try ImportList.scan([URL(fileURLWithPath:root.path,isDirectory:true)],folders:true)
+    }
     skipped=batch.skipped;failures=batch.failures
     for item in batch.files {
       try Task.checkCancellation()
       if root.officeSync != true && Office.extensions.contains(item.url.pathExtension.lowercased()){continue}
       if root.excluded.contains(item.url.standardizedFileURL.path) {skipped+=1;continue}
       do {
-        files.append(File(root:root,url:item.url,relative:item.relative,trace:try FileTrace(item.url)))
+        let relative=item.relative ?? root.title+String(item.url.path.dropFirst(root.path.count))
+        files.append(File(root:root,url:item.url,relative:relative,trace:try FileTrace(item.url)))
       } catch {failures.append(error.localizedDescription)}
     }
     guard try LinkedFolder.identifier(root.path)==identity else {throw Problem("目录已改变。")}

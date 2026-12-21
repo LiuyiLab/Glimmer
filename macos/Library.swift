@@ -24,7 +24,13 @@ struct LibraryPanel: View {
   @State private var query = ""
   @State private var pasted = ""
   @State private var selected: UUID?
+  enum Section {case all,indexed,failed,duplicates}
+  @State private var section:Section = .all
+  @State private var reviewQuery=""
   @State private var category: String?
+  var failures:[String] {e.deferredFiles.compactMap{$0.value.kind == .failed ? $0.key:nil}}
+  var duplicates:[String] {e.deferredFiles.compactMap{$0.value.kind == .duplicate ? $0.key:nil}}
+  var allFiles:Bool {category==nil && section == .all && !bulk}
   @State private var semantic = true
   @State private var editing = false
   @State private var renaming = false
@@ -55,19 +61,21 @@ struct LibraryPanel: View {
     self.e=e
     let initial=e.useLibrary ? e.scope : nil
     _category=State(initialValue:initial)
-    _selected=State(initialValue:e.categories.filter(e.books,initial).first?.id)
+    _selected=State(initialValue:e.categories.filter(e.availableBooks,initial).first?.id)
     _semantic=State(initialValue:e.useSemantic)
     _hybrid=State(initialValue:e.queryMode == .smart)
   }
-  var documents:[SourceDoc] { e.categories.filter(e.books,category) }
+  var documents:[SourceDoc] { e.categories.filter(e.availableBooks,category) }
   var doc:SourceDoc? { documents.first{$0.id==selected} }
   var filter:String { query.trimmingCharacters(in:.whitespacesAndNewlines) }
   var target:String { category==nil || category=="" ? "未分类" : category! }
   var canEdit:Bool { category != nil && category != "" }
-  func select(_ value:String?) {
+  func select(_ value:String?,_ group:Section = .all) {
+    section=group
+    if group == .failed || group == .duplicates {query="";bulk=false;mode=0}
     marked=[];nameFilter="";notice=""
     category=value
-    selected=e.categories.filter(e.books,value).first?.id
+    selected=e.categories.filter(e.availableBooks,value).first?.id
     error="";report=nil
   }
   func choose(folder:Bool) {
@@ -91,26 +99,32 @@ struct LibraryPanel: View {
       selected=documents.first?.id
     }
   }
-  func categoryRow(_ value:String?, _ title:String, _ icon:String) -> some View {
-    Button {select(value)} label:{
+  func categoryRow(_ value:String?, _ title:String, _ icon:String,_ group:Section = .all,_ count:Int?=nil) -> some View {
+    let active=category==value && section==group
+    return Button {reviewQuery="";select(value,group)} label:{
       HStack(spacing:7) {
         Image(systemName:icon).frame(width:16)
         Text(title).lineLimit(1)
         Spacer(minLength:3)
-        Text("\(e.categories.filter(e.books,value).count)").monospacedDigit().font(.caption)
-      }.padding(8).contentShape(Rectangle())
+        Text("\(count ?? e.categories.filter(e.availableBooks,value).count)").monospacedDigit().font(.caption)
+      }.padding(.horizontal,7).padding(.vertical,5).contentShape(Rectangle())
     }.buttonStyle(.plain)
-      .foregroundStyle(category==value ? accent : Color.primary)
-      .background(category==value ? accent.opacity(0.13) : .clear,in:RoundedRectangle(cornerRadius:8))
+      .foregroundStyle(active ? accent : Color.primary)
+      .background(active ? accent.opacity(0.13) : .clear,in:RoundedRectangle(cornerRadius:8))
       .help(title)
   }
   var sidebar:some View {
-    VStack(alignment:.leading,spacing:6){
+    let available=e.availableBooks
+    let counts=available.reduce(into:[String:Int]()){$0[e.categories.name($1),default:0]+=1}
+    return VStack(alignment:.leading,spacing:6){
       Button("新建知识库",systemImage:"plus"){libraryTitle="";creating=true}
         .frame(maxWidth:.infinity).disabled(!canSwitch)
       Divider().padding(.vertical,3)
-      categoryRow(nil,"全部资料","square.grid.2x2")
-      categoryRow("","未分类","tray")
+      categoryRow(nil,"全部资料","square.grid.2x2",.all,available.count+failures.count)
+      categoryRow(nil,"已建立索引","checkmark.circle",.indexed,available.count)
+      categoryRow("","未分类","tray",.all,counts[""] ?? 0)
+      categoryRow(nil,"无法读取","exclamationmark.triangle",.failed,failures.count)
+      categoryRow(nil,"重复文件","doc.on.doc",.duplicates,duplicates.count)
       Divider().padding(.vertical,4)
       HStack {
         Text("我的分类").font(.caption.bold()).foregroundStyle(.secondary)
@@ -119,7 +133,7 @@ struct LibraryPanel: View {
       }.padding(.horizontal,6)
       ScrollView {
         VStack(spacing:3){
-          ForEach(e.categories.names,id:\.self){value in categoryRow(value,value,"folder")}
+          ForEach(e.categories.names,id:\.self){value in categoryRow(value,value,"folder",.all,counts[value] ?? 0)}
           if e.categories.names.isEmpty {
             Button("新建分类"){renaming=false;name="";editing=true}.padding(.top,12)
           }
@@ -244,6 +258,17 @@ struct LibraryPanel: View {
       }
     }.padding(10).background(selected==item.id ? accent.opacity(0.1) : Color.gray.opacity(0.055),in:RoundedRectangle(cornerRadius:9))
   }
+  @ViewBuilder var failedLink:some View {
+    let matches=failures.filter{filter.isEmpty || $0.localizedCaseInsensitiveContains(filter)}
+    if !matches.isEmpty {
+      Button {reviewQuery=filter;select(nil,.failed)} label:{
+        Label("另有 \(matches.count) 份无法读取 · 查看文件和原因",systemImage:"exclamationmark.triangle")
+      }.controlSize(.small)
+    }
+  }
+  func handleMemo(_ path:String,_ action:FileAction){
+    do{access(try e.reviewTrace(path),action)}catch{self.error=error.localizedDescription}
+  }
   var browser:some View {
     VStack(alignment:.leading,spacing:11){
       HStack {
@@ -277,7 +302,7 @@ struct LibraryPanel: View {
       }
       if bulk {batchBar.disabled(e.syncing)} else {
       HStack {
-        if category==nil{Toggle("混合检索",isOn:$hybrid).fixedSize().help("使用 Spotlight 补查已关联的文件夹")}
+        if allFiles{Toggle("混合检索",isOn:$hybrid).fixedSize().help("使用 Spotlight 补查已关联的文件夹")}
         TextField("输入问题、关键词或编号",text:$query).textFieldStyle(.roundedBorder)
         if !query.isEmpty {Button("清空"){query=""}.controlSize(.small)}
         Picker("",selection:$semantic) {
@@ -289,11 +314,12 @@ struct LibraryPanel: View {
       if filter.isEmpty {
         ScrollView {
           LazyVStack(alignment:.leading,spacing:6) {
-            queueView
+            if allFiles {failedLink}
+            if section != .indexed {queueView}
             ForEach(listed){bookRow($0)}
           }
         }.overlay {
-          if bulk && listed.isEmpty {Text("当前列表没有匹配的资料").foregroundStyle(.secondary)} else if documents.isEmpty && waiting.isEmpty {
+          if bulk && listed.isEmpty {Text("当前列表没有匹配的资料").foregroundStyle(.secondary)} else if documents.isEmpty && waiting.isEmpty && !(allFiles && !failures.isEmpty) {
             VStack(spacing:8){
               Image(systemName:"books.vertical").font(.largeTitle).foregroundStyle(accent)
               Text(category == nil ? "从上方导入文档或文件夹":"这个分类还没有资料").font(.headline)
@@ -314,7 +340,8 @@ struct LibraryPanel: View {
         }
         ScrollView {
           LazyVStack(alignment:.leading,spacing:8){
-            queueView
+            if allFiles {failedLink}
+            if section != .indexed {queueView}
             ForEach(result.hits){ hit in
               VStack(alignment:.leading,spacing:6){
                 HStack {
@@ -343,10 +370,10 @@ struct LibraryPanel: View {
         }
         Spacer()
         Button(category==nil ? "全库问答":"分类问答"){
-          if category==nil && hybrid {e.chooseMode(.smart);e.useSemantic=semantic} else {e.askLibrary(category,semantic:semantic)}
+          if allFiles && hybrid {e.chooseMode(.smart);e.useSemantic=semantic} else {e.askLibrary(category,semantic:semantic)}
           if !filter.isEmpty && e.draft.isEmpty {e.draft=filter}
           dismiss()
-        }.buttonStyle(.borderedProminent).disabled(documents.isEmpty && !(category==nil && hybrid && e.categories.folders?.isEmpty==false))
+        }.buttonStyle(.borderedProminent).disabled(documents.isEmpty && !(allFiles && hybrid && e.categories.folders?.isEmpty==false))
       }.disabled(loading || e.syncing)
     }
     }
@@ -421,7 +448,11 @@ struct LibraryPanel: View {
       }
       HStack(spacing:18){
         sidebar.disabled(loading || e.syncing)
-        if mode==0 {browser} else {paste.disabled(loading || e.syncing)}
+        if mode != 0 {paste.disabled(loading || e.syncing)}
+        else if section == .failed || section == .duplicates {
+          ImportReview(e:e,failed:section == .failed,paths:section == .failed ? failures:duplicates,
+                       access:handleMemo,error:$error,query:$reviewQuery).id(section)
+        } else {browser}
       }.disabled(!e.libraryError.isEmpty)
       if loading || e.syncing {
         HStack {
@@ -467,13 +498,13 @@ struct LibraryPanel: View {
         Button("创建并切换"){changeLibrary(name:libraryTitle)}
           .disabled(libraryTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
       }message:{Text("新库有独立的资料、分类和同步文件夹。切换后开启新对话，原库和历史记录保留。")}
-      .task(id:SearchKey(text:(hybrid ? "H":"L")+filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id), revisions:filter.isEmpty ? [] : documents.map{$0.tracking?.stamp})) {
+      .task(id:SearchKey(text:(hybrid && allFiles ? "H":"L")+filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id), revisions:filter.isEmpty ? [] : documents.map{$0.tracking?.stamp})) {
         guard !filter.isEmpty else {return}
         searching=true;result=SearchResults(hits:[],semantic:false)
         do{
           try await Task.sleep(nanoseconds:300_000_000)
           let found:SearchResults
-          if hybrid && category==nil && !e.syncing {found=try await e.hybridLookup(filter,category:nil,semantic:semantic,limit:12)}
+          if hybrid && allFiles && !e.syncing {found=try await e.hybridLookup(filter,category:nil,semantic:semantic,limit:12)}
           else{found=try await e.lookup(filter,category:category,semantic:semantic,limit:12)}
           try Task.checkCancellation()
           result=found;searching=false
@@ -637,5 +668,109 @@ struct ClassificationReview:View {
         }.buttonStyle(.borderedProminent).disabled(selected.isEmpty)
       }
     }.padding(22).frame(width:744,height:512)
+  }
+}
+
+private struct ImportReview:View {
+  @ObservedObject var e:Engine
+  let failed:Bool
+  let paths:[String]
+  let access:(String,LibraryPanel.FileAction)->Void
+  @Binding var error:String
+  @Binding var query:String
+  @State private var selection=Set<String>()
+  @State private var result=""
+  @State private var confirm=false
+  @FocusState private var focused:Bool
+  var visible:[String] {
+    paths.filter{query.isEmpty || $0.localizedCaseInsensitiveContains(query) ||
+      (e.deferredFiles[$0]?.reason ?? "").localizedCaseInsensitiveContains(query) ||
+      (e.deferredFiles[$0]?.manualCategory ?? "").localizedCaseInsensitiveContains(query)}.sorted()
+  }
+  func retry(_ chosen:Set<String>) {
+    let active=Set((e.categories.folders ?? []).filter{!$0.paused && $0.incomplete != true}.map(\.id))
+    let targets=chosen.filter{path in
+      guard let m=e.deferredFiles[path] else{return false}
+      return m.kind == .failed && active.contains(m.root)
+    }
+    guard !targets.isEmpty else{error="请先在文件夹同步中恢复对应目录。";return}
+    result="";error=""
+    Task {
+      await e.refreshFolders(only:targets)
+      let indexed=Set(e.availableBooks.compactMap{$0.tracking?.path}).intersection(targets).count
+      let duplicate=targets.filter{e.deferredFiles[$0]?.kind == .duplicate}.count
+      selection=chosen.intersection(paths).filter{e.deferredFiles[$0]?.kind == .failed}
+      result="已收录 \(indexed) · 重复 \(duplicate) · 仍未收录 \(chosen.count-indexed-duplicate)"
+    }
+  }
+  @ViewBuilder func row(_ path:String)->some View {
+    if let memo=e.deferredFiles[path] {
+      VStack(alignment:.leading,spacing:3){
+        Text(URL(fileURLWithPath:path).lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+        if failed {
+          Text((memo.manualCategory.map{"「"+$0+"」 "} ?? "")+(memo.reason ?? "读取未完成")).lineLimit(2).help(memo.reason ?? "")
+        }
+        Text(path).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(path)
+      }.font(.callout).padding(.vertical,4).frame(maxWidth:.infinity,alignment:.leading)
+        .contentShape(Rectangle()).contextMenu {
+          Button("预览"){access(path,.preview)}
+          Button("打开原件"){access(path,.open)}
+          Button("所在文件夹"){access(path,.locate)}
+        }
+    }
+  }
+  var body:some View {
+    let list=visible
+    let chosen=selection.intersection(list)
+    let one=chosen.count==1 ? chosen.first:nil
+    VStack(alignment:.leading,spacing:10){
+      Text(failed ? "无法读取":"重复文件").font(.headline)
+      Text(failed ? "正文读取成功后才进入索引和问答。修复原件后会随文件夹同步重试，已指定的分类会保留。":"这里只列出重复副本，不重复索引。打开和定位操作针对所选副本。")
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      HStack {
+        TextField(failed ? "搜索文件名、路径、原因或分类":"搜索文件名或路径",text:$query).textFieldStyle(.roundedBorder)
+        Text("\(list.count) 份 · 已选 \(chosen.count)").font(.caption)
+        if failed {Button("全选列表"){selection=Set(list)}.disabled(list.isEmpty)}
+      }
+      List(list,id:\.self,selection:$selection){path in row(path).tag(path)}
+        .focused($focused).onKeyPress(.space){
+          guard focused,let one else{return .ignored}
+          access(one,.preview);return .handled
+        }.onKeyPress(.return){
+          guard focused,let one else{return .ignored}
+          access(one,.open);return .handled
+        }.overlay{if list.isEmpty {Text("此列表暂无文件").foregroundStyle(.secondary)}}
+      if let one,let m=e.deferredFiles[one] {
+        if failed {Text(m.reason ?? "读取未完成").lineLimit(3).textSelection(.enabled)}
+        else if let original=e.books.first(where:{$0.id==m.original}) {
+          Text("已收录原件 · "+(original.tracking?.path ?? original.title)).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+        }
+      }
+      HStack {
+        Group {
+          Button("空格预览"){if let one {access(one,.preview)}}
+          Button("打开原件"){if let one {access(one,.open)}}
+          Button("所在文件夹"){if let one {access(one,.locate)}}
+        }.disabled(one==nil)
+        Spacer()
+        if failed {
+          Menu("指定分类"){
+            Button("取消指定"){if let one {label(one,nil)}}
+            ForEach(e.categories.names,id:\.self){name in Button(name){if let one {label(one,name)}}}
+          }.fixedSize().disabled(one==nil || e.syncing)
+          Button(chosen.count>1 ? "批量重新识别":"重新识别"){
+            if chosen.count>1 {confirm=true}else{retry(chosen)}
+          }.buttonStyle(.borderedProminent).disabled(chosen.isEmpty || e.syncing)
+        }
+      }.controlSize(.small)
+      if !result.isEmpty {Text(result).font(.caption).foregroundStyle(.secondary)}
+    }.alert("重新识别选中的 \(chosen.count) 份文件？",isPresented:$confirm){
+      Button("取消",role:.cancel){}
+      Button("重新识别"){retry(chosen)}
+    }message:{Text("只读取已启用目录中的所选文件，不会修改原件。")}
+  }
+  func label(_ path:String,_ name:String?){
+    do{try e.labelFailure(path,as:name);error="";result=name.map{"已指定 · "+$0} ?? "已取消指定"}
+    catch{self.error=error.localizedDescription}
   }
 }

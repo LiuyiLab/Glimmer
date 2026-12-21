@@ -150,7 +150,8 @@ public partial class Shell
                 refs=await Task.Run(()=>lib.Index.Find(lib.Books,plan.Query,category,ct),ct);
                 if(hybrid && roots.Length>0){
                     Note("Windows Search · 仅补查已关联目录…");
-                    refs=await Task.Run(()=>Hybrid.Supplement(refs,lib.Books,roots,removed,plan.Query,ct),ct);
+                    var skipped=removed.Concat(lib.ReviewFiles().Select(m=>m.File)).ToArray();
+                    refs=await Task.Run(()=>Hybrid.Supplement(refs,lib.Books,roots,skipped,plan.Query,ct),ct);
                     if(!roots.SequenceEqual(db.Roots)||!removed.SequenceEqual(db.Excluded))throw new IOException("资料范围已变化，请重新提问。");
                 }
                 if(refs.Count==0 && plan.Required)throw new IOException("未找到可靠依据，请补充文件名、学期或关键词，或切换到普通对话。");

@@ -1,16 +1,26 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 2.1.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 2.1.1</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.1.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.1.1)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
+
+## 2.1.1　管理无法读取和重复的文件
+
+本次更新沿用 Muse Glimmer 1.5 30B 和 2.1 的本地分类器，无需重新下载模型或重新导入已有资料。
+
+**管理同步文件夹中的异常文件**　「全部资料」包含已建立索引的资料和无法读取的文件。「未分类」只列出已有正文、尚未归类的资料。「重复文件」单独显示，不计入总数。未读到的正文不参与问答。
+
+选择「无法读取」，按文件名、路径或失败原因筛选。选中一份后按空格预览，或点击「打开原件」「所在文件夹」。加密或损坏的文件可能无法预览。可先指定分类，修复原件后，启用同步的文件夹会自动重试。也可选中一份重新识别，或多选后批量重试。无需重新导入整个目录。
+
+![示例文件状态与操作](macos/docs/images/review.png)
 
 ## 2.1　让本机模型学习你的分类方式
 

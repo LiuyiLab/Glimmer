@@ -96,7 +96,12 @@ struct ImportReport {
     try next.edit(old,to:new)
     try shelf.saveCategories(next)
     categories=next
-    if let old, scope==old {scope=new ?? ""}
+    if let old {
+      if scope==old {scope=new ?? ""}
+      let paths=deferredFiles.compactMap{$0.value.manualCategory==old ? $0.key:nil}
+      for path in paths {deferredFiles[path]?.manualCategory=new}
+      if !paths.isEmpty {saveMemos()}
+    }
   }
   func move(_ doc:SourceDoc, to category:String) throws {
     var next=categories

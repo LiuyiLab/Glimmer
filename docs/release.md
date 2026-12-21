@@ -1,13 +1,21 @@
-## Muse Glimmer 2.1.0 · macOS 和 Windows
+## Muse Glimmer 2.1.1 · macOS 和 Windows
 
 同步文件夹后，新对话默认查找本机资料，不用每次手选全库。**只下载自己电脑对应的一个安装包。**
 
 | 电脑 | 安装程序 | 图文说明 |
 | --- | --- | --- |
-| Apple 芯片 Mac · macOS 14+ | **[下载 Mac 版 DMG](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-arm64.dmg)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Guide.html) |
-| Windows 10 2004+ · x64、AVX2 | **[下载 Windows 预览版 EXE](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-x64-Setup.exe)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-Guide.html) |
+| Apple 芯片 Mac · macOS 14+ | **[下载 Mac 版 DMG](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-arm64.dmg)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Guide.html) |
+| Windows 10 2004+ · x64、AVX2 | **[下载 Windows 预览版 EXE](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-x64-Setup.exe)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-Guide.html) |
 
-建议 32 GB 以上内存，模型盘留出 23 GB。标准 GGUF 模型和组件约 17.4 GB，客户端安装后按需下载。[查看校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/SHA256SUMS)
+建议 32 GB 以上内存，模型盘留出 23 GB。标准 GGUF 模型和组件约 17.4 GB，客户端安装后按需下载。[查看校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/SHA256SUMS)
+
+## 2.1.1　查看无法读取和重复的文件
+
+在知识库选择「无法读取」查看文件名、路径和失败原因。单选可以指定分类、预览、打开原件或定位文件夹。多选后可批量重新识别。加密或损坏的文件可能无法显示正文。
+
+在启用同步的文件夹里修复原件后，软件会自动重试。成功后按已指定的分类建立索引。「未分类」只统计有可用正文、尚未归类的资料。「重复文件」单列，副本不重复计入全部资料。
+
+![Mac 无法读取列表，使用虚构资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/review.png)
 
 ## 2.1　让本机模型学习你的分类方式
 
@@ -18,7 +26,7 @@
 
 分类模型在本机内存中建立，按目录、标题和正文分别计算 TF-IDF 相似度，综合最相近的 7 份样本投票。正文摘要从开头、中段和结尾摘取。文种规则另行核对标题、目录和正文。已有标签可能有误，请在应用前复核。
 
-![Mac 自动分类与目录归组，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/macos/docs/images/organize.png)
+![Mac 自动分类与目录归组，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/organize.png)
 
 ## 边导入，边查资料
 
@@ -28,11 +36,11 @@
 
 **Mac**　单击选中文件，按空格快速查看。双击文件或点右侧箭头打开原件，点文件夹图标在访达中选中它。
 
-![Mac 知识库和文件操作](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/macos/docs/images/libraries.png)
+![Mac 知识库和文件操作](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/libraries.png)
 
 **Windows**　选中文件后按空格预览已提取的文字，再按空格关闭。双击文件或点「打开原件」，点「所在文件夹」在资源管理器中选中原件。导入期间可搜索列表，完成后再进行模型问答。
 
-![Windows 资料列表与预览](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/library.png)
+![Windows 资料列表与预览](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/windows/docs/library.png)
 
 ### 从文件名查到正文
 
@@ -54,13 +62,13 @@
 
 输入「查找星云课表，第 3 行的教室编号和座位数分别是什么？」。输入框右侧显示全文索引和语义向量的进度，全文索引就绪即可查找。
 
-![Mac 智能混合检索从 Excel 和课程说明找到教室、座位数和出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/macos/docs/images/search.png)
+![Mac 智能混合检索从 Excel 和课程说明找到教室、座位数和出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/search.png)
 
 ### Windows · 比较两份资料
 
 输入「对比活动安排和志愿者指南，大家分别几点到场？」。输入框下方可选模式和分类。Windows 使用本地关键词索引和常用同义词，最多选取 9 个片段。
 
-![Windows 智能混合检索对比两份演示资料，点击编号查看出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/answer.png)
+![Windows 智能混合检索对比两份演示资料，点击编号查看出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/windows/docs/answer.png)
 
 **审阅试卷和论文**　写明课程、年份、卷别或文件名，例如「逐题检查秋季天文学试卷 A 卷，和答案对照」。一次最多审阅四份匹配文档，长文会分段汇总，关键结论仍需核对原件。
 
@@ -70,15 +78,15 @@
 
 ### 在 Mac 上安装
 
-打开 DMG，将 Muse Glimmer 拖进「应用程序」。双击磁盘中的「使用说明.html」查看离线指南。启动后打开「模型与下载」，选 GGUF 4bit，阅读并同意许可后开始下载。完成后点击「连接模型」。本版未经 Apple 公证。[Mac 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.1.0/macos/README.md)
+打开 DMG，将 Muse Glimmer 拖进「应用程序」。双击磁盘中的「使用说明.html」查看离线指南。启动后打开「模型与下载」，选 GGUF 4bit，阅读并同意许可后开始下载。完成后点击「连接模型」。本版未经 Apple 公证。[Mac 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.1.1/macos/README.md)
 
-<img src="https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/macos/docs/images/first-run.png" width="530" alt="Mac 模型下载向导">
+<img src="https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/first-run.png" width="530" alt="Mac 模型下载向导">
 
 ### 在 Windows 上安装
 
-双击 Setup.exe，点击「安装」，在完成页勾选「查看离线图文指南」后点「完成」。在「模型与环境」选 GGUF，建议首次使用 CPU。已有权重可选择原目录，下载补齐后连接模型。安装程序未经商业代码签名。[Windows 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.1.0/windows/docs/guide.md)
+双击 Setup.exe，点击「安装」，在完成页勾选「查看离线图文指南」后点「完成」。在「模型与环境」选 GGUF，建议首次使用 CPU。已有权重可选择原目录，下载补齐后连接模型。安装程序未经商业代码签名。[Windows 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.1.1/windows/docs/guide.md)
 
-![Windows 模型下载向导](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.0/windows/docs/setup.png)
+![Windows 模型下载向导](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/windows/docs/setup.png)
 
 ## 测试范围
 

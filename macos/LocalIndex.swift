@@ -461,7 +461,8 @@ enum SearchTerms {
   func lookup(_ query:String,category:String?,semantic:Bool,limit:Int?=nil) async throws ->SearchResults{
     guard libraryError.isEmpty else{throw Problem(libraryError)}
     let version=libraryRevision
-    let allowed=category.map{Set(categories.filter(books,$0).map(\.id))}
+    let readable=availableBooks
+    let allowed:Set<UUID>? = category==nil && readable.count==books.count ? nil:Set(categories.filter(readable,category).map(\.id))
     let result=try await localIndex.search(books,generation:version,scope:allowed,query:query,semantic:semantic,limit:limit)
     guard version==libraryRevision else{throw Problem("资料库刚刚更新，请重新提问。")}
     return result

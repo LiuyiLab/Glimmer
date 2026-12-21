@@ -10,7 +10,7 @@ public partial class Shell
         Meter.IsIndeterminate=false;Meter.Value=100.0*(i-1)/total;
         Note($"{lib.Phase}  {i}/{total} · 剩余 {total-i+1}  "+(pages>0?$"·  第 {page}/{pages} 页  ":"")+"·  "+file);
     }
-    async Task RefreshBooks(bool deep,CancellationToken ct,bool retry=false){
+    async Task RefreshBooks(bool deep,CancellationToken ct,bool retry=false,IReadOnlySet<string>? only=null){
         var roots=db.Roots.ToArray();
         var excluded=db.Excluded.ToArray();
         Note("检查文件变动与重复记录…");
@@ -24,7 +24,7 @@ public partial class Shell
         });
         try{
             await Task.Run(()=>lib.Refresh(roots,deep,ct,excluded,(i,n,f,p,m)=>
-                ((IProgress<(int,int,string,int,int)>)change).Report((i,n,f,p,m)),retry,(ready,pending)=>((IProgress<(Book[],string[])>)batches).Report((ready,pending))),ct);
+                ((IProgress<(int,int,string,int,int)>)change).Report((i,n,f,p,m)),retry,(ready,pending)=>((IProgress<(Book[],string[])>)batches).Report((ready,pending)),only),ct);
         }finally{
             ended=true;SkipFile.Visibility=Visibility.Collapsed;Abort.Content="停止";
             Meter.IsIndeterminate=true;
@@ -102,6 +102,7 @@ public partial class Shell
         updatingCatalog=true;
         Catalogs.ItemsSource=db.OtherLibraries.Prepend(db.Current()).ToArray();
         Catalogs.SelectedIndex=0;updatingCatalog=false;
+        reviewSnapshot=lib.ReviewFiles();
         PublishFiles(lib.Books.Values.ToArray(),[]);
         string? old=Scope.SelectedItem as string;
         var categories=new[]{"全部分类"}.Concat(db.Roots.Select(r=>r.Category)).Concat(lib.Books.Values.Select(b=>b.Category)).Distinct().ToArray();

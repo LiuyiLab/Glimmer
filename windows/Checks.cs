@@ -106,12 +106,23 @@ static class Checks
             await mixed.Refresh(roots,true,default,null,(i,n,f,p,m)=>reads++);
             Assert(reads==0 && mixed.Duplicates==1 && mixed.Failed==2 && mixed.Remaining==0,"restart with no duplicate or failed file reads");
         }
+        var broken=Path.Combine(trial,"b.docx");
+        mixed.LabelFailure(broken,"手动指定");
+        mixed=new Library();mixed.Restore(state);
+        var review=mixed.ReviewFiles();
+        Assert(review.Length==3 && review.Count(m=>m.Original!=null)==1 && !mixed.Books.ContainsKey(broken),"review snapshot isolated from books");
+        var targets=new HashSet<string>{broken};
+        await mixed.Refresh(roots,false,default,progress:(i,n,f,p,m)=>{Assert(n==1 && f=="b.docx","retry only selected");reads++;},only:targets);
+        Assert(reads>0 && mixed.ReviewFiles().Single(m=>m.File==broken).ManualCategory=="手动指定" && mixed.Books.Count==4,"failed retry label and original index retained");
+        reads=0;
         File.WriteAllText(duplicate,"changed copy");
         await mixed.Refresh(roots,false,default,null,(i,n,f,p,m)=>{Assert(n==1,"incremental total");reads++;});
         Assert(reads==1 && mixed.Books[duplicate].Category=="未分类","only changed duplicate reopens");
         await mixed.Refresh([new(trial,"教学")],true,default);
         Assert(mixed.Books.Values.All(b=>b.Category=="教学"),"explicit category wins");
+        mixed.LabelFailure(Path.Combine(trial,"a.pdf"),"手动指定");
         await mixed.Refresh(roots,true,default,null,null,true);
+        Assert(mixed.Books[Path.Combine(trial,"a.pdf")].Category=="手动指定","recover manual classification after successful retry");
         Assert(mixed.Failed==1 && mixed.Duplicates==0 && mixed.Books.Count==6,"explicit retry of failed and skipped items");
         File.Copy(Path.Combine(trial,"d.txt"),duplicate,true);
         // Existing records are never collapsed, even when their contents later converge.
