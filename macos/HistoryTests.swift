@@ -5,6 +5,9 @@ import PDFKit
     ImportReader.runWorkerIfNeeded()
     let p=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer {try? FileManager.default.removeItem(at:p)}
+    try await checkLibraries(p)
+    try await checkProgressive(p)
+    if CommandLine.arguments.contains("--libraries") {return}
     let empty=Inspection(at:p,fast:true)
     precondition(empty.missing==19234547392 && empty.issues.count>=4)
     try FileManager.default.createDirectory(at:p,withIntermediateDirectories:true)
@@ -771,4 +774,92 @@ extension Tests {
     precondition(report.failures[0].contains("手动跳过"))
     print("PASS stalled worker timeout, skip current, corrupt PDF does not block next file")
  }
+}
+
+@MainActor private func checkLibraries(_ p:URL) async throws {
+    let base=p.appendingPathComponent("catalog-test")
+    let qa=Engine(archive:Archive(base))
+    let old=LibraryCatalog.original.id
+    let a=try SourceDoc("个人课表.txt",[("","排课编号 721945")])
+    try qa.addBook(a)
+    try qa.editCategory(nil,to:"教学")
+    try qa.move(a,to:"教学")
+    qa.draft="保留这条草稿"
+    let original=qa.active
+    let location=qa.shelf.path(a.id)
+    let bytes=try Data(contentsOf:location)
+    let originalHit=try await qa.lookup("721945",category:nil,semantic:false)
+    precondition(originalHit.hits.first?.document==a.id)
+    let folder=p.appendingPathComponent("materials")
+    try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+    try "教学进度 139852".write(to:folder.appendingPathComponent("教学进度表.txt"),atomically:true,encoding:.utf8)
+    for ext in ["mp3","wav","m4a","mp4","jpg"] {try Data().write(to:folder.appendingPathComponent("sample."+ext))}
+    let batch=try ImportList.scan([folder],folders:true)
+    precondition(batch.files.count==1 && batch.skipped==5)
+    try await qa.openLibrary(creating:"  科研  ")
+    let second=qa.libraries.selected
+    precondition(qa.libraryName=="科研" && qa.books.isEmpty && qa.categories.names.isEmpty && qa.active != original && qa.draft.isEmpty)
+    let saved=try qa.archive.read(original)
+    precondition(saved.draft=="保留这条草稿")
+    for bad in [""," 科研 ","个人专业知识库",String(repeating:"字",count:33)] {
+      do {try await qa.openLibrary(creating:bad);preconditionFailure()} catch {}
+    }
+    let report=await qa.importFiles([folder],folders:true,category:""){_ in}
+    precondition(report.added==1 && qa.books.count==1 && qa.categories.folders?.count==1)
+    let newHit=try await qa.lookup("139852",category:nil,semantic:false)
+    let hidden=try await qa.lookup("721945",category:nil,semantic:false)
+    precondition(!newHit.hits.isEmpty && hidden.hits.isEmpty)
+    let restored=Engine(archive:Archive(base))
+    precondition(restored.libraries.selected==second && restored.books.count==1 && restored.categories.folders?.count==1)
+    let stale=await restored.classificationPlan()
+    try await restored.openLibrary(old)
+    precondition(restored.books.map(\.id)==[a.id] && restored.categories.name(a)=="教学" && restored.categories.folders==nil)
+    let away=try await restored.hybridLookup("139852",category:nil,semantic:false)
+    precondition(away.hits.isEmpty)
+    do {try restored.applyClassification(stale,selected:stale.defaults);preconditionFailure()} catch {}
+    let unchanged=try Data(contentsOf:location)
+    precondition(unchanged==bytes)
+    print("PASS libraries: legacy data, separate folders, index, scope, drafts, restart, stale previews, duplicate names, excluded audio and media")
+}
+
+@MainActor private func checkProgressive(_ base:URL) async throws {
+    let folder=base.appendingPathComponent("volume")
+    try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+    let count=CommandLine.arguments.contains("--volume") ? 1000:144
+    let learner=Engine(archive:Archive(base.appendingPathComponent("examples")))
+    try learner.editCategory(nil,to:"光谱")
+    for i in 1...3 {try learner.addBook(SourceDoc("星云光谱测定\(i).txt",[("","示例")]),category:i<3 ? "光谱":"")}
+    let learned=await learner.classificationPlan()
+    precondition(learned.choices.first?.after=="光谱" && learned.defaults.isEmpty)
+    let note=String(repeating:"本次教学演示记录。课程与评估，资料整理和关键词检索。\n",count:20)
+    for n in 0..<count {
+        try (note+"资料号 \(708000+n)").write(to:folder.appendingPathComponent("教学进度表-\(n).txt"),atomically:true,encoding:.utf8)
+    }
+    let e=Engine(archive:Archive(base.appendingPathComponent("fresh20")))
+    e.beginIndexing();await e.indexTask?.value
+    var partial=false
+    let start=Date()
+    let report=await e.importFiles([folder],folders:true,category:""){_ in
+        if !e.books.isEmpty && e.books.count<count && e.queuedFiles.count==count && e.indexStatus.contains("后台索引"){partial=true}
+    }
+    let loaded=Date()
+    precondition(partial && report.added==count && report.failures.isEmpty && e.queuedFiles.isEmpty && e.categories.assignments.count==count)
+    await e.indexTask?.value
+    let indexed=Date()
+    let search=try await e.lookup("708123",category:nil,semantic:true)
+    precondition(search.hits.first?.passage.text.contains("708123")==true)
+    let searchEnd=Date()
+    await e.refreshFolders()
+    precondition(e.importReads==0)
+    let end=Date()
+    let trace=e.books.first!.tracking!
+    let url=try LibraryFile.resolve(trace)
+    try "changed".write(to:url,atomically:true,encoding:.utf8)
+    precondition((try? LibraryFile.resolve(trace))==nil)
+    await e.refreshFolders()
+    precondition(e.importReads==1)
+    let memo=try SourceDoc("活动工作汇报.docx",[("","开展教学活动")])
+    let study=try SourceDoc("示例教学效果.pdf",[("","方法 结果 摘要 关键词 教学资料")])
+    precondition(LocalClassification.suggest(memo)=="行政与事务" && LocalClassification.suggest(study)=="研究论文")
+    print("PASS progressive",count,"load",loaded.timeIntervalSince(start),"index tail",indexed.timeIntervalSince(loaded),"search",searchEnd.timeIntervalSince(indexed),"no-change",end.timeIntervalSince(searchEnd),"one change, file identity, genre")
 }

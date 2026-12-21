@@ -1,10 +1,26 @@
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum LibraryEntry:String,Identifiable {
+  case browse,create,organize
+  var id:String {rawValue}
+}
+
 struct LibraryPanel: View {
+  let entry:LibraryEntry
+  @State private var creating=false
+  @State private var libraryTitle=""
+  @State private var started=false
+  static let formats="PDF、Word（DOC / DOCX）、Excel（XLS / XLSX）、PPT / PPTX、TXT、Markdown（MD）"
+  static let media="不支持音频入库或转写。图片和视频可在对话中添加，视频仅读取画面。"
+
   @ObservedObject var e: Engine
   @Environment(\.dismiss) var dismiss
   @State private var opened:Reference?
+  @State private var previewURL:URL?
+  @State private var textPreview:SourceDoc?
+  @FocusState private var rowFocus:UUID?
   @State private var query = ""
   @State private var pasted = ""
   @State private var selected: UUID?
@@ -34,7 +50,8 @@ struct LibraryPanel: View {
   @State private var searching = false
   @State private var result = SearchResults(hits:[],semantic:false)
 
-  init(e:Engine) {
+  init(e:Engine,entry:LibraryEntry = .browse) {
+    self.entry=entry
     self.e=e
     let initial=e.useLibrary ? e.scope : nil
     _category=State(initialValue:initial)
@@ -60,7 +77,7 @@ struct LibraryPanel: View {
     panel.allowsMultipleSelection=true
     panel.resolvesAliases=false
     if !folder {panel.allowedContentTypes=SourceDoc.types}
-    panel.message="导入到「\(target)」"+(folder ? "，包含子目录，自动同步新增、修改、移动和删除。移出同步范围会移除库内副本。":"。")
+    panel.message="导入到「"+e.libraryName+"」"+(canEdit ? " · "+target:"")+"。"+(folder ? "包含子目录，自动同步新增、修改、移动和删除。":"")+"\n支持 "+Self.formats+"。"+Self.media
     guard panel.runModal() == .OK else {return}
     beginImport(panel.urls,folder:folder,into:category ?? "")
   }
@@ -89,6 +106,9 @@ struct LibraryPanel: View {
   }
   var sidebar:some View {
     VStack(alignment:.leading,spacing:6){
+      Button("新建知识库",systemImage:"plus"){libraryTitle="";creating=true}
+        .frame(maxWidth:.infinity).disabled(!canSwitch)
+      Divider().padding(.vertical,3)
       categoryRow(nil,"全部资料","square.grid.2x2")
       categoryRow("","未分类","tray")
       Divider().padding(.vertical,4)
@@ -105,6 +125,10 @@ struct LibraryPanel: View {
           }
         }
       }
+      Toggle("导入时自动分类",isOn:Binding(get:{e.categories.autoClassify != false},set:{value in
+        var next=e.categories;next.autoClassify=value
+        do{try e.shelf.saveCategories(next);e.categories=next}catch{self.error=error.localizedDescription}
+      })).toggleStyle(.switch).controlSize(.small).help("只对未指定分类的新导入文件生效")
       HStack {
         Button("重命名"){renaming=true;name=category ?? "";editing=true}
         Button("删除分类"){deleting=true}
@@ -128,6 +152,49 @@ struct LibraryPanel: View {
         .disabled(marked.isEmpty)
     }.controlSize(.small)
   }
+  enum FileAction { case preview,open,locate }
+  func access(_ trace:FileTrace?,_ action:FileAction) {
+    guard let trace else{return}
+    do{
+      let url=try LibraryFile.resolve(trace)
+      error=""
+      switch action {
+      case .preview: previewURL=url
+      case .open: if !NSWorkspace.shared.open(url){throw Problem("无法打开此文件。")}
+      case .locate: NSWorkspace.shared.activateFileViewerSelecting([url])
+      }
+    }catch{self.error=error.localizedDescription}
+  }
+  func preview(_ book:SourceDoc){
+    if let trace=book.tracking ?? book.original {access(trace,.preview)}
+    else{textPreview=book}
+  }
+  @ViewBuilder func fileButtons(_ trace:FileTrace?) -> some View {
+    if let trace {
+      Button("打开原件",systemImage:"arrow.up.forward.square"){access(trace,.open)}
+        .labelStyle(.iconOnly).help("用默认应用打开原件")
+      Button("所在文件夹",systemImage:"folder"){access(trace,.locate)}
+        .labelStyle(.iconOnly).help("在访达中选中原件")
+    }
+  }
+  var waiting:[FileTrace]{
+    guard category==nil,!bulk else{return []}
+    let paths=e.queuedFiles.dropFirst(e.queueOffset)
+    if filter.isEmpty {return Array(paths.prefix(4))}
+    return Array(paths.lazy.filter{$0.path.localizedCaseInsensitiveContains(filter)}.prefix(20))
+  }
+  var queueView:some View {
+    ForEach(waiting,id:\.path){trace in
+      HStack{
+        Image(systemName:"clock").foregroundStyle(.secondary)
+        Text(URL(fileURLWithPath:trace.path).lastPathComponent).lineLimit(1).truncationMode(.middle)
+        Spacer()
+        Text("待解析").font(.caption).foregroundStyle(.secondary)
+        Button("预览"){access(trace,.preview)}
+        fileButtons(trace)
+      }.controlSize(.small).padding(.horizontal,8)
+    }
+  }
   func bookRow(_ item:SourceDoc) -> some View {
     HStack {
       if bulk {
@@ -135,8 +202,7 @@ struct LibraryPanel: View {
           if on {marked.insert(item.id)} else {marked.remove(item.id)}
         })).toggleStyle(.checkbox).labelsHidden()
       }
-      Button {selected=item.id;if bulk {toggle(item.id)}} label:{
-        HStack(spacing:10){
+      HStack(spacing:10){
           Image(systemName:"doc.text").font(.title2).foregroundStyle(accent)
           VStack(alignment:.leading,spacing:4){
             Text(item.origin ?? item.title).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
@@ -146,8 +212,14 @@ struct LibraryPanel: View {
           }
           Spacer()
         }.contentShape(Rectangle())
-      }.buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
+        .focusable().focusEffectDisabled().focused($rowFocus,equals:item.id)
+        .onKeyPress(.space){if bulk {toggle(item.id)}else{preview(item)};return .handled}
+        .onKeyPress(.return){guard !bulk else{return .ignored};access(item.tracking ?? item.original,.open);return .handled}
+        .onTapGesture(count:2){if !bulk{access(item.tracking ?? item.original,.open)}}
+        .onTapGesture{selected=item.id;rowFocus=item.id;if bulk {toggle(item.id)}}
       if !bulk {
+      fileButtons(item.tracking ?? item.original)
       Menu("移动到"){
         if let suggestion=LocalClassification.suggest(item),suggestion != e.categories.name(item) {
           Button("建议 · "+suggestion){
@@ -167,8 +239,8 @@ struct LibraryPanel: View {
             } catch {self.error=error.localizedDescription}
           }.disabled(e.categories.name(item)==value)
         }
-      }.fixedSize().controlSize(.small)
-      Button("移除",systemImage:"trash"){removing=item}.labelStyle(.iconOnly).buttonStyle(.plain).help("从知识库移除")
+      }.fixedSize().controlSize(.small).disabled(e.syncing || loading)
+      Button("移除",systemImage:"trash"){removing=item}.labelStyle(.iconOnly).buttonStyle(.plain).help("从知识库移除").disabled(e.syncing || loading)
       }
     }.padding(10).background(selected==item.id ? accent.opacity(0.1) : Color.gray.opacity(0.055),in:RoundedRectangle(cornerRadius:9))
   }
@@ -178,21 +250,21 @@ struct LibraryPanel: View {
         Button("导入文档",systemImage:"doc.badge.plus"){choose(folder:false)}
         Button("导入文件夹",systemImage:"folder.badge.plus"){choose(folder:true)}
         Spacer()
-        Menu("自动分类"){
-          Toggle("新导入的未分类资料",isOn:Binding(get:{e.categories.autoClassify != false},set:{value in
-            var next=e.categories;next.autoClassify=value
-            do{try e.shelf.saveCategories(next);e.categories=next}catch{self.error=error.localizedDescription}
-          }))
-          Button("整理与复核分类…"){
-            classifying=true
-            Task{reviewPlan=await e.classificationPlan();classifying=false}
-          }
-        }.fixedSize().disabled(bulk || classifying)
+        Button(classifying ? "分析中…":"自动分类",systemImage:"wand.and.stars"){review()}
+          .buttonStyle(.borderedProminent).disabled(bulk || classifying || e.books.isEmpty)
+          .help("预览当前知识库的分类建议，确认后生效")
         Button(bulk ? "退出多选":"批量移除"){
           bulk.toggle();marked=[];nameFilter="";query="";notice="";report=nil;error=""
         }.disabled(documents.isEmpty && !bulk)
       }
-      if !loading, !bulk,let pending=e.categories.folders?.first(where:{$0.incomplete==true}) {
+      .disabled(e.syncing || loading)
+      if !bulk {
+        VStack(alignment:.leading,spacing:5){
+          Text("支持 "+Self.formats).fixedSize(horizontal:false,vertical:true)
+          Text(Self.media).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+        }.font(.caption)
+      }
+      if !loading,!e.syncing, !bulk,let pending=e.categories.folders?.first(where:{$0.incomplete==true}) {
         HStack {
           Image(systemName:"pause.circle.fill").foregroundStyle(accent)
           Text("导入已暂停 · "+pending.title).lineLimit(1).truncationMode(.middle).help(pending.path)
@@ -203,7 +275,7 @@ struct LibraryPanel: View {
           }.buttonStyle(.borderedProminent).controlSize(.small).help("核对原目录，只处理新增或有变化的文件，完成后恢复同步。")
         }
       }
-      if bulk {batchBar} else {
+      if bulk {batchBar.disabled(e.syncing)} else {
       HStack {
         if category==nil{Toggle("混合检索",isOn:$hybrid).fixedSize().help("使用 Spotlight 补查已关联的文件夹")}
         TextField("输入问题、关键词或编号",text:$query).textFieldStyle(.roundedBorder)
@@ -217,16 +289,21 @@ struct LibraryPanel: View {
       if filter.isEmpty {
         ScrollView {
           LazyVStack(alignment:.leading,spacing:6) {
+            queueView
             ForEach(listed){bookRow($0)}
           }
         }.overlay {
-          if bulk && listed.isEmpty {Text("当前列表没有匹配的资料").foregroundStyle(.secondary)} else if documents.isEmpty {
-            ContentUnavailableView("暂无资料",systemImage:"books.vertical",description:Text("可导入 Excel、PPT、PDF、Word、TXT 和 Markdown，或粘贴长文。"))
+          if bulk && listed.isEmpty {Text("当前列表没有匹配的资料").foregroundStyle(.secondary)} else if documents.isEmpty && waiting.isEmpty {
+            VStack(spacing:8){
+              Image(systemName:"books.vertical").font(.largeTitle).foregroundStyle(accent)
+              Text(category == nil ? "从上方导入文档或文件夹":"这个分类还没有资料").font(.headline)
+              Text("仅在当前知识库内检索和同步。").font(.callout).foregroundStyle(.secondary)
+            }
           }
         }
         if !bulk, !loading,let doc,let p=doc.parts.first {
           VStack(alignment:.leading,spacing:6){
-            Text("原文预览  ·  "+p.label).font(.caption.bold()).foregroundStyle(.secondary)
+            Text("单击选中 · 空格预览 · 双击打开原件     "+p.label).font(.caption.bold()).foregroundStyle(.secondary)
             Text(p.text).lineLimit(3).textSelection(.enabled)
           }.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
         }
@@ -237,24 +314,30 @@ struct LibraryPanel: View {
         }
         ScrollView {
           LazyVStack(alignment:.leading,spacing:8){
+            queueView
             ForEach(result.hits){ hit in
               VStack(alignment:.leading,spacing:6){
                 HStack {
                   Button(hit.location){opened=hit}.buttonStyle(.plain).foregroundStyle(accent).fontWeight(.medium)
                   Spacer()
+                  if let source=e.sourceFor(hit){
+                    Button("预览"){preview(source)}.controlSize(.small)
+                    fileButtons(source.tracking ?? source.original)
+                  }
                   if hit.external==nil {Button("选中文档"){selected=hit.document;query=""}.controlSize(.small)} else {Text("授权文件夹").font(.caption)}
                 }
                 Text(hit.passage.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
               }.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
             }
           }
-        }.overlay{ if !searching && result.hits.isEmpty {Text("未找到匹配内容，请调整问题或分类。").foregroundStyle(.secondary)} }
+        }.overlay{ if !searching && result.hits.isEmpty && waiting.isEmpty {Text("未找到匹配内容，请调整问题或分类。").foregroundStyle(.secondary)} }
       }
       if bulk {
         Text("当前列表 \(listed.count) 份 · 只移除库内副本，保留原文件和历史引用。").font(.caption).foregroundStyle(.secondary)
       } else {
       HStack{
         if filter.isEmpty,let doc {
+          Button("空格预览",systemImage:"eye"){preview(doc)}
           Button("仅查此文"){e.useSemantic=semantic;e.attach(doc,full:false);dismiss()}
           Button("处理全文"){e.attach(doc,full:true);dismiss()}
         }
@@ -264,7 +347,7 @@ struct LibraryPanel: View {
           if !filter.isEmpty && e.draft.isEmpty {e.draft=filter}
           dismiss()
         }.buttonStyle(.borderedProminent).disabled(documents.isEmpty && !(category==nil && hybrid && e.categories.folders?.isEmpty==false))
-      }
+      }.disabled(loading || e.syncing)
     }
     }
   }
@@ -289,6 +372,35 @@ struct LibraryPanel: View {
       }
     }
   }
+  var canSwitch:Bool { !loading && !classifying && !bulk && !e.syncing && !e.changingLibrary && pasted.isEmpty }
+  func review(){
+    guard !classifying else{return}
+    classifying=true
+    Task {reviewPlan=await e.classificationPlan();classifying=false}
+  }
+  func changeLibrary(_ id:UUID?=nil,name:String?=nil) {
+    Task{
+      do{
+        try await e.openLibrary(id,creating:name)
+        query="";result=SearchResults(hits:[],semantic:false);searching=false
+        mode=0;select(nil);semantic=true;hybrid=true
+        notice="当前知识库 · "+e.libraryName+"　切换后已开启新对话，可在历史中查看之前的对话。"
+      }catch{self.error=error.localizedDescription}
+    }
+  }
+  var libraryPicker:some View {
+    Menu {
+      ForEach(e.libraries.items){item in
+        Button{changeLibrary(item.id)}label:{
+          if item.id==e.libraries.selected {Label(item.name,systemImage:"checkmark")} else {Text(item.name)}
+        }
+      }
+      Divider()
+      Button("新建知识库…"){libraryTitle="";creating=true}
+    } label:{
+      Label(e.libraryName,systemImage:"books.vertical.fill").font(.headline).foregroundStyle(accent).lineLimit(1)
+    }.frame(width:224).help("切换知识库 · "+e.libraryName).disabled(!canSwitch)
+  }
   struct SearchKey: Equatable {
     let text:String
     let category:String?
@@ -299,17 +411,18 @@ struct LibraryPanel: View {
   var body:some View {
     VStack(alignment:.leading,spacing:15) {
       HStack{
-        Label("个人专业知识库",systemImage:"books.vertical.fill").font(.title2.bold()).foregroundStyle(accent)
+        libraryPicker
+        if e.changingLibrary {ProgressView().controlSize(.small)}
         Spacer()
         Picker("",selection:$mode) {Text("资料库").tag(0);Text("粘贴长文").tag(1)}
           .labelsHidden().pickerStyle(.segmented).frame(width:175).disabled(loading)
         Button("文件夹同步",systemImage:"arrow.triangle.2.circlepath"){manageSync=true}.disabled(loading || !e.libraryError.isEmpty)
-        Button("完成"){dismiss()}.disabled(loading)
+        Button("完成"){dismiss()}.disabled(loading || classifying)
       }
       HStack(spacing:18){
-        sidebar
-        if mode==0 {browser} else {paste}
-      }.disabled(loading || e.syncing || !e.libraryError.isEmpty)
+        sidebar.disabled(loading || e.syncing)
+        if mode==0 {browser} else {paste.disabled(loading || e.syncing)}
+      }.disabled(!e.libraryError.isEmpty)
       if loading || e.syncing {
         HStack {
           ProgressView().controlSize(.small)
@@ -332,14 +445,35 @@ struct LibraryPanel: View {
         Text(e.memoCounts+(e.syncSummary.hasSuffix("剩余 0") ? " · 剩余 0":"")).help(e.lastSync).lineLimit(1)
           .font(.caption).foregroundStyle(.secondary)
       }
-    }.padding(20).frame(width:838,height:552).interactiveDismissDisabled(loading)
+    }.padding(20).frame(width:850,height:596).disabled(e.changingLibrary)
+      .interactiveDismissDisabled(loading || e.changingLibrary)
+      .quickLookPreview($previewURL)
+      .sheet(item:$textPreview){item in
+        VStack(alignment:.leading){
+          Text(item.title).font(.headline)
+          ScrollView{Text(item.parts.map(\.text).joined(separator:"\n")).textSelection(.enabled)}
+          Button("关闭"){textPreview=nil}.keyboardShortcut(.cancelAction)
+        }.padding().frame(width:620,height:480)
+      }
+      .onAppear{
+        guard !started else{return}
+        started=true
+        if entry == .create {creating=true}
+        if entry == .organize {review()}
+      }
+      .alert("新建知识库",isPresented:$creating){
+        TextField("例如 医学文献、教学资料",text:$libraryTitle)
+        Button("取消",role:.cancel){}
+        Button("创建并切换"){changeLibrary(name:libraryTitle)}
+          .disabled(libraryTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+      }message:{Text("新库有独立的资料、分类和同步文件夹。切换后开启新对话，原库和历史记录保留。")}
       .task(id:SearchKey(text:(hybrid ? "H":"L")+filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id), revisions:filter.isEmpty ? [] : documents.map{$0.tracking?.stamp})) {
         guard !filter.isEmpty else {return}
         searching=true;result=SearchResults(hits:[],semantic:false)
         do{
           try await Task.sleep(nanoseconds:300_000_000)
           let found:SearchResults
-          if hybrid && category==nil {found=try await e.hybridLookup(filter,category:nil,semantic:semantic,limit:12)}
+          if hybrid && category==nil && !e.syncing {found=try await e.hybridLookup(filter,category:nil,semantic:semantic,limit:12)}
           else{found=try await e.lookup(filter,category:category,semantic:semantic,limit:12)}
           try Task.checkCancellation()
           result=found;searching=false
@@ -355,7 +489,7 @@ struct LibraryPanel: View {
         }.padding().frame(width:500,height:300)
       }
       .sheet(item:$reviewPlan){plan in
-        ClassificationReview(plan:plan){picked in
+        ClassificationReview(plan:plan,library:e.libraryName){picked in
           let n=try e.applyClassification(plan,selected:picked)
           select(nil);notice="已在本机更新 "+String(n)+" 份资料的分类。"
         }.tint(accent)
@@ -436,6 +570,7 @@ struct EvidenceList: View {
 }
 
 struct ClassificationReview:View {
+  let library:String
   let plan:ClassificationPlan
   let apply:(Set<UUID>)throws->Void
   @Environment(\.dismiss) private var dismiss
@@ -444,18 +579,18 @@ struct ClassificationReview:View {
   @State private var search=""
   @State private var category=""
   @State private var issue=""
-  init(plan:ClassificationPlan,apply:@escaping(Set<UUID>)throws->Void) {
-    self.plan=plan;self.apply=apply
+  init(plan:ClassificationPlan,library:String,apply:@escaping(Set<UUID>)throws->Void) {
+    self.plan=plan;self.library=library;self.apply=apply
     _selected=State(initialValue:plan.defaults)
-    _prior=State(initialValue:plan.defaults.isEmpty)
+    _prior=State(initialValue:!plan.choices.contains{$0.before.isEmpty})
   }
   var body:some View {
     let rows=plan.choices.filter{prior != $0.before.isEmpty}
     let grouped=Dictionary(grouping:rows,by:\.after)
     let visible=rows.filter{(category.isEmpty || $0.after==category) && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search))}
-    let n=plan.defaults.count
+    let n=plan.choices.filter{$0.before.isEmpty}.count
     VStack(alignment:.leading,spacing:14) {
-      Text("整理资料库").font(.title2.bold())
+      Text("自动分类 · "+library).font(.title2.bold()).lineLimit(1)
       Text("根据文件名和已保存的正文建议分类。只修改库内分类，原文件保持原位。").foregroundStyle(.secondary)
       Picker("范围",selection:$prior) {
         Text("未分类建议  \(n)").tag(false)
@@ -487,7 +622,7 @@ struct ClassificationReview:View {
           }
         }
       }.overlay{if visible.isEmpty{Text("当前没有匹配的建议").foregroundStyle(.secondary)}}
-      Text(issue.isEmpty ? "两个列表合计已选 \(selected.count) 份。已有分类默认不勾选，另有 \(plan.remaining) 份依据不足，保留未分类。":issue)
+      Text(issue.isEmpty ? "两个列表合计已选 \(selected.count) 份。已有分类和相似标题建议默认不勾选，另有 \(plan.remaining) 份依据不足，保留未分类。":issue)
         .font(.callout).foregroundStyle(issue.isEmpty ? Color.secondary:Color.orange)
       HStack {
         Button("全部取消选择"){selected.removeAll()}

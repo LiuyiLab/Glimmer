@@ -1,6 +1,6 @@
-# Muse Glimmer 1.8.0 安装与排障手册
+# Muse Glimmer 2.0.0 安装与排障手册
 
-[返回项目首页](../README.md) · [下载 v1.8.0](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.8.0)
+[返回项目首页](../README.md) · [下载 v2.0.0](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.0.0)
 
 ## 下载和校验
 

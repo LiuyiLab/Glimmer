@@ -1,4 +1,43 @@
 import Darwin
+import CoreServices
+
+// The callback only invalidates the inventory. Reconcile still validates root
+// identity, exclusions, moves and changes across all linked folders.
+final class FolderEvents {
+  private final class Signal {var dirty=false}
+  private let signal=Signal()
+  private var stream:FSEventStreamRef?
+  private var paths=[String]()
+  func watch(_ active:[String])->Bool {
+    guard paths != active else{return false}
+    close()
+    paths=active
+    guard !paths.isEmpty else{return true}
+    var context=FSEventStreamContext(version:0,info:Unmanaged.passUnretained(signal).toOpaque(),retain:{p in
+      _=Unmanaged<Signal>.fromOpaque(p!).retain();return p
+    },release:{p in Unmanaged<Signal>.fromOpaque(p!).release()},copyDescription:nil)
+    let flags=FSEventStreamCreateFlags(kFSEventStreamCreateFlagWatchRoot | kFSEventStreamCreateFlagNoDefer)
+    guard let next=FSEventStreamCreate(nil,{_,info,_,_,_,_ in
+      if let info {Unmanaged<Signal>.fromOpaque(info).takeUnretainedValue().dirty=true}
+    },&context,paths as CFArray,FSEventStreamEventId(kFSEventStreamEventIdSinceNow),1,flags) else{return true}
+    FSEventStreamSetDispatchQueue(next,DispatchQueue.main)
+    if FSEventStreamStart(next){stream=next}
+    else {FSEventStreamInvalidate(next);FSEventStreamRelease(next)}
+    return true
+  }
+  func due(_ elapsed:UInt64,_ interval:UInt64)->Bool {
+    if signal.dirty || elapsed >= (stream==nil ? min(interval,30):interval) {
+      signal.dirty=false;return true
+    }
+    return false
+  }
+  private func close(){
+    if let stream {FSEventStreamStop(stream);FSEventStreamInvalidate(stream);FSEventStreamRelease(stream)}
+    stream=nil
+  }
+  deinit {close()}
+}
+
 import Foundation
 import SwiftUI
 
@@ -104,18 +143,28 @@ struct ImportMemo:Codable,Equatable {
     folderStatus[id]=nil
   }
 
-  func startSync(seconds:UInt64=30) {
+  func startSync(seconds:UInt64=300) {
     guard syncTask==nil else {return}
     syncTask=Task { [weak self] in
+      let changes=FolderEvents()
+      var elapsed=seconds
       while !Task.isCancelled {
-        await self?.refreshFolders()
-        do {try await Task.sleep(nanoseconds:seconds * 1_000_000_000)} catch {break}
+        if let self,!self.syncing,!self.changingLibrary {
+          let active=(self.categories.folders ?? []).filter{!$0.paused && $0.incomplete != true}.map(\.path).sorted()
+          let changed=changes.watch(active)
+          if changed || changes.due(elapsed,seconds) {
+            await self.refreshFolders()
+            elapsed=0
+          }
+        }
+        do {try await Task.sleep(nanoseconds:1_000_000_000)} catch {break}
+        elapsed+=1
       }
     }
   }
 
   func refreshFolders(retry:ImportMemo.Kind?=nil) async {
-    guard !syncing,libraryError.isEmpty,let roots=categories.folders,roots.contains(where:{!$0.paused}) else {return}
+    guard !changingLibrary,!syncing,libraryError.isEmpty,let roots=categories.folders,roots.contains(where:{!$0.paused}) else {return}
     syncing=true;stopRefresh=false
     defer {syncing=false;stopRefresh=false}
     _=await reconcile(roots.filter{!$0.paused},manual:false,retry:retry){_ in}
@@ -259,6 +308,34 @@ struct ImportMemo:Codable,Equatable {
       work.append(item)
     }
     let stage=retry == .pending ? "核对旧记录":retry == .failed ? "重试失败项":phase
+    // Publish names first. Keep extraction bounded, commit in inventory order,
+    // and never use speculative results as a resume checkpoint.
+    if work.count>=16 {
+      work=work.filter{$0.url.pathExtension.lowercased() != "pdf"}+work.filter{$0.url.pathExtension.lowercased()=="pdf"}
+    }
+    var reads=[Int:Task<SourceDoc,Error>]()
+    let parallel=work.count<8 ? 1 : (ProcessInfo.processInfo.physicalMemory>=24_000_000_000 ? 3:2)
+    let legacy=Dictionary(grouping:before.filter{$0.tracking==nil && $0.original==nil},by:{$0.origin ?? ""})
+    var named=Dictionary(grouping:before,by:{$0.title})
+    var staged=[SourceDoc]()
+    var groups=categories
+    func flushBatch(){
+      guard !staged.isEmpty else{return}
+      if groups != categories {
+        do{try shelf.saveCategories(groups);categories=groups}
+        catch{libraryError="分类写入失败，已保留正文。请检查可用空间。";stopRefresh=true}
+      }
+      books.append(contentsOf:staged)
+      staged.removeAll(keepingCapacity:true)
+    }
+    if !work.isEmpty {queuedFiles=work.map(\.trace);queueOffset=0}
+    defer {
+      for task in reads.values {task.cancel()}
+      flushBatch()
+      if !work.isEmpty {queuedFiles=[];queueOffset=0}
+    }
+    let workCount=work.count
+    var lastBatch=ProcessInfo.processInfo.systemUptime
     for (i,item) in work.enumerated() {
       let root=item.root,trace=item.trace,old=prior[trace.path]
       if Task.isCancelled || stopRefresh {reports[root.id]?.stopped=true;return reports}
@@ -269,32 +346,65 @@ struct ImportMemo:Codable,Equatable {
           if changes%32==0 {saveMemos()}
         }
       }
-      importReads+=1
+      if i>0 && (i%64==0 || ProcessInfo.processInfo.systemUptime-lastBatch>1.5) {
+        let added=staged
+        flushBatch()
+        queueOffset=i
+        if indexEnabled && !added.isEmpty {
+          do{
+            try await localIndex.update(added,generation:libraryRevision,partial:true)
+            indexStatus="后台索引 · 已收录 "+String(books.count)+" 份"
+          }catch is CancellationError {reports[root.id]?.stopped=true;return reports}
+          catch{indexStatus="导入完成后将重新核对索引"}
+        }
+        lastBatch=ProcessInfo.processInfo.systemUptime
+      }
       progress(label)
+      if Task.isCancelled || stopRefresh {reports[root.id]?.stopped=true;return reports}
+      importReads+=1
+      for j in i..<min(i+parallel,work.count) where reads[j]==nil {
+        let pair=work[j],n=j
+        reads[j]=Task(priority:.utility){[weak self] in
+          try await ImportReader.extract(pair.url,trace:pair.trace){page in
+            guard let self,self.currentRead != nil,self.readProgress.hasPrefix(stage+" "+String(n+1)+"/") else{return}
+            self.readProgress=stage+" "+String(n+1)+"/"+String(workCount)+" · "+pair.url.lastPathComponent+" · "+page
+          }
+        }
+      }
       do {
-        var doc=try await readForImport(item.url,trace:trace,label:label)
+        var doc=try await readForImport(item.url,trace:trace,label:label,prepared:reads.removeValue(forKey:i))
         doc.tracking=trace;doc.folderID=root.id;doc.origin=item.relative
         try Task.checkCancellation()
         if stopRefresh {throw CancellationError()}
         deferredFiles[trace.path]=nil
         let candidates=old==nil ? missing.filter{!claimed.contains($0.id) && $0.parts==doc.parts} : []
         let match=old ?? (candidates.count==1 ? candidates.first:nil)
-          ?? books.first{$0.tracking==nil && $0.original==nil && $0.origin==item.relative && $0.parts==doc.parts}
+          ?? legacy[item.relative ?? ""]?.first{!claimed.contains($0.id) && $0.origin==item.relative && $0.parts==doc.parts}
         if let match,let index=books.firstIndex(where:{$0.id==match.id}) {
           claimed.insert(match.id)
           doc.id=match.id
           try shelf.save(doc)
+          named[match.title]?.removeAll{$0.id==match.id}
+          named[doc.title,default:[]].append(doc)
           books[index]=doc
           if source?.id==match.id {source=doc}
           if let previous=match.tracking,previous.path != trace.path {reports[root.id]?.moved+=1}
           else if match.parts==doc.parts {reports[root.id]?.duplicates+=1}
           if match.parts != doc.parts {reports[root.id]?.updated+=1}
         } else {
-          if let original=books.first(where:{$0.title==doc.title && $0.parts==doc.parts && !missing.contains($0)}) {
+          if let original=named[doc.title]?.first(where:{$0.parts==doc.parts && !missing.contains($0)}) {
             deferredFiles[trace.path]=ImportMemo(root:root.id,stamp:trace.contentStamp,kind:.duplicate,original:original.id,sourceStamp:original.tracking?.contentStamp)
             reports[root.id]?.duplicates+=1;continue
           }
-          try addImported(doc,category:root.category)
+          var category=root.category
+          if category.isEmpty,groups.autoClassify != false,let suggested=LocalClassification.suggest(doc) {
+            if !groups.names.contains(suggested){try groups.edit(nil,to:suggested)}
+            category=suggested
+          }
+          try shelf.save(doc)
+          if !category.isEmpty {groups.assignments[doc.id.uuidString]=category}
+          named[doc.title,default:[]].append(doc)
+          staged.append(doc)
           reports[root.id]?.added+=1
         }
       } catch is CancellationError {reports[root.id]?.stopped=true;return reports}
@@ -303,6 +413,7 @@ struct ImportMemo:Codable,Equatable {
         reports[root.id]?.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription)
       }
     }
+    flushBatch()
     // Only scheduled/full refreshes may retire entries. Never infer deletion
     // from an unreadable directory, a filtered entry or a changed mount.
     if !manual && !Task.isCancelled && !stopRefresh {
@@ -396,7 +507,7 @@ struct FolderManager: View {
       if e.deferredFiles.values.contains(where:{$0.kind == .pending}) {
         Text("待核对是旧版未收录的路径。仅点击「核对旧记录」或文件变化时才会读取。").font(.caption)
       }
-      Text("运行时约每 30 秒检查一次，启动时补查。改名或移动会更新路径。删除文件或移出同步范围会移除库内副本，历史引用仍保留。")
+      Text("监听已关联目录，启动时和运行期间定时补查。改名或移动会更新路径。删除文件或移出同步范围会移除库内副本，历史引用仍保留。")
         .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
       ScrollView {
         LazyVStack(alignment:.leading,spacing:10) {

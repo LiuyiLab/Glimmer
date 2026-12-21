@@ -94,7 +94,30 @@ private final class Stmt {
   func finish()throws{_ = try next();reset()}
 }
 
+// No model object is shared across lanes. SQLite stays isolated on LocalIndex.
+private actor IndexEncoder {
+  private lazy var encoder=NLEmbedding.sentenceEmbedding(for:.simplifiedChinese)
+  func encode(_ items:[SourceDoc])->[(UUID,[Float])] {
+    guard let encoder else{return []}
+    var result=[(UUID,[Float])]()
+    for doc in items {
+      if Task.isCancelled {break}
+      let positions=Set([0,doc.parts.count/2,doc.parts.count-1]).sorted()
+      let excerpt=positions.compactMap{i -> String? in
+        guard doc.parts.indices.contains(i) else{return nil}
+        return String(doc.parts[i].text.prefix(positions.count==1 ? 160:64))
+      }.joined(separator:" ")
+      if let raw=encoder.vector(for:doc.title+" "+excerpt){
+        let norm=sqrt(raw.reduce(0){$0+$1*$1})
+        if norm>0 {result.append((doc.id,raw.map{Float($0/norm)}))}
+      }
+    }
+    return result
+  }
+}
+
 actor LocalIndex {
+  private let lanes=(0..<min(3,max(1,ProcessInfo.processInfo.activeProcessorCount/3))).map{_ in IndexEncoder()}
   private let path:String
   private var db:OpaquePointer?
   private var keys=[UUID:Int64]()
@@ -160,20 +183,20 @@ actor LocalIndex {
   private func revision(_ d:SourceDoc)->String{
     (d.tracking?.contentStamp ?? d.original?.contentStamp ?? "saved")+":"+d.title+":"+String(d.parts.count)
   }
-  @discardableResult func update(_ docs:[SourceDoc],generation:Int,progress:@Sendable (Int,Int)->Void={_,_ in}) throws->Int{
+  @discardableResult func update(_ docs:[SourceDoc],generation:Int,partial:Bool=false,progress:@Sendable (Int,Int)->Void={_,_ in}) throws->Int{
     try open()
     guard let db,generation>=lastGeneration else{return 0}
     if generation==lastGeneration{return 0}
     let live=Set(docs.map(\.id))
-    titles.removeAll(keepingCapacity:true)
+    if !partial {titles.removeAll(keepingCapacity:true)}
     for d in docs {
       for term in Self.tokens((d.title as NSString).deletingPathExtension.lowercased()).split(separator:" "){
         titles[String(term),default:[]].insert(d.id)
       }
     }
-    let removed=keys.keys.filter{!live.contains($0)}
+    let removed=partial ? [] : keys.keys.filter{!live.contains($0)}
     let changed=docs.filter{revision($0) != revisions[$0.id]}
-    if changed.isEmpty && removed.isEmpty{lastGeneration=generation;return 0}
+    if changed.isEmpty && removed.isEmpty{if !partial{lastGeneration=generation};return 0}
     let insert=try Stmt(db,"INSERT INTO terms(rowid,title,body) VALUES(?,?,?)")
     let register=try Stmt(db,"INSERT INTO docs(uid,rev) VALUES(?,?)")
     let drop=try Stmt(db,"DELETE FROM terms WHERE rowid BETWEEN ? AND ?")
@@ -203,7 +226,7 @@ actor LocalIndex {
           try sql("COMMIT");progress(i+1,changed.count);try sql("BEGIN IMMEDIATE")
         }
       }
-      try sql("COMMIT");lastGeneration=generation
+      try sql("COMMIT");if !partial{lastGeneration=generation}
     }catch{try? sql("ROLLBACK");ready=false;lastGeneration = -1;throw error}
     return changed.count
   }
@@ -215,16 +238,30 @@ actor LocalIndex {
     guard norm>0 else{return nil}
     return values.map{Float($0/norm)}
   }
-  func embed(_ docs:[SourceDoc],generation:Int) throws->Int {
+  func missingVectors(_ docs:[SourceDoc])->([SourceDoc],Int){
+    (docs.filter{embeddings[$0.id]==nil},embeddings.count)
+  }
+  func embed(_ docs:[SourceDoc],generation:Int) async throws->Int {
+    guard ready,generation==lastGeneration else{return 0}
+    let width=lanes.count
+    let encoded=await withTaskGroup(of:[(UUID,[Float])].self){group in
+      for (n,lane) in lanes.enumerated() where n<docs.count {
+        group.addTask{await lane.encode(stride(from:n,to:docs.count,by:width).map{docs[$0]})}
+      }
+      var values=[(UUID,[Float])]()
+      for await batch in group {values+=batch}
+      return values
+    }
+    try Task.checkCancellation()
     guard ready,let db,generation==lastGeneration else{return 0}
     let set=try Stmt(db,"UPDATE docs SET vector=? WHERE k=?")
     try sql("BEGIN IMMEDIATE")
     do{
-      for doc in docs where embeddings[doc.id]==nil {
-        guard let key=keys[doc.id],let vec=vector(doc.title+" "+String((doc.parts.first?.text ?? "").prefix(160))) else{continue}
+      for (id,vec) in encoded {
+        guard let key=keys[id] else{continue}
         _=vec.withUnsafeBytes{sqlite3_bind_blob(set.p,1,$0.baseAddress,Int32($0.count),unsafeBitCast(-1,to:sqlite3_destructor_type.self))}
         sqlite3_bind_int64(set.p,2,key);try set.finish()
-        embeddings[doc.id]=vec
+        embeddings[id]=vec
       }
       try sql("COMMIT")
     }catch{try? sql("ROLLBACK");ready=false;lastGeneration = -1;throw error}
@@ -257,6 +294,7 @@ actor LocalIndex {
       guard let ids=titles[word] else{continue}
       for id in ids where byID[id] != nil {titleScore[id,default:0]+=1}
     }
+    let literal=SearchTerms.clean(query).trimmingCharacters(in:.whitespacesAndNewlines)
     let exam=Lookup.groups[2].contains(where:query.contains)
     let years=query.split(whereSeparator:{!$0.isNumber}).filter{$0.count==4 && $0.hasPrefix("20")}.map{String($0)}
     let major=query.range(of:#"[\p{Han}]{2,12}(?=专业)"#,options:.regularExpression).map{String(query[$0].suffix(4))}
@@ -306,7 +344,13 @@ actor LocalIndex {
     var ranked=[ResearchPlan.Row]()
     for r in rows{
       if scored[r.1.id]==nil{scored[r.1.id]=priority(r.1)}
-      ranked.append((r.0 + (scored[r.1.id] ?? 0),r.1,r.2))
+      // Prefer the actual passage over a title-only occurrence in a long paper.
+      var exact=0.0
+      if literal.count>=2 {
+        if r.2.text.localizedCaseInsensitiveContains(literal){exact+=10}
+        if r.1.title.localizedCaseInsensitiveContains(literal){exact+=12}
+      }
+      ranked.append((r.0 + exact + (scored[r.1.id] ?? 0),r.1,r.2))
     }
     rows=ranked
     if rows.isEmpty && plan.overview && limit==nil && (query.count<=8 || query.contains("全部资料")) {
@@ -394,18 +438,20 @@ enum SearchTerms {
             if let self,self.libraryRevision==version{self.indexStatus="全文索引 \(current)/\(total)"}
           }
         }
-        var count=0
-        for n in stride(from:0,to:docs.count,by:24){
+        let (pending,existing)=await index.missingVectors(docs)
+        var count=existing
+        for n in stride(from:0,to:pending.count,by:24){
           try Task.checkCancellation()
           guard version==self.libraryRevision else{return}
-          if n%240==0 {self.indexStatus="全文就绪 · 语义索引 \(n)/\(docs.count)"}
-          count=try await index.embed(Array(docs[n..<min(n+24,docs.count)]),generation:version)
+          if n%240==0 {self.indexStatus="全文就绪 · 语义索引 \(existing+n)/\(docs.count)"}
+          count=try await index.embed(Array(pending[n..<min(n+24,pending.count)]),generation:version)
           try await Task.sleep(nanoseconds:10_000_000)
         }
         if version==self.libraryRevision{
           self.indexStatus=docs.isEmpty ? "尚未导入资料":"全文 \(docs.count) · 语义 \(count)"
         }
       }catch is CancellationError{}catch{
+        guard self.libraryRevision==version else{return}
         self.indexStatus="索引异常 · "+error.localizedDescription
         self.scheduledRevision = -1
       }

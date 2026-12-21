@@ -414,10 +414,10 @@ enum ImportReader {
 }
 
 @MainActor extension Engine {
-  func readForImport(_ url:URL,trace:FileTrace,label:String) async throws -> SourceDoc {
+  func readForImport(_ url:URL,trace:FileTrace,label:String,prepared:Task<SourceDoc,Error>?=nil) async throws -> SourceDoc {
     try Task.checkCancellation()
     readProgress=label
-    let reader=Task { [weak self] in try await ImportReader.extract(url,trace:trace) { page in
+    let reader=prepared ?? Task { [weak self] in try await ImportReader.extract(url,trace:trace) { page in
       self?.readProgress=label+" · "+page
     }}
     currentRead=reader
@@ -425,6 +425,7 @@ enum ImportReader {
     do {
       let value=try await withTaskCancellationHandler(operation:{try await reader.value},onCancel:{reader.cancel()})
       try Task.checkCancellation()
+      guard try FileTrace(url)==trace else{throw Problem("文件正在变化，请稍后重试。")}
       return value
     } catch is CancellationError {
       if Task.isCancelled || stopRefresh {throw CancellationError()}

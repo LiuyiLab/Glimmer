@@ -329,6 +329,14 @@ enum LocalClassification {
     // Genre in the heading outranks incidental research terms or a DOI in a footer.
     let intro=doc.parts.prefix(3).map{String($0.text.prefix(450))}.joined(separator:" ").lowercased()
     if let word=rules[0].1.first(where:{title.contains($0) || heading.contains($0)}) {return (rules[0].0,"文种 · "+word)}
+    if title.range(of:"工作汇报|活动总结|个人简介|专家简介|人员名单|申请审批|履历",options:.regularExpression) != nil{return ("行政与事务","文种 · 汇报或人员资料")}
+    if title.range(of:"课程标准|教学设计|授课提纲",options:.regularExpression) != nil{return ("教学资料","文种 · 课程材料")}
+    let excerpts=Array(doc.parts.dropFirst(3).prefix(4))+Array(doc.parts.suffix(1))
+    let evidence=intro+" "+excerpts.map{String($0.text.prefix(300))}.joined(separator:" ").lowercased()
+    let structure=[["doi:","doi.org/"],["摘要","abstract"],["关键词","keywords"],["方法","methods"],["结果","results"],["参考文献","references"]]
+    if !rules.prefix(4).contains(where:{$0.1.contains(where:title.contains)}),
+       title.range(of:"综述|指南|共识|meta-analysis|systematic review",options:.regularExpression)==nil,
+       structure.filter({group in group.contains(where:evidence.contains)}).count>=3 {return ("研究论文","跨段论文结构")}
     for (i,sample) in [title,heading,intro].enumerated() {
       for (label,words) in rules {
         guard let word=words.first(where:sample.contains) else{continue}
@@ -336,6 +344,8 @@ enum LocalClassification {
         return (label,(i==0 ? "文件名 · ":"正文 · ")+word)
       }
     }
+    let votes=rules.map{label,words in (label,words.filter(evidence.contains).count)}.sorted{$0.1>$1.1}
+    if votes[0].1>=2 && votes[0].1>votes[1].1{return (votes[0].0,"多段文种特征")}
     let signals=[["doi:","doi.org/"],["摘要","abstract"],["关键词","keywords"],["方法","methods"],["结果","results"]]
     if signals.filter({group in group.contains(where:intro.contains)}).count>=3 {return ("研究论文","多项论文结构特征")}
     return nil
@@ -364,18 +374,42 @@ struct ClassificationPlan: Identifiable, Sendable {
   let revision:Int
   let choices:[Choice]
   let remaining:Int
-  var defaults:Set<UUID>{Set(choices.filter{$0.before.isEmpty}.map(\.id))}
+  var defaults:Set<UUID>{Set(choices.filter{$0.before.isEmpty && !$0.reason.hasPrefix("同库相似标题")}.map(\.id))}
 }
 
 @MainActor extension Engine {
   func classificationPlan() async -> ClassificationPlan {
     let labels=categories.assignments,docs=books,version=libraryRevision
     return await Task.detached(priority:.utility){
+      func features(_ doc:SourceDoc)->Set<String>{
+        let stem=(doc.title as NSString).deletingPathExtension.lowercased()
+        return Set(LocalIndex.tokens(stem).split(separator:" ").filter{$0.count>=2 && !$0.allSatisfy(\.isNumber)}.map(String.init))
+      }
+      var votes=[String:[String:Int]]()
+      for doc in docs {
+        guard let label=labels[doc.id.uuidString],!label.isEmpty else{continue}
+        for key in features(doc){votes[key,default:[:]][label,default:0]+=1}
+      }
+      func nearby(_ doc:SourceDoc)->String? {
+        let tokens=features(doc)
+        var scores=[String:Int]()
+        for key in tokens {
+          for (label,n) in votes[key] ?? [:] where n>=2 {scores[label,default:0]+=1}
+        }
+        let best=scores.sorted{$0.value>$1.value}
+        guard let winner=best.first,winner.value>=3,Double(winner.value)>=Double(tokens.count)*0.65,
+          winner.value>=(best.dropFirst().first?.value ?? 0)+2 else{return nil}
+        return winner.key
+      }
       var changes=[ClassificationPlan.Choice](),remaining=0
       for doc in docs {
         let old=labels[doc.id.uuidString] ?? ""
         guard let (label,reason)=LocalClassification.assess(doc) else {
-          if old.isEmpty {remaining+=1}
+          if old.isEmpty {
+            if let guess=nearby(doc){
+              changes.append(.init(id:doc.id,title:doc.origin ?? doc.title,before:old,after:guess,reason:"同库相似标题 · 请复核"))
+            }else{remaining+=1}
+          }
           continue
         }
         if old != label {
@@ -402,5 +436,80 @@ struct ClassificationPlan: Identifiable, Sendable {
   func classifyUnassigned() async throws ->Int {
     let plan=await classificationPlan()
     return try applyClassification(plan,selected:plan.defaults)
+  }
+}
+
+// The original, unpartitioned shelf stays in place. Names are display-only.
+struct LibraryCatalog: Codable {
+  struct Item: Codable, Identifiable, Equatable {
+    let id: UUID
+    let name: String
+  }
+  static let original=Item(id:UUID(uuidString:"00000000-0000-0000-0000-000000000000")!,name:"个人专业知识库")
+  var selected=original.id
+  var added=[Item]()
+  var items:[Item] { [Self.original]+added }
+  var current:Item { items.first{$0.id==selected} ?? Self.original }
+  static func file(_ base:URL)->URL { base.appendingPathComponent("Libraries/catalog.json") }
+  func dir(_ base:URL)->URL {
+    selected==Self.original.id ? base : Self.file(base).deletingLastPathComponent().appendingPathComponent(selected.uuidString)
+  }
+  static func load(_ base:URL)throws -> Self {
+    let path=file(base)
+    guard FileManager.default.fileExists(atPath:path.path) else{return Self()}
+    let value=try JSONDecoder().decode(Self.self,from:Data(contentsOf:path))
+    guard value.current.id==value.selected, Set(value.items.map(\.id)).count==value.items.count else{throw Problem("知识库目录异常，请检查备份。")}
+    return value
+  }
+  mutating func create(_ input:String)throws {
+    let name=input.trimmingCharacters(in:.whitespacesAndNewlines)
+    guard !name.isEmpty,name.count<=32,name.rangeOfCharacter(from:.controlCharacters)==nil,
+          !items.contains(where:{$0.name.localizedCaseInsensitiveCompare(name) == .orderedSame})
+    else{throw Problem("请输入不重复的知识库名称（1 至 32 字）。")}
+    selected=UUID()
+    added.append(Item(id:selected,name:name))
+  }
+}
+
+@MainActor extension Engine {
+  var libraryDir:URL {libraries.dir(archive.dir)}
+  var libraryName:String {libraries.current.name}
+
+  func openLibrary(_ id:UUID?=nil,creating name:String?=nil) async throws {
+    guard !busy,!syncing,!changingLibrary,currentRead==nil else{throw Problem("请等待当前操作完成后再切换。")}
+    var next=libraries
+    if let name {try next.create(name)}
+    else if let id,next.items.contains(where:{$0.id==id}) {next.selected=id}
+    else {throw Problem("找不到此知识库。")}
+    guard next.selected != libraries.selected else{return}
+    guard try LibraryCatalog.load(archive.dir).items==libraries.items else{throw Problem("知识库列表已变更，请重开软件。")}
+    guard flush() else{throw Problem(saveError)}
+    changingLibrary=true
+    defer{changingLibrary=false}
+    let dir=next.dir(archive.dir)
+    let target=Shelf(url:dir.appendingPathComponent("Knowledge"))
+    let (docs,groups,memos)=try await Task.detached(priority:.userInitiated){ () throws -> ([SourceDoc],Categories,[String:ImportMemo]) in
+      if name != nil {
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+      } else if !FileManager.default.fileExists(atPath:dir.path) {
+        throw Problem("该知识库的目录暂不可用，请检查本地备份。")
+      }
+      let docs=try target.load(),groups=try target.categories()
+      let url=target.catalog.deletingLastPathComponent().appendingPathComponent("import-state.json")
+      let memos=FileManager.default.fileExists(atPath:url.path) ? try JSONDecoder().decode([String:ImportMemo].self,from:Data(contentsOf:url)) : [:]
+      return (docs,groups,memos)
+    }.value
+    try Task.checkCancellation()
+    guard !syncing,!busy else{throw Problem("请等待当前操作完成。")}
+    try JSONEncoder().encode(next).write(to:LibraryCatalog.file(archive.dir),options:.atomic)
+    indexTask?.cancel()
+    libraries=next
+    localIndex=LocalIndex(dir)
+    libraryError="";indexStatus="";folderStatus=[:];lastSync="";syncSummary="";readProgress=""
+    deferredFiles=memos;categories=groups;books=docs
+    recoverIncompleteFolders()
+    // Persist the old conversation, then start without the previous library's context.
+    switchTo()
+    chooseMode(.smart)
   }
 }

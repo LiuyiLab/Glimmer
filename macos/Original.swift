@@ -215,3 +215,16 @@ struct CitationText:NSViewRepresentable {
     return CGSize(width:w,height:ceil(layout.usedRect(for:container).height)+2)
   }
 }
+
+// All three browser actions resolve the same saved, authorized file.
+// Do not follow a replacement symlink or open a different file at an old path.
+enum LibraryFile {
+  static func resolve(_ trace:FileTrace)throws->URL {
+    let url=URL(fileURLWithPath:trace.path)
+    guard SourceDoc.extensions.contains(url.pathExtension.lowercased()),
+      url.resolvingSymlinksInPath().standardizedFileURL.path==trace.path,
+      let current=try? FileTrace(url),current.sameFile(trace),current.contentStamp==trace.contentStamp
+    else{throw Problem("原件已更改、移动或不可用，请同步文件夹后再试。")}
+    return url
+  }
+}

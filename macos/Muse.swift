@@ -83,7 +83,9 @@ struct Archive {
     var indexEnabled=false
     var indexTask:Task<Void,Never>?
     var libraryRevision=0, scheduledRevision = -1
-    lazy var localIndex=LocalIndex(archive.dir)
+    @Published var libraries=LibraryCatalog()
+    @Published var changingLibrary=false
+    lazy var localIndex=LocalIndex(libraryDir)
     @Published var source:SourceDoc?
     @Published var full=false
     @Published var useLibrary=false
@@ -101,12 +103,14 @@ struct Archive {
     var deferredFiles=[String:ImportMemo]()
     @Published var syncSummary=""
     var importReads=0
+    @Published var queuedFiles=[FileTrace]()
+    @Published var queueOffset=0
     var scopeLabel:String {
         guard let scope else{return "全部资料"}
         return scope.isEmpty ? "未分类" : scope
     }
     @Published var progress=""
-    var shelf:Shelf{Shelf(url:archive.dir.appendingPathComponent("Knowledge"))}
+    var shelf:Shelf{Shelf(url:libraryDir.appendingPathComponent("Knowledge"))}
     func addBook(_ doc:SourceDoc,category:String="")throws {
         if books.contains(where:{$0.title==doc.title && $0.parts==doc.parts}){throw Problem("此文档已在库中。")}
         try shelf.save(doc)
@@ -182,7 +186,11 @@ struct Archive {
         self.archive=archive
         do{
             try archive.prepare()
-            do{books=try shelf.load();categories=try shelf.categories();recoverIncompleteFolders();loadMemos()}
+            do{
+                libraries=try LibraryCatalog.load(archive.dir)
+                guard FileManager.default.fileExists(atPath:libraryDir.path) else{throw Problem("当前知识库目录不可用。")}
+                books=try shelf.load();categories=try shelf.categories();recoverIncompleteFolders();loadMemos()
+            }
             catch{libraryError="知识库读取失败，已暂停编辑。"+error.localizedDescription}
             for u in try FileManager.default.contentsOfDirectory(at:archive.dir,includingPropertiesForKeys:nil) where u.pathExtension=="json" {
                 guard let id=UUID(uuidString:u.deletingPathExtension().lastPathComponent) else{continue}
@@ -567,7 +575,7 @@ struct Chat:View {
     @AppStorage("guide13Seen") private var seen=false
     @State private var opened:Reference?
     @State private var guide=false
-    @State private var library=false
+    @State private var library:LibraryEntry?
     @FocusState private var focused:Bool
     @State private var copied:UUID?
     func save(){
@@ -579,7 +587,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("客户端 1.8.0    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
+            Text("客户端 2.0.0 (18)    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -670,7 +678,19 @@ struct Chat:View {
             }
             if e.damaged>0{Text("有 \(e.damaged) 份记录无法读取，原文件已保留。").font(.caption).foregroundStyle(.orange)}
             Divider()
-            Button{library=true}label:{Label("个人专业知识库",systemImage:"books.vertical")}.buttonStyle(.plain).disabled(e.busy)
+            VStack(alignment:.leading,spacing:9){
+                Button{library = .browse}label:{
+                    HStack{
+                        Label(e.libraryName,systemImage:"books.vertical.fill").fontWeight(.semibold).lineLimit(1)
+                        Spacer()
+                        Image(systemName:"chevron.up.chevron.down").font(.caption)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).help("打开或切换知识库")
+                HStack(spacing:6){
+                    Button("新建知识库"){library = .create}
+                    Button("自动分类"){library = .organize}.disabled(e.books.isEmpty)
+                }.controlSize(.small)
+            }.disabled(e.busy)
             Button{guide=true}label:{Label("环境检测与使用向导",systemImage:"questionmark.circle")}.buttonStyle(.plain).disabled(e.busy)
             Button{NSWorkspace.shared.open(e.archive.dir)}label:{Label("本机记录文件夹",systemImage:"folder")}.buttonStyle(.plain).foregroundStyle(.secondary)
         }.padding(14).navigationSplitViewColumnWidth(min:205,ideal:238,max:340)
@@ -688,7 +708,7 @@ struct Chat:View {
         NavigationSplitView{sidebar}detail:{detail}
             .frame(minWidth:860,minHeight:530)
             .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.sourceFor(ref)).tint(accent)}
-            .sheet(isPresented:$library){LibraryPanel(e:e).tint(accent)}
+            .sheet(item:$library){entry in LibraryPanel(e:e,entry:entry).tint(accent)}
             .sheet(isPresented:$guide){Guide(engine:e)}
             .task{
                 focused=true
@@ -719,6 +739,9 @@ struct Chat:View {
                             }.labelsHidden().pickerStyle(.segmented).frame(width:340).disabled(e.busy).help("混合检索仅补查已关联的本机文件夹，暂停和排除的文件不会参与补查。")
                             Spacer()
                             if e.queryMode != .chat {
+                                Button{library = .browse}label:{
+                                    Text(e.libraryName).font(.caption).lineLimit(1)
+                                }.buttonStyle(.plain).foregroundStyle(accent).disabled(e.busy).help(e.libraryName)
                                 Text(e.indexStatus).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(e.indexStatus)
                             }
                         }
@@ -737,7 +760,7 @@ struct Chat:View {
                     HStack{
                         Button{e.choose()}label:{Label("添加图片",systemImage:"photo.badge.plus")}.buttonStyle(.plain).disabled(e.busy)
                         Button{e.importVideo()}label:{Label("视频",systemImage:"film")}.buttonStyle(.plain).help("选取视频，按时间顺序抽取六帧").disabled(e.busy)
-                        Button{library=true}label:{Label("文档与长文",systemImage:"doc.text")}.buttonStyle(.plain).disabled(e.busy)
+                        Button{library = .browse}label:{Label("文档与长文",systemImage:"doc.text")}.buttonStyle(.plain).disabled(e.busy)
                         Spacer()
                         if e.busy{
                             Button("停止生成",systemImage:"stop.fill"){e.stop()}.buttonStyle(.bordered)
