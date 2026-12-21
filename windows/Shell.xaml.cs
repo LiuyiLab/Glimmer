@@ -6,7 +6,7 @@ public partial class Shell : Window
 {
     readonly Store db;
     readonly Engine engine=new();
-    readonly Library lib=new();
+    Library lib;
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(60)};
     CancellationTokenSource? task;
     ThreadLog current;
@@ -19,7 +19,7 @@ public partial class Shell : Window
     string Group=>groups[Math.Max(0,Edition.SelectedIndex)];
     Asset[] Plan=>Asset.Select(Group,db.Fast,db.Gpu);
     internal Shell(Store state,bool demo=false){
-        db=state;preview=demo;current=db.Chats[0];
+        db=state;lib=new Library(db.ActiveId);preview=demo;current=db.Chats[0];
         InitializeComponent();
         Fast.IsChecked=db.Fast; GPU.IsChecked=db.Gpu;
         initialized=true;UpdateHistory();RenderChat();RenderLibrary();Inspect();Navigate(Setup);
@@ -69,14 +69,14 @@ public partial class Shell : Window
         using var cts=new CancellationTokenSource();task=cts;
         WorkBar.Visibility=Visibility.Visible;
         Abort.Content=download?"暂停":"停止";Meter.IsIndeterminate=!download;Meter.Value=0;
-        History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=LibraryTools.IsEnabled=Batch.IsEnabled=false;
+        History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=CatalogBar.IsEnabled=LibraryTools.IsEnabled=Batch.IsEnabled=false;
         Note(title);
         try{await action(cts.Token);}
         catch(OperationCanceledException){if(!closing)Status.Text=download?"已暂停，可续传":"任务已停止";}
         catch(Exception ex){if(!closing)Warn(ex.Message);}
         finally{
             WorkBar.Visibility=Visibility.Collapsed;task=null;
-            History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=LibraryTools.IsEnabled=Batch.IsEnabled=true;
+            History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=CatalogBar.IsEnabled=LibraryTools.IsEnabled=Batch.IsEnabled=true;
             Inspect();
             if(closing) Close();
         }

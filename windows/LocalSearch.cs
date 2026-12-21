@@ -42,13 +42,15 @@ sealed class LocalSearch {
     int serial,retired;
     public int Built {get;private set;}
     public int Count=>byFile.Count;
-    static string Cache(string path)=>Path.Combine(Store.Home,"Index",Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))+".fts18");
+    readonly string directory;
+    public LocalSearch(string? dir=null){directory=dir??Path.Combine(Store.Home,"Index");}
+    string Cache(string path)=>Path.Combine(directory,Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))+".fts18");
     public void Remove(string file,bool delete=true){
         if(byFile.Remove(file,out var list))foreach(var item in list){rows.Remove(item.Id);retired++;}
         if(delete)File.Delete(Cache(file));
     }
     public void Update(Dictionary<string,Book> books,CancellationToken ct){
-        Directory.CreateDirectory(Path.Combine(Store.Home,"Index"));
+        Directory.CreateDirectory(directory);
         foreach(string old in byFile.Keys.Where(f=>!books.ContainsKey(f)).ToArray())Remove(old);
         if(retired>Math.Max(500,rows.Count/4)){
             foreach(var pair in postings.ToArray()){
@@ -57,7 +59,11 @@ sealed class LocalSearch {
             }
             retired=0;
         }
-        foreach(var b in books.Values){
+        Append(books.Values,ct);
+    }
+    public void Append(IEnumerable<Book> batch,CancellationToken ct){
+        Directory.CreateDirectory(directory);
+        foreach(var b in batch){
             ct.ThrowIfCancellationRequested();
             if(byFile.TryGetValue(b.File,out var saved) && saved.Count>0 && saved[0].Piece.Digest==b.Digest)continue;
             var parts=Library.Pieces(b).ToArray();
@@ -111,6 +117,15 @@ sealed class LocalSearch {
             }
         }
         int min=terms.Length<3?1:Math.Clamp((terms.Length+2)/3,2,4);
+        string exact=cleaned.Trim();
+        if(exact.Length>=2){
+            foreach(int id in scores.Keys.ToArray()){
+                var old=scores[id];var row=rows[id];
+                double bonus=(Path.GetFileNameWithoutExtension(row.File).Contains(exact,StringComparison.OrdinalIgnoreCase)?18:0)
+                    +(row.Text.Contains(exact,StringComparison.OrdinalIgnoreCase)?8:0);
+                scores[id]=(old.score+bonus,old.count,old.alias);
+            }
+        }
         var candidates=scores.Where(p=>p.Value.count>=min||p.Value.alias)
             .OrderByDescending(p=>p.Value.score).Select(p=>rows[p.Key]).Take(240).ToArray();
         var current=candidates.Select(p=>p.File).Distinct().Where(path=>Library.Current(books[path])).ToHashSet();

@@ -26,9 +26,17 @@ static class Classification {
         var heading=intro[..Math.Min(120,intro.Length)];
         title=title.ToLowerInvariant();
         if(rules[0].Words.FirstOrDefault(w=>title.Contains(w)||heading.Contains(w)) is string kind)return (rules[0].Label,"文种 · "+kind);
+        if(Regex.IsMatch(title,"工作汇报|活动总结|个人简介|专家简介|人员名单|申请审批|履历"))return ("行政与事务","文种 · 汇报或人员资料");
+        if(Regex.IsMatch(title,"课程标准|教学设计|授课提纲"))return ("教学资料","文种 · 课程材料");
+        var evidence=intro+" "+string.Join(" ",pages.Skip(3).Take(4).Concat(pages.TakeLast(1)).Select(p=>p.Text[..Math.Min(300,p.Text.Length)])).ToLowerInvariant();
+        string[][] structure=[["doi:","doi.org/"],["摘要","abstract"],["关键词","keywords"],["方法","methods"],["结果","results"],["参考文献","references"]];
+        if(!rules.Take(4).Any(r=>r.Words.Any(title.Contains))&&!Regex.IsMatch(title,"综述|指南|共识|meta-analysis|systematic review") &&
+           structure.Count(group=>group.Any(evidence.Contains))>=3)return ("研究论文","跨段论文结构");
         foreach(string sample in new[]{title,heading,intro})
             foreach(var (label,words) in rules)
                 if((sample==title||label!="研究论文")&&words.FirstOrDefault(sample.Contains) is string hit)return (label,(sample==title?"文件名 · ":"正文 · ")+hit);
+        var votes=rules.Select(r=>(r.Label,N:r.Words.Count(evidence.Contains))).OrderByDescending(x=>x.N).ToArray();
+        if(votes[0].N>=2 && votes[0].N>votes[1].N)return (votes[0].Label,"多段文种特征");
         string[][] signals=[["doi:","doi.org/"],["摘要","abstract"],["关键词","keywords"],["方法","methods"],["结果","results"]];
         return signals.Count(group=>group.Any(intro.Contains))>=3?("研究论文","多项论文结构特征"):("","");
     }

@@ -24,14 +24,14 @@ static class Office {
 }
 
 static class Hybrid {
-    public static bool Allowed(string path,Root root,ISet<string> excluded){
+    public static bool Allowed(string path,Root root,ISet<string> excluded,bool original=false){
         try{
             string dir=Path.TrimEndingDirectorySeparator(Path.GetFullPath(root.Path));
             string full=Path.GetFullPath(path);
             if(!Path.IsPathFullyQualified(path)||!full.Equals(path,StringComparison.OrdinalIgnoreCase)||
                !Library.Under(dir,full)||full.StartsWith(@"\\")||full[2..].Contains(':')||
                excluded.Contains(full)||!Reader.Supported(full)||!File.Exists(full)||
-               Path.GetFileName(full).StartsWith("~$")||new FileInfo(full).Length>32*1024*1024)return false;
+               Path.GetFileName(full).StartsWith("~$")||(!original&&new FileInfo(full).Length>32*1024*1024))return false;
             for(string? current=full;current!=null;current=Path.GetDirectoryName(current)){
                 if((File.GetAttributes(current)&(System.IO.FileAttributes.ReparsePoint|System.IO.FileAttributes.Offline|System.IO.FileAttributes.Hidden|System.IO.FileAttributes.System))!=0)return false;
                 if(current.Equals(dir,StringComparison.OrdinalIgnoreCase))return true;
@@ -57,7 +57,7 @@ static class Hybrid {
     public static async Task<List<Passage>> Supplement(List<Passage> local,Dictionary<string,Book> books,
         Root[] roots,IEnumerable<string> removed,string query,CancellationToken ct){
         var words=Keywords(query);
-        if(roots.Length==0||words.Length==0||Library.Paused)return local;
+        if(roots.Length==0||words.Length==0)return local;
         var excluded=new HashSet<string>(removed,StringComparer.OrdinalIgnoreCase);
         excluded.UnionWith(books.Keys);
         var options=new List<(string file,Root root,int rank)>();

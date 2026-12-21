@@ -37,7 +37,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   1.8.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   2.0.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>
@@ -116,20 +116,40 @@
     </DockPanel>
     <DockPanel x:Name="LibraryView" Visibility="Collapsed" Margin="34,26">
      <StackPanel DockPanel.Dock="Top">
-      <TextBlock Text="个人知识库" Style="{StaticResource Heading}"/>
-      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,12" Text="每份资料单独保存。移除只清理库内副本，原文件和历史引用保留。"/>
+      <StackPanel Orientation="Horizontal" x:Name="CatalogBar">
+       <ComboBox x:Name="Catalogs" Width="238" FontSize="16" Padding="6" DisplayMemberPath="Name" SelectionChanged="PickLibrary"/>
+       <Button Content="＋ 新建知识库" Click="NewLibrary" Margin="10,0,0,0"/>
+      </StackPanel>
+      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,12" Text="支持 PDF、DOCX、TXT、MD、CSV、XLS / XLSX、PPT / PPTX。音频不支持入库或转写，图片和视频可在对话中添加。"/>
       <WrapPanel x:Name="LibraryTools">
        <Button x:Name="AddDir" Content="＋ 导入文件夹" Style="{StaticResource Go}" Click="AddRoot"/>
        <Button x:Name="SyncNow" Content="立即同步" Click="Resync" Margin="9,0"/>
        <Button x:Name="Retry" Content="重试失败项" Click="RetryFailed" Margin="0,0,9,0"/>
-       <Button Content="整理与复核分类" Click="OrganizeLibrary" Margin="0,0,9,0"/>
+       <Button Content="自动分类" Click="OrganizeLibrary" Margin="0,0,9,0"/>
        <Button x:Name="BatchSwitch" Content="批量移除" Click="ToggleBatch" Margin="0,0,9,0"/>
        <Button Content="使用知识库提问  →" Click="AskBooks"/>
       </WrapPanel>
       <TextBlock x:Name="Summary" Style="{StaticResource Muted}" Margin="0,14,0,4"/>
      </StackPanel>
      <Grid>
-      <ScrollViewer x:Name="NormalList" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sources"/></ScrollViewer>
+      <DockPanel x:Name="NormalList">
+       <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" MaxHeight="144"><StackPanel x:Name="Sources"/></ScrollViewer>
+       <DockPanel DockPanel.Dock="Top" Margin="0,8">
+        <Button DockPanel.Dock="Right" Content="所在文件夹" Click="ShowFolder" Margin="6,0,0,0"/>
+        <Button DockPanel.Dock="Right" Content="打开原件" Click="OpenSource" Margin="6,0,0,0"/>
+        <Button DockPanel.Dock="Right" Content="空格预览" Click="PreviewSource" Margin="6,0,0,0"/>
+        <TextBox x:Name="QuickFind" TextChanged="SearchFiles" Padding="6" VerticalContentAlignment="Center" ToolTip="搜索文件名、路径、分类和已读取的正文"/>
+       </DockPanel>
+       <TextBlock x:Name="FileCount" Style="{StaticResource Muted}" DockPanel.Dock="Top" Margin="0,0,0,6"/>
+       <ListBox x:Name="AllFiles" PreviewKeyDown="FileKey" MouseDoubleClick="OpenSource" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" HorizontalContentAlignment="Stretch">
+        <ListBox.ItemTemplate><DataTemplate>
+         <StackPanel Margin="6,5" ToolTip="{Binding File}">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding Details}" Foreground="#526583" FontSize="12" TextTrimming="CharacterEllipsis"/>
+         </StackPanel>
+        </DataTemplate></ListBox.ItemTemplate>
+       </ListBox>
+      </DockPanel>
       <DockPanel x:Name="Batch" Visibility="Collapsed" Margin="0,12,0,0">
        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
         <Button Content="全选当前列表" Click="SelectBooks" DockPanel.Dock="Right" Margin="8,0,0,0"/>

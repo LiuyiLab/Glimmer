@@ -47,18 +47,24 @@ static class Checks
         var db=Store.Load();
         db.Roots=[new(folder,"试验")];db.Save();
         var lib=new Library();
+        bool progressive=false;
         using(var stop=new CancellationTokenSource()){
             try{
-                await lib.Refresh(db.Roots.ToArray(),false,stop.Token,db.Excluded,(i,n,f,p,m)=>{if(i==741)stop.Cancel();});
+                await lib.Refresh(db.Roots.ToArray(),false,stop.Token,db.Excluded,(i,n,f,p,m)=>{if(i==741)stop.Cancel();},publish:(ready,queue)=>{if(ready.Length>=64 && queue.Length>0 && lib.Index.Count>=64)progressive=true;});
                 throw new Exception("expected cancellation");
             }catch(OperationCanceledException){}
         }
-        Assert(Library.Paused && lib.Books.Count==740,"pause after 740 complete records");
+        Assert(progressive && lib.Paused && lib.Books.Count==740,"pause after 740 complete records");
         db=Store.Load();lib=new Library();lib.Restore(db);
-        Assert(lib.Books.Count==740 && Library.Paused,"restart without resuming");
+        var original=db.Current();
+        db.Choose(new(Guid.NewGuid(),"科研",[],[],[]));
+        var isolated=new Library(db.ActiveId);isolated.Restore(db);
+        Assert(isolated.Books.Count==0&&!isolated.Paused&&db.Roots.Count==0,"separate index and import state");
+        db=Store.Load();db.Choose(db.OtherLibraries.Single(x=>x.Id==original.Id));
+        Assert(lib.Books.Count==740 && lib.Paused,"restart without resuming");
         int reads=0;
         await lib.Refresh(db.Roots.ToArray(),false,default,db.Excluded,(i,n,f,p,m)=>reads++);
-        Assert(reads==10 && lib.Books.Count==750 && !Library.Paused,"resume reads only 10 unfinished files");
+        Assert(reads==10 && lib.Books.Count==750 && !lib.Paused,"resume reads only 10 unfinished files");
         var keep=lib.Books.Keys.Last();
         var selected=lib.Books.Keys.Where(f=>f!=keep).ToArray();
         db.Chats[0].Lines.Add(new(false,"answer",[Library.Pieces(lib.Books[selected[0]]).First()]));

@@ -3,7 +3,7 @@ namespace Muse;
 public partial class Shell
 {
     bool selecting,demoPause;
-    bool Paused=>preview?demoPause:Library.Paused;
+    bool Paused=>preview?demoPause:lib.Paused;
     void SkipCurrent(object s,RoutedEventArgs e){lib.Skip();}
     void ShowImport(int i,int total,string file,int page,int pages){
         SkipFile.Visibility=Visibility.Visible;
@@ -19,9 +19,12 @@ public partial class Shell
         var change=new Progress<(int,int,string,int,int)>(p=>{
             if(!ended && !ct.IsCancellationRequested)ShowImport(p.Item1,p.Item2,p.Item3,p.Item4,p.Item5);
         });
+        var batches=new Progress<(Book[] ready,string[] pending)>(p=>{
+            if(!ended && !ct.IsCancellationRequested)PublishFiles(p.ready,p.pending);
+        });
         try{
             await Task.Run(()=>lib.Refresh(roots,deep,ct,excluded,(i,n,f,p,m)=>
-                ((IProgress<(int,int,string,int,int)>)change).Report((i,n,f,p,m)),retry),ct);
+                ((IProgress<(int,int,string,int,int)>)change).Report((i,n,f,p,m)),retry,(ready,pending)=>((IProgress<(Book[],string[])>)batches).Report((ready,pending))),ct);
         }finally{
             ended=true;SkipFile.Visibility=Visibility.Collapsed;Abort.Content="停止";
             Meter.IsIndeterminate=true;
@@ -95,6 +98,10 @@ public partial class Shell
         db.Roots.Add(new(dir,name.Value.name,name.Value.auto,true));db.Save();RenderLibrary();await Sync(false);
     }
     void RenderLibrary(){
+        updatingCatalog=true;
+        Catalogs.ItemsSource=db.OtherLibraries.Prepend(db.Current()).ToArray();
+        Catalogs.SelectedIndex=0;updatingCatalog=false;
+        PublishFiles(lib.Books.Values.ToArray(),[]);
         string? old=Scope.SelectedItem as string;
         var categories=new[]{"全部分类"}.Concat(db.Roots.Select(r=>r.Category)).Concat(lib.Books.Values.Select(b=>b.Category)).Distinct().ToArray();
         Scope.ItemsSource=categories;Scope.SelectedItem=old!=null&&categories.Contains(old)?old:categories[0];
@@ -131,12 +138,6 @@ public partial class Shell
             top.Children.Add(new TextBlock{Text=r.Auto?"自动分类 · 默认 "+r.Category:r.Category,FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
             panel.Children.Add(top);
             panel.Children.Add(new TextBlock{Text=r.Path,Style=(Style)FindResource("Muted"),Margin=new Thickness(0,3,0,10)});
-            var books=lib.Books.Values.Where(b=>b.File.StartsWith(r.Path.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase)).OrderBy(b=>b.File).ToList();
-            foreach(var b in books.Take(16)){
-                var row=new Button{Content=(r.Auto?b.Category+"   ·   ":"")+Path.GetFileName(b.File),ToolTip=b.File,Style=(Style)FindResource("Nav"),Padding=new Thickness(1,4,1,4)};
-                row.Click+=async (_,_)=>await Reveal(Library.Pieces(b).First());panel.Children.Add(row);
-            }
-            if(books.Count>16)panel.Children.Add(new TextBlock{Text=$"共 {books.Count} 份，显示前 16 份",Style=(Style)FindResource("Muted")});
             Sources.Children.Add(new Border{Style=(Style)FindResource("Card"),Child=panel});
         }
         if(lib.Errors.Count>0)Sources.Children.Insert(0,new TextBlock{Text=$"{lib.Errors.Count} 项未纳入检索\n"+string.Join("\n",lib.Errors.Take(8)),Foreground=ColorOf("#904713"),TextWrapping=TextWrapping.Wrap});

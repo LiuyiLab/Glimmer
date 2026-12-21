@@ -23,6 +23,7 @@ class ThreadLog {
     public string Draft {get;set;}="";
     public override string ToString()=>Name;
 }
+record CollectionState(Guid Id,string Name,List<Root> Roots,List<string> Excluded,List<SavedCategory> Confirmed);
 class Store
 {
     public static string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MuseGlimmer");
@@ -33,6 +34,21 @@ class Store
     public List<string> Excluded {get;set;}=[];
     public List<Root> Roots {get;set;}=[];
     public List<ThreadLog> Chats {get;set;}=[new()];
+    public Guid ActiveId {get;set;}
+    public string ActiveName {get;set;}="个人知识库";
+    public List<CollectionState> OtherLibraries {get;set;}=[];
+    public CollectionState Current()=>new(ActiveId,ActiveName,Roots,Excluded,Confirmed);
+    public void Choose(CollectionState to){
+        if(to.Id==ActiveId)return;
+        var prior=Current();
+        var others=OtherLibraries;
+        void Assign(CollectionState c){
+            ActiveId=c.Id;ActiveName=c.Name;Roots=c.Roots;Excluded=c.Excluded;Confirmed=c.Confirmed;
+        }
+        OtherLibraries=others.Where(x=>x.Id!=to.Id).Append(prior).ToList();
+        Assign(to);
+        try{Save();}catch{Assign(prior);OtherLibraries=others;throw;}
+    }
     static string FileName=>Path.Combine(Home,"library.json");
     public static Store Load(){
         Directory.CreateDirectory(Home);
@@ -148,7 +164,12 @@ static class Reader
 }
 class Library
 {
-    public readonly LocalSearch Index=new();
+    public readonly LocalSearch Index;
+    readonly string Cache;
+    public Library(Guid id=default){
+        Cache=id==Guid.Empty?Path.Combine(Store.Home,"Index"):Path.Combine(Store.Home,"Libraries",id.ToString("N"),"Index");
+        Index=new LocalSearch(Cache);
+    }
     public Dictionary<string,Book> Books=new(StringComparer.OrdinalIgnoreCase);
     public List<string> Errors=[];
     public static bool Current(Book book){
@@ -166,7 +187,7 @@ class Library
     readonly Dictionary<string,Skipped> deferred=new(StringComparer.OrdinalIgnoreCase);
     public int Duplicates,Failed,Remaining;
     public string Phase="检查重复文件";
-    static string Memo(string path)=>Entry(path)+".skip";
+    string Memo(string path)=>Entry(path)+".skip";
     void Remember(Skipped record){
         string dest=Memo(record.File);
         File.WriteAllBytes(dest+".part",JsonSerializer.SerializeToUtf8Bytes(record));
@@ -177,13 +198,12 @@ class Library
         if(deferred.Remove(file))File.Delete(Memo(file));
     }
     static Book Classified(Book b,Root root)=>b with{Category=Classification.Assign(root,b.Title,b.Pages)};
-    static string Cache=>Path.Combine(Store.Home,"Index");
-    static string Marker=>Path.Combine(Cache,"paused");
-    public static bool Paused=>File.Exists(Marker);
-    static string Entry(string file)=>Path.Combine(Cache,Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(file.ToUpperInvariant())))+".json");
+    string Marker=>Path.Combine(Cache,"paused");
+    public bool Paused=>File.Exists(Marker);
+    string Entry(string file)=>Path.Combine(Cache,Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(file.ToUpperInvariant())))+".json");
     public static bool Under(string root,string path)=>path.StartsWith(root.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase);
     public void Skip(){lock(gate)active?.Cancel();}
-    static void SaveBook(Book b){
+    void SaveBook(Book b){
         string dest=Entry(b.File),tmp=dest+".part";
         using(var f=File.Create(tmp)){JsonSerializer.Serialize(f,b);f.Flush(true);}
         File.Move(tmp,dest,true);
@@ -205,7 +225,7 @@ class Library
                 var b=JsonSerializer.Deserialize<Book>(stream);
                 if(b==null || !Reader.Supported(b.File) || b.Pages is not {Count:>0} || ignored.Contains(b.File) || Entry(b.File)!=path)continue;
                 if(db.Roots.FirstOrDefault(r=>Under(r.Path,b.File)) is Root root)
-                    Books[b.File]=Classified(b,root);
+                    Books[b.File]=b;
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){
                 Errors.Add("一份本地索引受损，可重新同步。");
             }
@@ -239,7 +259,7 @@ class Library
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){Errors.Add("本地缓存清理失败，请检查目录权限。");}
     }
     public async Task Refresh(Root[] roots,bool deep,CancellationToken ct,IEnumerable<string>? excluded=null,
-                              Action<int,int,string,int,int>? progress=null,bool retry=false){
+                              Action<int,int,string,int,int>? progress=null,bool retry=false,Action<Book[],string[]>? publish=null){
         Directory.CreateDirectory(Cache);
         bool resuming=Paused;
         File.WriteAllText(Marker,"1");
@@ -287,17 +307,42 @@ class Library
         }
         Phase=retry?"重试失败项":resuming?"断点续导":Books.Count==0?"首次导入":"增量同步";
         Remaining=pending.Count;
+        // Keep the commit order stable even if one parser finishes early.
+        var queued=pending.Select(x=>x.file).ToArray();
+        if(pending.Count>0)publish?.Invoke(Books.Values.ToArray(),queued);
         using var reader=new ImportWorker();
+        using var second=new ImportWorker();
+        CancellationTokenSource? nextToken=null;
+        Task<ReadResult>? ahead=null;
+        int foreground=-1;
+        async Task<ReadResult> Prepare(int n,ImportWorker worker,CancellationToken token){
+            try{
+                var file=pending[n].file;
+                string? hash=Books.GetValueOrDefault(file)?.Digest;
+                return await worker.Read(new(file,hash),(page,total)=>{if(Volatile.Read(ref foreground)==n)progress?.Invoke(n+1,pending.Count,Path.GetFileName(file),page,total);},token);
+            }catch(Exception ex){return new(Error:ex.Message);}
+        }
+        var batch=new List<Book>();
+        try{
         for(int i=0;i<pending.Count;i++){
             ct.ThrowIfCancellationRequested();
             var (path,root,stamp)=pending[i];
-            using var item=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using var item=nextToken??CancellationTokenSource.CreateLinkedTokenSource(ct);
+            nextToken=null;
+            Volatile.Write(ref foreground,i);
             try{
                 Books.TryGetValue(path,out var old);
                 lock(gate)active=item;
                 void Report(int page,int count)=>progress?.Invoke(i+1,pending.Count,Path.GetFileName(path),page,count);
                 Report(0,0);
-                var value=await reader.Read(new(path,old?.Digest),Report,item.Token);
+                ct.ThrowIfCancellationRequested();
+                var ready=ahead;
+                ahead=null;
+                if(pending.Count>=16 && i+1<pending.Count){
+                    nextToken=CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    ahead=Prepare(i+1,i%2==0?second:reader,nextToken.Token);
+                }
+                var value=await (ready??reader.Read(new(path,old?.Digest),Report,item.Token));
                 item.Token.ThrowIfCancellationRequested();
                 if(value.Error!=null)throw new IOException(value.Error);
                 if(Stamp(path)!=stamp)throw new IOException("文件正在修改，稍后重试。");
@@ -309,7 +354,7 @@ class Library
                 book=Classified(book,root);
                 SaveBook(book);
                 originals.TryAdd((book.Title,book.Digest),book);
-                Books[path]=book;
+                Books[path]=book;batch.Add(book);
                 Forget(path);
             }catch(Exception e) when(!ct.IsCancellationRequested){
                 Failed++;
@@ -318,11 +363,16 @@ class Library
                 Errors.Add(Path.GetFileName(path)+" · "+(item.IsCancellationRequested?"已手动跳过":e.Message));
                 Books.Remove(path);
             }finally{lock(gate)active=null;if(!ct.IsCancellationRequested)Remaining--;}
+            if(batch.Count>=64){
+                Index.Append(batch,ct);batch.Clear();
+                if((i+1)%256<64 || i==63)publish?.Invoke(Books.Values.ToArray(),queued[(i+1)..]);
+            }
         }
+        }finally{nextToken?.Cancel();if(ahead!=null)await ahead;nextToken?.Dispose();}
         ct.ThrowIfCancellationRequested();
         foreach(string file in Books.Keys.Where(f=>!seen.Contains(f)).ToArray()){
-            Books.Remove(file);
-            if(!failedRoots.Any(root=>Under(root,file)))Drop(file);
+            if(failedRoots.Any(root=>Under(root,file)))continue;
+            Books.Remove(file);Drop(file);
         }
         foreach(string file in deferred.Keys.Where(f=>!seen.Contains(f)&&!failedRoots.Any(root=>Under(root,f))).ToArray())Forget(file);
         Index.Update(Books,ct);
