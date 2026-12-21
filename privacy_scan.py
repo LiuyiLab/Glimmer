@@ -61,7 +61,8 @@ def scan(name,data,label,package=False):
     if name == "privacy-reviewed.sha256":
         # Only the exact digest manifest uses this grammar. A checksum may
         # contain a phone-shaped sequence of digits by chance.
-        if not re.fullmatch(rb"(?:[a-f0-9]{64}\r?\n)+",data):
+        digests = [line for line in data.splitlines() if line]
+        if not digests or not all(re.fullmatch(rb"[a-f0-9]{64}", line) for line in digests):
             fail(label,'invalid media digest list')
         return
     if ext in media:
