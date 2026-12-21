@@ -24,8 +24,17 @@ public partial class Shell : Window
         Fast.IsChecked=db.Fast; GPU.IsChecked=db.Gpu;
         initialized=true;UpdateHistory();RenderChat();RenderLibrary();Inspect();Navigate(Setup);
         if(preview)return;
-        timer.Tick+=async (_,_)=>{if(task==null && db.Roots.Count!=0)await Sync(false);};
-        Loaded+=async (_,_)=>{timer.Start();if(db.Roots.Count>0)await Sync(false);};
+        timer.Tick+=async (_,_)=>{if(task==null && !Paused && !selecting && db.Roots.Count!=0)await Sync(false);};
+        Loaded+=async (_,_)=>{
+            if(db.Roots.Count>0){
+                await Run("读取已保存的本机索引…",async ct=>{
+                    await Task.Run(()=>lib.Restore(db),ct);
+                    RenderLibrary();
+                    if(!Paused)await RefreshBooks(false,ct);
+                });
+            }
+            if(!closing)timer.Start();
+        };
         Closing+=(_,e)=>{
             if(task!=null){e.Cancel=true;closing=true;task.Cancel();return;}
             try{db.Save();}catch(Exception ex){e.Cancel=true;Warn(ex.Message);return;}
@@ -60,14 +69,14 @@ public partial class Shell : Window
         using var cts=new CancellationTokenSource();task=cts;
         WorkBar.Visibility=Visibility.Visible;
         Abort.Content=download?"暂停":"停止";Meter.IsIndeterminate=!download;Meter.Value=0;
-        History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=AddDir.IsEnabled=false;
+        History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=LibraryTools.IsEnabled=Batch.IsEnabled=false;
         Note(title);
         try{await action(cts.Token);}
         catch(OperationCanceledException){if(!closing)Status.Text=download?"已暂停，可续传":"任务已停止";}
         catch(Exception ex){if(!closing)Warn(ex.Message);}
         finally{
             WorkBar.Visibility=Visibility.Collapsed;task=null;
-            History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=AddDir.IsEnabled=true;
+            History.IsEnabled=Setup.IsEnabled=AddFile.IsEnabled=SendBtn.IsEnabled=Connection.IsEnabled=Sources.IsEnabled=LibraryTools.IsEnabled=Batch.IsEnabled=true;
             Inspect();
             if(closing) Close();
         }

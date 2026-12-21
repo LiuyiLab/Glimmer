@@ -3,6 +3,9 @@ class Program
 {
     [STAThread]
     public static int Main(string[] args){
+        if(args is ["--library-reader"]){
+            try{return ImportWorker.Serve().GetAwaiter().GetResult();}catch{return 2;}
+        }
         if(args.Contains("--check")){
             try{Checks.Run().GetAwaiter().GetResult();return 0;}
             catch(Exception e){File.AppendAllText("checks.txt",e.ToString());return 1;}

@@ -10,7 +10,10 @@ namespace Muse;
 
 record Root(string Path,string Category);
 record PageText(int Number,string Text);
-record Book(string File,string Category,string Stamp,string Digest,List<PageText> Pages);
+record Book(string File,string Category,string Stamp,string Digest,List<PageText> Pages){
+    [System.Text.Json.Serialization.JsonIgnore] public string Title=>Path.GetFileName(File);
+    [System.Text.Json.Serialization.JsonIgnore] public string Details=>Category+"    ·    "+File;
+}
 record Passage(string File,string Digest,int Page,string Text);
 record ChatLine(bool User,string Text,List<Passage>? References=null);
 class ThreadLog {
@@ -25,6 +28,7 @@ class Store
     public string Folder {get;set;}=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Models",Engine.Model+"-GGUF");
     public bool Fast {get;set;}
     public bool Gpu {get;set;}
+    public List<string> Excluded {get;set;}=[];
     public List<Root> Roots {get;set;}=[];
     public List<ThreadLog> Chats {get;set;}=[new()];
     static string FileName=>Path.Combine(Home,"library.json");
@@ -86,7 +90,7 @@ static class Reader
         }
         return data;
     }
-    public static async Task<List<PageText>> Pages(string file,CancellationToken ct){
+    public static async Task<List<PageText>> Pages(string file,CancellationToken ct,Action<int,int>? pageProgress=null){
         if(new FileInfo(file).Length>180L*1024*1024) throw new InvalidDataException("单个文档上限 180 MB。");
         var pages=new List<PageText>();
         switch(Path.GetExtension(file).ToLowerInvariant()){
@@ -97,6 +101,7 @@ static class Reader
             OcrEngine? ocr=null;
             for(uint i=0;i<source.NumberOfPages;i++){
                 ct.ThrowIfCancellationRequested();
+                pageProgress?.Invoke((int)i+1,source.NumberOfPages);
                 string text=UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(source.GetPage((int)i+1));
                 if(text.Trim().Length<26){
                     try{
@@ -142,6 +147,9 @@ class Library
 {
     public Dictionary<string,Book> Books=new(StringComparer.OrdinalIgnoreCase);
     public List<string> Errors=[];
+    public static bool Current(Book book){
+        try{return Stamp(book.File)==book.Stamp;}catch{return false;}
+    }
     static string Stamp(string path){
         var info=new FileInfo(path);return $"{info.Length}/{info.LastWriteTimeUtc.Ticks}";
     }
@@ -149,27 +157,106 @@ class Library
         var opts=new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=System.IO.FileAttributes.ReparsePoint|System.IO.FileAttributes.Hidden|System.IO.FileAttributes.System};
         return Directory.EnumerateFiles(dir,"*",opts).Where(f=>Reader.Supported(f)&&!Path.GetFileName(f).StartsWith("~$"));
     }
-    public async Task Refresh(Root[] roots,bool deep,CancellationToken ct){
-        var next=new Dictionary<string,Book>(StringComparer.OrdinalIgnoreCase);
-        var errors=new List<string>();
-        var known=Books.Values.GroupBy(b=>b.Digest).ToDictionary(g=>g.Key,g=>g.First().Pages);
+    readonly object gate=new();
+    CancellationTokenSource? active;
+    readonly Dictionary<string,string> deferred=new(StringComparer.OrdinalIgnoreCase);
+    static string Cache=>Path.Combine(Store.Home,"Index");
+    static string Marker=>Path.Combine(Cache,"paused");
+    public static bool Paused=>File.Exists(Marker);
+    static string Entry(string file)=>Path.Combine(Cache,Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(file.ToUpperInvariant())))+".json");
+    public static bool Under(string root,string path)=>path.StartsWith(root.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase);
+    public void Skip(){lock(gate)active?.Cancel();}
+    static void SaveBook(Book b){
+        string dest=Entry(b.File),tmp=dest+".part";
+        using(var f=File.Create(tmp)){JsonSerializer.Serialize(f,b);f.Flush(true);}
+        File.Move(tmp,dest,true);
+    }
+    public void Restore(Store db){
+        var ignored=db.Excluded.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if(!Directory.Exists(Cache))return;
+        foreach(string path in Directory.EnumerateFiles(Cache,"*.json")){
+            try{
+                using var stream=File.OpenRead(path);
+                var b=JsonSerializer.Deserialize<Book>(stream);
+                if(b==null || !Reader.Supported(b.File) || b.Pages is not {Count:>0} || ignored.Contains(b.File) || Entry(b.File)!=path)continue;
+                if(db.Roots.FirstOrDefault(r=>Under(r.Path,b.File)) is Root root)
+                    Books[b.File]=b with{Category=root.Category};
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){
+                Errors.Add("一份本地索引受损，可重新同步。");
+            }
+        }
+    }
+    public void Exclude(Store db,IEnumerable<string> selected){
+        var files=selected.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if(files.Any(f=>!Books.ContainsKey(f)))throw new IOException("列表已变化，请重新选择。");
+        var old=db.Excluded;
+        db.Excluded=old.Union(files,StringComparer.OrdinalIgnoreCase).ToList();
+        try{db.Save();}catch{db.Excluded=old;throw;}
+        foreach(string file in files){Books.Remove(file);Drop(file);}
+    }
+    void Drop(string file){
+        deferred.Remove(file);
+        try{File.Delete(Entry(file));}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){Errors.Add("本地缓存清理失败，请检查目录权限。");}
+    }
+    public async Task Refresh(Root[] roots,bool deep,CancellationToken ct,IEnumerable<string>? excluded=null,
+                              Action<int,int,string,int,int>? progress=null,bool retry=false){
+        Directory.CreateDirectory(Cache);
+        File.WriteAllText(Marker,"1");
+        var ignored=(excluded??[]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var failedRoots=new List<string>();
+        var files=new List<(string file,Root root)>();
+        Errors=[];
         foreach(var root in roots){
             try{
                 foreach(var path in Files(root.Path)){
                     ct.ThrowIfCancellationRequested();
-                    if(next.ContainsKey(path)) continue;
-                    try{
-                        var stamp=Stamp(path);
-                        if(!deep && Books.TryGetValue(path,out var old) && old.Stamp==stamp){ next[path]=old with{Category=root.Category};continue; }
-                        string digest=await Reader.Hash(path,ct);
-                        if(!known.TryGetValue(digest,out var pages)) known[digest]=pages=await Reader.Pages(path,ct);
-                        if(Stamp(path)!=stamp)throw new IOException("文件正在修改，稍后重试。");
-                        next[path]=new(path,root.Category,stamp,digest,pages);
-                    }catch(Exception e) when(e is not OperationCanceledException){errors.Add(Path.GetFileName(path)+" · "+e.Message);}
+                    if(!ignored.Contains(path)&&seen.Add(path))files.Add((path,root));
                 }
-            }catch(Exception e) when(e is not OperationCanceledException){errors.Add(Path.GetFileName(root.Path)+" · 目录不可用");}
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){
+                failedRoots.Add(root.Path);Errors.Add(Path.GetFileName(root.Path)+" · 目录不可用，保留索引");
+            }
         }
-        Books=next;Errors=errors;
+        files.Sort((a,b)=>StringComparer.OrdinalIgnoreCase.Compare(a.file,b.file));
+        using var reader=new ImportWorker();
+        for(int i=0;i<files.Count;i++){
+            ct.ThrowIfCancellationRequested();
+            var (path,root)=files[i];
+            string? stamp=null;
+            using var item=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            try{
+                stamp=Stamp(path);
+                Books.TryGetValue(path,out var old);
+                if(!deep && old?.Stamp==stamp){
+                    if(old.Category!=root.Category)Books[path]=old with{Category=root.Category};
+                    continue;
+                }
+                if(!retry && deferred.GetValueOrDefault(path)==stamp){Errors.Add(Path.GetFileName(path)+" · 已跳过，可立即同步重试");continue;}
+                lock(gate)active=item;
+                void Report(int page,int count)=>progress?.Invoke(i+1,files.Count,Path.GetFileName(path),page,count);
+                Report(0,0);
+                var value=await reader.Read(new(path,old?.Digest),Report,item.Token);
+                item.Token.ThrowIfCancellationRequested();
+                if(value.Error!=null)throw new IOException(value.Error);
+                if(Stamp(path)!=stamp)throw new IOException("文件正在修改，稍后重试。");
+                var pages=value.Pages??old?.Pages??throw new IOException("缺少解析内容。");
+                var book=new Book(path,root.Category,stamp,value.Digest!,pages);
+                if(old==null || old.Stamp!=stamp || old.Digest!=book.Digest)SaveBook(book);
+                Books[path]=book;
+                deferred.Remove(path);
+            }catch(Exception e) when(!ct.IsCancellationRequested){
+                if(stamp!=null)deferred[path]=stamp;
+                Errors.Add(Path.GetFileName(path)+" · "+(item.IsCancellationRequested?"已手动跳过":e.Message));
+                Books.Remove(path);
+            }finally{lock(gate)active=null;}
+        }
+        ct.ThrowIfCancellationRequested();
+        foreach(string file in Books.Keys.Where(f=>!seen.Contains(f)).ToArray()){
+            Books.Remove(file);
+            if(!failedRoots.Any(root=>Under(root,file)))Drop(file);
+        }
+        File.Delete(Marker);
     }
     public static IEnumerable<Passage> Pieces(Book b){
         var sb=new StringBuilder();int start=0;

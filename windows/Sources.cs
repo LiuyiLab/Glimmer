@@ -2,13 +2,69 @@ using Microsoft.Win32;
 namespace Muse;
 public partial class Shell
 {
-    async Task RefreshBooks(bool deep,CancellationToken ct){
-        var roots=db.Roots.ToArray();
-        await Task.Run(()=>lib.Refresh(roots,deep,ct),ct);
-        RenderLibrary();
+    bool selecting,demoPause;
+    bool Paused=>preview?demoPause:Library.Paused;
+    void SkipCurrent(object s,RoutedEventArgs e){lib.Skip();}
+    void ShowImport(int i,int total,string file,int page,int pages){
+        SkipFile.Visibility=Visibility.Visible;
+        Meter.IsIndeterminate=false;Meter.Value=100.0*(i-1)/total;
+        Note($"{i}/{total}  "+(pages>0?$"·  第 {page}/{pages} 页  ":"")+"·  "+file);
     }
-    Task Sync(bool deep)=>Run("同步知识库 · 正在检查文件夹…",ct=>RefreshBooks(deep,ct));
-    async void Resync(object s,RoutedEventArgs e)=>await Sync(true);
+    async Task RefreshBooks(bool deep,CancellationToken ct,bool retry=false){
+        var roots=db.Roots.ToArray();
+        var excluded=db.Excluded.ToArray();
+        Abort.Content="停止并保留进度";
+        bool ended=false;
+        var change=new Progress<(int,int,string,int,int)>(p=>{
+            if(!ended && !ct.IsCancellationRequested)ShowImport(p.Item1,p.Item2,p.Item3,p.Item4,p.Item5);
+        });
+        try{
+            await Task.Run(()=>lib.Refresh(roots,deep,ct,excluded,(i,n,f,p,m)=>
+                ((IProgress<(int,int,string,int,int)>)change).Report((i,n,f,p,m)),retry),ct);
+        }finally{
+            ended=true;SkipFile.Visibility=Visibility.Collapsed;Abort.Content="停止";
+            Meter.IsIndeterminate=true;
+            RenderLibrary();
+        }
+    }
+    Task Sync(bool deep,bool retry=false)=>Run("检查资料文件夹…",ct=>RefreshBooks(deep,ct,retry));
+    async void Resync(object s,RoutedEventArgs e){
+        bool resume=Paused;
+        if(selecting)SetBatch(false);
+        await Sync(!resume,!resume);
+    }
+    void SetBatch(bool value){
+        selecting=value;BatchSwitch.Content=value?"退出多选":"批量移除";
+        Batch.Visibility=value?Visibility.Visible:Visibility.Collapsed;
+        NormalList.Visibility=value?Visibility.Collapsed:Visibility.Visible;
+        NameFilter.Clear();
+        FilterList();
+        AddDir.IsEnabled=!value&&!Paused;
+    }
+    void ToggleBatch(object s,RoutedEventArgs e)=>SetBatch(!selecting);
+    void FilterBooks(object s,TextChangedEventArgs e){if(initialized)FilterList();}
+    void FilterList(){
+        BookList.UnselectAll();
+        var key=NameFilter.Text.Trim();
+        BookList.ItemsSource=selecting?lib.Books.Values.Where(b=>b.Details.Contains(key,StringComparison.OrdinalIgnoreCase))
+            .OrderBy(b=>b.File).ToArray():Array.Empty<Book>();
+        UpdatePicked();
+    }
+    void UpdatePicked(){
+        int n=BookList.SelectedItems.Count;
+        PickedCount.Text=$"当前列表 {BookList.Items.Count} 份     ·     已选择 {n} 份";
+        RemoveSelected.IsEnabled=n>0;
+    }
+    void CountPicked(object s,SelectionChangedEventArgs e){if(initialized)UpdatePicked();}
+    void SelectBooks(object s,RoutedEventArgs e)=>BookList.SelectAll();
+    void ClearBooks(object s,RoutedEventArgs e)=>BookList.UnselectAll();
+    void RemoveBooks(object s,RoutedEventArgs e){
+        var chosen=BookList.SelectedItems.Cast<Book>().Select(b=>b.File).ToArray();
+        if(task!=null||chosen.Length==0)return;
+        if(MessageBox.Show(this,$"从知识库移除选中的 {chosen.Length} 份资料？\n\n原文件和历史引用保留。同步时将跳过这些路径。","移除所选",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        try{lib.Exclude(db,chosen);SetBatch(false);RenderLibrary();}
+        catch(Exception ex){Warn("移除失败，请检查本地存储。"+ex.Message);}
+    }
     void AskBooks(object s,RoutedEventArgs e){NewChat(s,e);UseKB.IsChecked=true;}
     string? Category(string initial){
         var input=new TextBox{Text=initial,Padding=new Thickness(8),Margin=new Thickness(0,0,0,16)};
@@ -29,19 +85,24 @@ public partial class Shell
             Warn("该目录与已有知识库或客户端数据目录重叠，请单独选择资料目录。");return;
         }
         var name=Category("我的资料");if(name==null)return;
-        db.Roots.Add(new(dir,name));db.Save();RenderLibrary();await Sync(true);
+        db.Roots.Add(new(dir,name));db.Save();RenderLibrary();await Sync(false);
     }
     void RenderLibrary(){
         string? old=Scope.SelectedItem as string;
         var categories=new[]{"全部分类"}.Concat(db.Roots.Select(r=>r.Category)).Distinct().ToArray();
         Scope.ItemsSource=categories;Scope.SelectedItem=old!=null&&categories.Contains(old)?old:categories[0];
         Sources.Children.Clear();
-        Summary.Text=$"{db.Roots.Count} 个文件夹   ·   {lib.Books.Count} 份资料   ·   空闲时每分钟检查";
+        AddDir.IsEnabled=!Paused && !selecting;
+        BatchSwitch.IsEnabled=selecting||lib.Books.Count>0;
+        SyncNow.Content=Paused?"继续导入":"立即同步";
+        if(selecting)FilterList();
+        Summary.Text=$"{db.Roots.Count} 个文件夹   ·   {lib.Books.Count} 份资料   ·   "+(Paused?"导入已暂停，已完成的资料会保留":"空闲时每分钟检查");
         if(db.Roots.Count==0)Summary.Text="支持 PDF、Word (.docx)、TXT、Markdown 和 CSV。请选择专门存放资料的文件夹。";
         foreach(var r in db.Roots){
             var panel=new StackPanel();var top=new DockPanel();
             var change=new Button{Content="更改分类",Padding=new Thickness(10,6,10,6)};
             var remove=new Button{Content="断开",Margin=new Thickness(7,0,0,0),Padding=new Thickness(10,6,10,6)};
+            remove.IsEnabled=change.IsEnabled=!Paused;
             remove.Click+=async (_,_)=>{
                 if(MessageBox.Show(this,"停止同步此文件夹？原文件和已保存对话不受影响。","断开文件夹",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 db.Roots.Remove(r);db.Save();await Sync(false);
@@ -91,6 +152,12 @@ public partial class Shell
             shell.lib.Books[file]=new(file,n<2?"读书会":"研究笔记","",(++n).ToString(),[new(1,"演示")]);
         }
         shell.RenderLibrary();shell.Navigate(shell.LibraryView);Shot("library");
+        shell.WorkBar.Visibility=Visibility.Visible;shell.Abort.Content="停止并保留进度";
+        shell.ShowImport(5,12,"春季活动手册.pdf",16,48);Shot("import");
+        shell.WorkBar.Visibility=Visibility.Collapsed;shell.demoPause=true;shell.RenderLibrary();Shot("resume");
+        shell.SetBatch(true);
+        shell.BookList.SelectedItems.Add(shell.BookList.Items[0]);shell.BookList.SelectedItems.Add(shell.BookList.Items[1]);
+        Shot("bulk");shell.SetBatch(false);
         shell.current.Name="两份资料里的集合时间";
         shell.current.Lines.Add(new(true,"对比活动安排和志愿者指南，大家分别几点到场？"));
         shell.current.Lines.Add(new(false,"读者 9:00 在东门签到 [1]。志愿者 8:30 在服务台集合 [2]，比读者早半小时。",[new(@"资料库\读书会\春季活动安排.pdf","1",3,"演示"),new(@"资料库\读书会\志愿者指南.docx","2",7,"演示")]));

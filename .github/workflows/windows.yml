@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       prepare_draft:
-        description: "Stage Windows files for the joint v1.6.0 release"
+        description: "Stage Windows files for the joint v1.6.1 release"
         required: false
         type: boolean
         default: false
@@ -47,7 +47,7 @@ jobs:
         run: |
           $p = Start-Process build\MuseGlimmer.exe -ArgumentList '--preview' -PassThru -Wait
           if ($p.ExitCode) { Get-Content preview-error.txt; throw 'Failed to render' }
-          if ((Get-ChildItem shots/*.png).Count -ne 4) { throw 'Missing screens' }
+          if ((Get-ChildItem shots/*.png).Count -ne 7) { throw 'Missing screens' }
       - uses: actions/upload-artifact@v6
         with:
           name: screenshots
@@ -62,4 +62,4 @@ jobs:
         shell: bash
         run: |
           set -eu
-          gh release create v1.6.0 out/release/*.exe out/release/*.html --draft --target "$GITHUB_SHA" --title 'Muse Glimmer 1.6 · macOS 和 Windows' --notes-file ../docs/release.md
+          gh release create v1.6.1 out/release/*.exe out/release/*.html --draft --target "$GITHUB_SHA" --title 'Muse Glimmer 1.6.1 · macOS 和 Windows' --notes-file ../docs/release.md

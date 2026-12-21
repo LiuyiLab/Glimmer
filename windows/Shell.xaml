@@ -37,7 +37,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   1.6" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   1.6.1" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>
@@ -51,6 +51,7 @@
    </Border>
    <Border x:Name="WorkBar" DockPanel.Dock="Bottom" Background="#F1F6FF" Visibility="Collapsed" Padding="20,9">
     <DockPanel><Button DockPanel.Dock="Right" x:Name="Abort" Click="Cancel" Content="停止" Padding="14,5"/>
+     <Button DockPanel.Dock="Right" x:Name="SkipFile" Visibility="Collapsed" Click="SkipCurrent" Content="跳过此文件" Padding="10,5" Margin="0,0,8,0"/>
      <StackPanel Margin="0,0,12,0" VerticalAlignment="Center"><TextBlock x:Name="WorkNote" FontSize="13" TextTrimming="CharacterEllipsis"/><ProgressBar x:Name="Meter" Height="4" Margin="0,6,0,0" Foreground="#4157D8" Maximum="100"/></StackPanel>
     </DockPanel>
    </Border>
@@ -114,11 +115,41 @@
     <DockPanel x:Name="LibraryView" Visibility="Collapsed" Margin="34,26">
      <StackPanel DockPanel.Dock="Top">
       <TextBlock Text="个人知识库" Style="{StaticResource Heading}"/>
-      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,12" Text="按文件夹归类。启动和空闲时自动同步，断开目录不会删除原文件。"/>
-      <WrapPanel><Button x:Name="AddDir" Content="＋ 导入文件夹" Style="{StaticResource Go}" Click="AddRoot"/><Button Content="立即同步" Click="Resync" Margin="9,0"/><Button Content="使用知识库提问  →" Click="AskBooks"/></WrapPanel>
+      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,12" Text="每份资料单独保存。移除只清理库内副本，原文件和历史引用保留。"/>
+      <WrapPanel x:Name="LibraryTools">
+       <Button x:Name="AddDir" Content="＋ 导入文件夹" Style="{StaticResource Go}" Click="AddRoot"/>
+       <Button x:Name="SyncNow" Content="立即同步" Click="Resync" Margin="9,0"/>
+       <Button x:Name="BatchSwitch" Content="批量移除" Click="ToggleBatch" Margin="0,0,9,0"/>
+       <Button Content="使用知识库提问  →" Click="AskBooks"/>
+      </WrapPanel>
       <TextBlock x:Name="Summary" Style="{StaticResource Muted}" Margin="0,14,0,4"/>
      </StackPanel>
-     <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sources"/></ScrollViewer>
+     <Grid>
+      <ScrollViewer x:Name="NormalList" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sources"/></ScrollViewer>
+      <DockPanel x:Name="Batch" Visibility="Collapsed" Margin="0,12,0,0">
+       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+        <Button Content="全选当前列表" Click="SelectBooks" DockPanel.Dock="Right" Margin="8,0,0,0"/>
+        <Button Content="取消全选" Click="ClearBooks" DockPanel.Dock="Right" Margin="8,0,0,0"/>
+        <TextBlock Text="筛选" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBox x:Name="NameFilter" TextChanged="FilterBooks" VerticalContentAlignment="Center" Padding="9,5" ToolTip="输入文件名、分类或路径"/>
+       </DockPanel>
+       <DockPanel DockPanel.Dock="Bottom" Margin="0,13,0,0">
+        <Button x:Name="RemoveSelected" Content="移除所选" Click="RemoveBooks" DockPanel.Dock="Right" Background="#FCEAE7" Foreground="#A53123"/>
+        <TextBlock x:Name="PickedCount" VerticalAlignment="Center" Foreground="#435777"/>
+       </DockPanel>
+       <ListBox x:Name="BookList" SelectionMode="Multiple" SelectionChanged="CountPicked" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" HorizontalContentAlignment="Stretch">
+        <ListBox.ItemTemplate><DataTemplate>
+         <DockPanel Margin="9,7">
+          <CheckBox Focusable="False" IsHitTestVisible="False" VerticalAlignment="Center" Margin="0,0,12,0" IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=OneWay}"/>
+          <StackPanel>
+           <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+           <TextBlock Text="{Binding Details}" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="#536580" Margin="0,4,0,0"/>
+          </StackPanel>
+         </DockPanel>
+        </DataTemplate></ListBox.ItemTemplate>
+       </ListBox>
+      </DockPanel>
+     </Grid>
     </DockPanel>
    </Grid>
   </DockPanel>

@@ -14,6 +14,54 @@ static class Checks
             return Task.FromResult(res);
         }
     }
+    static async Task CheckImport(string temp,string pdf){
+        string folder=Path.Combine(temp,"resume");
+        Directory.CreateDirectory(folder);
+        for(int i=0;i<750;i++)File.WriteAllText(Path.Combine(folder,$"{i:D4}.txt"),"示例文档编号 "+i);
+        var db=Store.Load();
+        db.Roots=[new(folder,"试验")];db.Save();
+        var lib=new Library();
+        using(var stop=new CancellationTokenSource()){
+            try{
+                await lib.Refresh(db.Roots.ToArray(),false,stop.Token,db.Excluded,(i,n,f,p,m)=>{if(i==741)stop.Cancel();});
+                throw new Exception("expected cancellation");
+            }catch(OperationCanceledException){}
+        }
+        Assert(Library.Paused && lib.Books.Count==740,"pause after 740 complete records");
+        db=Store.Load();lib=new Library();lib.Restore(db);
+        Assert(lib.Books.Count==740 && Library.Paused,"restart without resuming");
+        int reads=0;
+        await lib.Refresh(db.Roots.ToArray(),false,default,db.Excluded,(i,n,f,p,m)=>reads++);
+        Assert(reads==10 && lib.Books.Count==750 && !Library.Paused,"resume reads only 10 unfinished files");
+        var keep=lib.Books.Keys.Last();
+        var selected=lib.Books.Keys.Where(f=>f!=keep).ToArray();
+        db.Chats[0].Lines.Add(new(false,"answer",[Library.Pieces(lib.Books[selected[0]]).First()]));
+        lib.Exclude(db,selected);
+        db=Store.Load();lib=new Library();lib.Restore(db);
+        await lib.Refresh(db.Roots.ToArray(),true,default,db.Excluded);
+        Assert(lib.Books.Count==1 && lib.Books.ContainsKey(keep) && selected.All(File.Exists)
+               && db.Chats[0].Lines[0].References?.Count==1,"batch excludes 749 on restart and deep sync; original files and chat retained");
+        var trial=Path.Combine(temp,"mixed");
+        Directory.CreateDirectory(trial);
+        File.Copy(pdf,Path.Combine(trial,"a.pdf"));
+        File.WriteAllText(Path.Combine(trial,"b.docx"),"not a docx");
+        File.Copy(pdf,Path.Combine(trial,"c.pdf"));
+        File.WriteAllText(Path.Combine(trial,"d.txt"),"last record");
+        var mixed=new Library();
+        int lastPage=0;
+        await mixed.Refresh([new(trial,"mixed")],false,default,null,(i,n,f,p,m)=>{
+            if(i==1 && p==1)mixed.Skip();
+            if(i==3)lastPage=p;
+        });
+        Assert(mixed.Books.Count==2 && lastPage==2 && mixed.Errors.Count==2 && mixed.Errors[0].Contains("手动跳过"),
+            "skip current PDF during read, corrupt document, next PDF page progress and tail text");
+        using var reader=new ImportWorker();
+        bool expired=false;
+        try{await reader.Read(new(pdf,null),(_,_)=>{},default,TimeSpan.Zero);}
+        catch(IOException){expired=true;}
+        var good=await reader.Read(new(pdf,null),(_,_)=>{},default);
+        Assert(expired && good.Pages?.Count==2,"timeout restarts parser without losing next file");
+    }
     public static async Task Run(){
         string temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
         Store.Home=temp;
@@ -66,6 +114,7 @@ static class Checks
             File.WriteAllBytes(pdf,builder.Build());
             var pages=await Reader.Pages(pdf,token);
             Assert(pages.Count==2 && pages[1].Text.Contains("7801") && pages[1].Number==2,"PDF text and page anchors");
+            await CheckImport(temp,pdf);
             var longBook=new Book(pdf,"","abc","hash",[new(1,new string('a',10000)+" code 5100")]);
             Assert(Library.Search([longBook],"5100").First().Text.Contains("5100"),"long material tail retrieval");
             using var engine=new Engine();
