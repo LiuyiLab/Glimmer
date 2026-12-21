@@ -1,16 +1,28 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 1.6</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 1.6.1</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.1)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
-> **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有 1.6 客户端的用户可继续使用，无需因仓库合并重装。
+> **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
+
+## 1.6.1　导入中断后可以继续
+
+1. **遇到慢文件**　查看底部的文件序号和 PDF 页码，点「跳过此文件」先处理其余资料。
+2. **下次接着导入**　点「停止并保留进度」，重启后在资料库点「继续导入」。完成且未修改的文件会跳过。断点按文件保存，未完成的文档从头读取。
+3. **批量移除**　筛选后逐项勾选，或点「全选当前列表」。核对数量后点「移除所选」并确认。只清理库内副本，原文件和历史引用保留。关联期间不再自动导入已移除的路径。
+
+| Mac · 继续导入 | Windows · 批量移除 |
+| --- | --- |
+| ![Mac 资料库暂停后继续](macos/docs/images/resume.png) | ![Windows 筛选并批量移除](windows/docs/bulk.png) |
+
+**升级提示**　退出旧版后安装到原位置。已有模型和聊天记录可沿用。旧 Windows 版未逐份保存索引，升级后首次需要重建。新版将提取的正文保存在本机用户目录，未额外加密。请先备份，按需导入获授权的资料。
 
 ## 第一次使用
 

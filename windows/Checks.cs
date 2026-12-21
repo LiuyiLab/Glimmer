@@ -41,6 +41,10 @@ static class Checks
         await lib.Refresh(db.Roots.ToArray(),true,default,db.Excluded);
         Assert(lib.Books.Count==1 && lib.Books.ContainsKey(keep) && selected.All(File.Exists)
                && db.Chats[0].Lines[0].References?.Count==1,"batch excludes 749 on restart and deep sync; original files and chat retained");
+        lib.Disconnect(db,db.Roots.Single());
+        var detached=Store.Load();
+        Assert(detached.Roots.Count==0 && detached.Excluded.Count==0 && File.Exists(keep)
+               && Directory.GetFiles(folder).Length==750,"disconnect clears only this index and exclusion list");
         var trial=Path.Combine(temp,"mixed");
         Directory.CreateDirectory(trial);
         File.Copy(pdf,Path.Combine(trial,"a.pdf"));

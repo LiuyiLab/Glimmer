@@ -24,6 +24,6 @@ for line in source.splitlines():
     text=re.sub(r'\*\*([^*]+)\*\*',r'<b>\1</b>',escape(line.lstrip('# ')))
     text=re.sub(r'\[([^\]]+)\]\((https://[^)]+)\)',r'<a href="\2">\1</a>',text)
     html.append(f'<{tag}>{text}</{tag}>')
-assert sum(v.startswith('<img') for v in html)==4
+assert sum(v.startswith('<img') for v in html)==7
 Path('out/package').mkdir(parents=True,exist_ok=True)
 Path('out/package/Guide.html').write_text('\n'.join(html)+'\n</html>',encoding='utf-8')

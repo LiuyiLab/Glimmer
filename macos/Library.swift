@@ -15,6 +15,11 @@ struct LibraryPanel: View {
   @State private var deleting = false
   @State private var name = ""
   @State private var removing: SourceDoc?
+  @State private var bulk = false
+  @State private var marked = Set<UUID>()
+  @State private var confirmBatch = false
+  @State private var nameFilter = ""
+  @State private var notice = ""
   @State private var error = ""
   @State private var loading = false
   @State private var progress = ""
@@ -39,6 +44,7 @@ struct LibraryPanel: View {
   var target:String { category==nil || category=="" ? "未分类" : category! }
   var canEdit:Bool { category != nil && category != "" }
   func select(_ value:String?) {
+    marked=[];nameFilter="";notice=""
     category=value
     selected=e.categories.filter(e.books,value).first?.id
     error="";report=nil
@@ -52,11 +58,15 @@ struct LibraryPanel: View {
     if !folder {panel.allowedContentTypes=SourceDoc.types}
     panel.message="导入到「\(target)」"+(folder ? "，包含子目录，自动同步新增、修改、移动和删除。移出同步范围会移除库内副本。":"。")
     guard panel.runModal() == .OK else {return}
-    let urls=panel.urls
-    error="";report=nil;loading=true;query=""
+    beginImport(panel.urls,folder:folder,into:category ?? "")
+  }
+  func beginImport(_ urls:[URL],folder:Bool,into destination:String) {
+    guard !loading && !e.syncing else {return}
+    error="";report=nil;loading=true;query="";progress="准备导入…";notice=""
+    bulk=false;marked=[];nameFilter=""
     importTask=Task {
       defer { loading=false;importTask=nil }
-      report=await e.importFiles(urls,folders:folder,category:category ?? "") { progress=$0 }
+      report=await e.importFiles(urls,folders:folder,category:destination) { progress=$0 }
       selected=documents.first?.id
     }
   }
@@ -97,9 +107,31 @@ struct LibraryPanel: View {
       }.controlSize(.small).disabled(!canEdit)
     }.frame(width:157).padding(12).background(.quaternary.opacity(0.55),in:RoundedRectangle(cornerRadius:12))
   }
+  var listed:[SourceDoc] {
+    guard bulk && !nameFilter.isEmpty else {return documents}
+    return documents.filter { ($0.origin ?? $0.title).localizedCaseInsensitiveContains(nameFilter) }
+  }
+  func toggle(_ id:UUID) {
+    if !marked.insert(id).inserted {marked.remove(id)}
+  }
+  var batchBar:some View {
+    HStack(spacing:8) {
+      TextField("按文件名或路径筛选",text:$nameFilter).textFieldStyle(.roundedBorder)
+        .onChange(of:nameFilter){marked=[]}
+      Button("全选当前列表"){marked=Set(listed.map(\.id))}
+      Button("取消全选"){marked=[]}.disabled(marked.isEmpty)
+      Button("移除所选（\(marked.count)）",role:.destructive){confirmBatch=true}
+        .disabled(marked.isEmpty)
+    }.controlSize(.small)
+  }
   func bookRow(_ item:SourceDoc) -> some View {
     HStack {
-      Button {selected=item.id} label:{
+      if bulk {
+        Toggle("选择资料",isOn:Binding(get:{marked.contains(item.id)},set:{ on in
+          if on {marked.insert(item.id)} else {marked.remove(item.id)}
+        })).toggleStyle(.checkbox).labelsHidden()
+      }
+      Button {selected=item.id;if bulk {toggle(item.id)}} label:{
         HStack(spacing:10){
           Image(systemName:"doc.text").font(.title2).foregroundStyle(accent)
           VStack(alignment:.leading,spacing:4){
@@ -111,6 +143,7 @@ struct LibraryPanel: View {
           Spacer()
         }.contentShape(Rectangle())
       }.buttonStyle(.plain)
+      if !bulk {
       Menu("移动到"){
         ForEach([""]+e.categories.names,id:\.self){value in
           Button(value.isEmpty ? "未分类":value){
@@ -122,6 +155,7 @@ struct LibraryPanel: View {
         }
       }.fixedSize().controlSize(.small)
       Button("移除",systemImage:"trash"){removing=item}.labelStyle(.iconOnly).buttonStyle(.plain).help("从知识库移除")
+      }
     }.padding(10).background(selected==item.id ? accent.opacity(0.1) : Color.gray.opacity(0.055),in:RoundedRectangle(cornerRadius:9))
   }
   var browser:some View {
@@ -130,8 +164,22 @@ struct LibraryPanel: View {
         Button("导入文档",systemImage:"doc.badge.plus"){choose(folder:false)}
         Button("导入文件夹",systemImage:"folder.badge.plus"){choose(folder:true)}
         Spacer()
-        Text("导入至「\(target)」").font(.caption).lineLimit(1).foregroundStyle(.secondary)
+        Button(bulk ? "退出多选":"批量移除"){
+          bulk.toggle();marked=[];nameFilter="";query="";notice="";report=nil;error=""
+        }.disabled(documents.isEmpty && !bulk)
       }
+      if !loading, !bulk,let pending=e.categories.folders?.first(where:{$0.incomplete==true}) {
+        HStack {
+          Image(systemName:"pause.circle.fill").foregroundStyle(accent)
+          Text("导入已暂停 · "+pending.title).lineLimit(1).truncationMode(.middle).help(pending.path)
+          Spacer()
+          Button("继续导入"){
+            select(pending.category.isEmpty ? nil:pending.category)
+            beginImport([URL(fileURLWithPath:pending.path,isDirectory:true)],folder:true,into:pending.category)
+          }.buttonStyle(.borderedProminent).controlSize(.small).help("核对原目录，只处理新增或有变化的文件，完成后恢复同步。")
+        }
+      }
+      if bulk {batchBar} else {
       HStack {
         TextField("输入问题、关键词或编号",text:$query).textFieldStyle(.roundedBorder)
         if !query.isEmpty {Button("清空"){query=""}.controlSize(.small)}
@@ -140,17 +188,18 @@ struct LibraryPanel: View {
           Text("关键词").tag(false)
         }.labelsHidden().pickerStyle(.segmented).frame(width:160)
       }
+      }
       if filter.isEmpty {
         ScrollView {
           LazyVStack(alignment:.leading,spacing:6) {
-            ForEach(documents){bookRow($0)}
+            ForEach(listed){bookRow($0)}
           }
         }.overlay {
-          if documents.isEmpty {
+          if bulk && listed.isEmpty {Text("当前列表没有匹配的资料").foregroundStyle(.secondary)} else if documents.isEmpty {
             ContentUnavailableView("暂无资料",systemImage:"books.vertical",description:Text("可导入 PDF、Word、TXT 和 Markdown，或粘贴长文。"))
           }
         }
-        if let doc,let p=doc.parts.first {
+        if !bulk, !loading,let doc,let p=doc.parts.first {
           VStack(alignment:.leading,spacing:6){
             Text("原文预览  ·  "+p.label).font(.caption.bold()).foregroundStyle(.secondary)
             Text(p.text).lineLimit(3).textSelection(.enabled)
@@ -176,6 +225,9 @@ struct LibraryPanel: View {
           }
         }.overlay{ if !searching && result.hits.isEmpty {Text("未找到匹配内容，请调整问题或分类。").foregroundStyle(.secondary)} }
       }
+      if bulk {
+        Text("当前列表 \(listed.count) 份 · 只移除库内副本，保留原文件和历史引用。").font(.caption).foregroundStyle(.secondary)
+      } else {
       HStack{
         if filter.isEmpty,let doc {
           Button("仅查此文"){e.useSemantic=semantic;e.attach(doc,full:false);dismiss()}
@@ -188,6 +240,7 @@ struct LibraryPanel: View {
           dismiss()
         }.buttonStyle(.borderedProminent).disabled(documents.isEmpty)
       }
+    }
     }
   }
 
@@ -232,17 +285,19 @@ struct LibraryPanel: View {
         sidebar
         if mode==0 {browser} else {paste}
       }.disabled(loading || e.syncing || !e.libraryError.isEmpty)
-      if loading {
-        HStack{
+      if loading || e.syncing {
+        HStack {
           ProgressView().controlSize(.small)
-          Text(progress).lineLimit(1)
+          let value=e.readProgress.isEmpty ? (loading ? progress:"正在检查同步文件夹…"):e.readProgress
+          Text(value).lineLimit(1).truncationMode(.middle).help(value).monospacedDigit()
           Spacer()
-          Button("停止"){importTask?.cancel()}
+          if !e.readProgress.isEmpty {Button("跳过此文件"){e.currentRead?.cancel()}}
+          if loading {Button("停止并保留进度"){importTask?.cancel()}}
+          else {Button("停止本次同步"){e.stopRefresh=true;e.currentRead?.cancel()}}
         }
-      } else if e.syncing {
-        HStack { ProgressView().controlSize(.small); Text("正在同步文件夹…") }
       } else if !e.libraryError.isEmpty || !error.isEmpty {
         Text(e.libraryError.isEmpty ? error:e.libraryError).foregroundStyle(.orange).lineLimit(2)
+      } else if !notice.isEmpty {Text(notice).foregroundStyle(.secondary)
       } else if let report {
         HStack{
           Text(report.summary)
@@ -252,7 +307,7 @@ struct LibraryPanel: View {
         Text(e.lastSync.isEmpty ? "按问题自动选取证据，支持跨文档比较。点击出处查看原文。关联目录内的增删、改名和移动会自动同步。" : e.lastSync).lineLimit(1)
           .font(.caption).foregroundStyle(.secondary)
       }
-    }.padding(20).frame(width:802,height:520).interactiveDismissDisabled(loading)
+    }.padding(20).frame(width:838,height:552).interactiveDismissDisabled(loading)
       .task(id:SearchKey(text:filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id), revisions:filter.isEmpty ? [] : documents.map{$0.tracking?.stamp})) {
         guard !filter.isEmpty else {return}
         searching=true;result=SearchResults(hits:[],semantic:false)
@@ -288,6 +343,20 @@ struct LibraryPanel: View {
           catch {self.error=error.localizedDescription}
         }
       } message:{Text("分类中的资料将移回「未分类」，文件和历史问答均会保留。")}
+      .onChange(of:e.books.map(\.id)){_,ids in
+        if !marked.isEmpty {marked.formIntersection(ids)}
+      }
+      .alert("从知识库移除选中的 \(marked.count) 份资料？",isPresented:$confirmBatch){
+        Button("取消",role:.cancel){}
+        Button("移除所选",role:.destructive){
+          do {
+            let count=marked.count
+            try e.removeBooks(marked)
+            marked=[];bulk=false;nameFilter="";selected=documents.first?.id
+            error="";notice="已移除 \(count) 份库内副本，原文件和历史引用已保留。"
+          } catch {self.error=error.localizedDescription}
+        }
+      } message:{Text("只会移除选中的库内副本。原文件和历史引用保留，已关联文件夹中的这些路径将不再自动导入。")}
       .alert("从知识库移除此文档？",isPresented:Binding(get:{removing != nil},set:{if !$0{removing=nil}}),presenting:removing){item in
         Button("取消",role:.cancel){}
         Button("移除",role:.destructive){

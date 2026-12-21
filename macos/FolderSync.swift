@@ -8,6 +8,7 @@ struct LinkedFolder: Codable, Identifiable, Equatable, Sendable {
   var category:String
   var identity:String?
   var paused=false
+  var incomplete:Bool?
   var excluded=Set<String>()
   var title:String { URL(fileURLWithPath:path).lastPathComponent }
 }
@@ -34,6 +35,25 @@ struct FileTrace:Codable, Equatable, Sendable {
 }
 
 @MainActor extension Engine {
+  // Old imports wrote each document before registering its root. Recover only
+  // unambiguous groups lacking a catalog. Never start a scan on that inference.
+  func recoverIncompleteFolders() {
+    guard categories.folders==nil else {return}
+    var recovered=[LinkedFolder]()
+    for (id,group) in Dictionary(grouping:books,by:{$0.folderID}) {
+      guard let id, let sample=group.first,let path=sample.tracking?.path,
+            let relative=sample.origin,relative.contains("/"),path.hasSuffix("/"+relative) else {continue}
+      let prefix=String(path.dropLast(relative.count))
+      let root=prefix+relative.prefix(while:{$0 != "/"})
+      guard !root.isEmpty,group.allSatisfy({ doc in
+        guard let origin=doc.origin,let file=doc.tracking?.path else {return false}
+        return file==prefix+origin && file.hasPrefix(root+"/")
+      }) else {continue}
+      recovered.append(LinkedFolder(id:id,path:String(root),category:categories.name(sample),paused:true,incomplete:true))
+    }
+    if !recovered.isEmpty {categories.folders=recovered.sorted{$0.path<$1.path}}
+  }
+
   func storeFolders(_ value:[LinkedFolder]) throws {
     var next=categories
     next.folders=value
@@ -62,8 +82,8 @@ struct FileTrace:Codable, Equatable, Sendable {
 
   func refreshFolders() async {
     guard !syncing,libraryError.isEmpty,let roots=categories.folders,roots.contains(where:{!$0.paused}) else {return}
-    syncing=true
-    defer {syncing=false}
+    syncing=true;stopRefresh=false
+    defer {syncing=false;stopRefresh=false}
     _=await reconcile(roots.filter{!$0.paused},manual:false){_ in}
   }
 
@@ -83,23 +103,26 @@ struct FileTrace:Codable, Equatable, Sendable {
     guard !syncing,libraryError.isEmpty else {
       report.failures.append("正在同步或资料库暂不可用。");return report
     }
-    syncing=true
-    defer {syncing=false}
+    syncing=true;stopRefresh=false
+    defer {syncing=false;stopRefresh=false}
     for url in urls {
       if Task.isCancelled { report.stopped=true; break }
       do {
         let path=url.resolvingSymlinksInPath().standardizedFileURL.path
         let roots=categories.folders ?? []
         var root=roots.first{$0.path==path} ?? LinkedFolder(path:path,category:category)
-        let isNew = !roots.contains{$0.id==root.id}
         if root.identity==nil {root.identity=try LinkedFolder.identifier(path)}
+        let keepPaused=root.paused && root.incomplete != true
+        root.paused=true; root.incomplete=true
+        try storeFolders(roots.filter{$0.id != root.id}+[root])
         let batch=await reconcile([root],manual:true,progress:progress)[root.id] ?? ImportReport()
         report.moved+=batch.moved
         report.added+=batch.added;report.updated+=batch.updated;report.skipped+=batch.skipped
         report.duplicates+=batch.duplicates;report.failures+=batch.failures
         if batch.stopped {report.stopped=true;break}
-        if isNew && !batch.unavailable {
-          try storeFolders((categories.folders ?? [])+[root])
+        if !batch.unavailable {
+          root.paused=keepPaused;root.incomplete=nil
+          try storeFolders((categories.folders ?? []).filter{$0.id != root.id}+[root])
         }
         displaySync(batch,root)
       } catch {report.failures.append(error.localizedDescription)}
@@ -120,7 +143,7 @@ struct FileTrace:Codable, Equatable, Sendable {
       return all.filter{path.hasPrefix($0.path+"/")}.max{$0.path.count<$1.path.count}
     }
     for root in roots {
-      if Task.isCancelled {reports[root.id]?.stopped=true;break}
+      if Task.isCancelled || stopRefresh {reports[root.id]?.stopped=true;break}
       progress("正在检查「"+root.title+"」及其子目录…")
       do {
         let snapshot=try await withThrowingTaskGroup(of:Inventory.self) { group in
@@ -167,26 +190,24 @@ struct FileTrace:Codable, Equatable, Sendable {
     }
     for (i,item) in entries.enumerated() {
       let root=item.root,trace=item.trace
-      if Task.isCancelled {reports[root.id]?.stopped=true;return reports}
+      if Task.isCancelled || stopRefresh {reports[root.id]?.stopped=true;return reports}
       let old=prior[trace.path]
       if old?.tracking==trace {
         if manual {reports[root.id]?.duplicates+=1}
         continue
       }
-      progress("\(i+1)/\(entries.count) · "+item.url.lastPathComponent)
+      if !manual && deferredFiles[trace.path]==trace.stamp {
+        reports[root.id]?.skipped+=1
+        continue
+      }
+      let label="\(i+1)/\(entries.count) · "+item.url.lastPathComponent
+      progress(label)
       do {
-        var doc=try await withThrowingTaskGroup(of:SourceDoc.self) { group in
-          group.addTask {
-            guard try FileTrace(item.url)==trace else {throw Problem("文件已变化，下次再试。")}
-            var result=try SourceDoc.read(item.url)
-            try Task.checkCancellation()
-            guard try FileTrace(item.url)==trace else {throw Problem("文件正在写入，下次再试。")}
-            result.tracking=trace;result.folderID=root.id;result.origin=item.relative
-            return result
-          }
-          return try await group.next()!
-        }
+        var doc=try await readForImport(item.url,trace:trace,label:label)
+        doc.tracking=trace;doc.folderID=root.id;doc.origin=item.relative
         try Task.checkCancellation()
+        if stopRefresh {throw CancellationError()}
+        deferredFiles[trace.path]=nil
         let candidates=old==nil ? missing.filter{!claimed.contains($0.id) && $0.parts==doc.parts} : []
         let match=old ?? (candidates.count==1 ? candidates.first:nil)
           ?? books.first{$0.tracking==nil && $0.original==nil && $0.origin==item.relative && $0.parts==doc.parts}
@@ -208,12 +229,13 @@ struct FileTrace:Codable, Equatable, Sendable {
         }
       } catch is CancellationError {reports[root.id]?.stopped=true;return reports}
       catch {
+        deferredFiles[trace.path]=trace.stamp
         reports[root.id]?.failures.append((item.relative ?? item.url.lastPathComponent)+" · "+error.localizedDescription)
       }
     }
     // Only scheduled/full refreshes may retire entries. Never infer deletion
     // from an unreadable directory, a filtered entry or a changed mount.
-    if !manual && !Task.isCancelled {
+    if !manual && !Task.isCancelled && !stopRefresh {
       for doc in missing where !claimed.contains(doc.id) {
         guard let root=owner(doc),let snapshot=snapshots[root.id],snapshot.failures.isEmpty,
               let file=doc.tracking, Inventory.absent(file.path),
@@ -301,16 +323,16 @@ struct FolderManager: View {
                 Text(root.title).fontWeight(.medium).lineLimit(1)
                 Spacer()
                 Text(root.category.isEmpty ? "未分类" : root.category).font(.caption).lineLimit(1)
-                Button(root.paused ? "恢复":"暂停") {
+                Button(root.incomplete==true ? "待继续" : root.paused ? "恢复":"暂停") {
                   do {
                     try e.configureFolder(root.id,paused:!root.paused)
                     if root.paused {Task{await e.refreshFolders()}}
                   } catch {self.error=error.localizedDescription}
-                }.disabled(e.syncing)
+                }.disabled(e.syncing || root.incomplete==true)
                 Button("解除"){removal=root}.disabled(e.syncing)
               }
               Text(root.path).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-              Text(root.paused ? "已暂停" : e.folderStatus[root.id] ?? "等待检查")
+              Text(root.incomplete==true ? "导入未完成，请回到资料库点击「继续导入」。" : root.paused ? "已暂停" : e.folderStatus[root.id] ?? "等待检查")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }.padding(12).background(.quaternary,in:RoundedRectangle(cornerRadius:10))
           }

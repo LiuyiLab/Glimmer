@@ -104,8 +104,8 @@ public partial class Shell
             var remove=new Button{Content="断开",Margin=new Thickness(7,0,0,0),Padding=new Thickness(10,6,10,6)};
             remove.IsEnabled=change.IsEnabled=!Paused;
             remove.Click+=async (_,_)=>{
-                if(MessageBox.Show(this,"停止同步此文件夹？原文件和已保存对话不受影响。","断开文件夹",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-                db.Roots.Remove(r);db.Save();await Sync(false);
+                if(MessageBox.Show(this,"断开后会清除该目录的索引与排除记录。原文件和已保存对话不受影响。","断开文件夹",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                try{lib.Disconnect(db,r);RenderLibrary();await Sync(false);}catch(Exception ex){Warn(ex.Message);}
             };
             change.Click+=async (_,_)=>{
                 if(Category(r.Category) is string name){db.Roots[db.Roots.IndexOf(r)]=new(r.Path,name);db.Save();await Sync(false);}

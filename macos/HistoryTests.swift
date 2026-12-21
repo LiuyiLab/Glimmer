@@ -2,6 +2,7 @@ import Foundation
 import PDFKit
 @main struct Tests {
  @MainActor static func main() async throws {
+    ImportReader.runWorkerIfNeeded()
     let p=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer {try? FileManager.default.removeItem(at:p)}
     let empty=Inspection(at:p,fast:true)
@@ -106,7 +107,7 @@ import PDFKit
         let u=p.appendingPathComponent("scan.pdf")
         precondition(pdf.write(to:u))
         for _ in 0..<3 {
-            let parsed=try SourceDoc.read(u).parts.map(\.text).joined().filter{!$0.isWhitespace}
+            let parsed=try await ImportReader.extract(u,trace:FileTrace(u)){_ in}.parts.map(\.text).joined().filter{!$0.isWhitespace}
             print("OCR",parsed)
             for row in rows {precondition(parsed.contains(row.filter{!$0.isWhitespace}))}
         }
@@ -199,6 +200,7 @@ import PDFKit
     }
     try await test15(p)
     try await test16(p)
+    try await testInterruptedImport(p)
     let store=Archive(p)
     if CommandLine.arguments.contains("--smoke") {
         let e=Engine(archive:store)
@@ -494,5 +496,76 @@ import PDFKit
       pdf.endPDFPage()
     }
     pdf.closePDF()
+ }
+}
+
+extension Tests {
+ @MainActor static func testInterruptedImport(_ base:URL) async throws {
+    let fm=FileManager.default,root=base.appendingPathComponent("断点")
+    try fm.createDirectory(at:root,withIntermediateDirectories:true)
+    for i in 0..<750 {
+      try "非真实资料 \(i)".write(to:root.appendingPathComponent(String(format:"%04d.txt",i)),atomically:true,encoding:.utf8)
+    }
+    let store=Archive(base.appendingPathComponent("恢复测试"))
+    let first=Engine(archive:store)
+    try first.editCategory(nil,to:"示例")
+    let job=Task {await first.importFiles([root],folders:true,category:"示例"){ label in
+      if label.hasPrefix("741/") {withUnsafeCurrentTask{$0?.cancel()}}
+    }}
+    let stopped=await job.value
+    precondition(stopped.stopped && first.books.count==740 && first.categories.folders?.first?.paused==true)
+    let savedIDs=Set(first.books.map(\.id))
+    let fresh=Engine(archive:store)
+    await fresh.refreshFolders()
+    precondition(fresh.categories.folders?.first?.incomplete==true && fresh.books.count==740)
+    // Simulate the previous version's interrupted import with no saved folder.
+    var catalog=fresh.categories
+    catalog.folders=nil
+    try fresh.shelf.saveCategories(catalog)
+    let recovered=Engine(archive:store)
+    await recovered.refreshFolders()
+    precondition(recovered.categories.folders?.count==1 && recovered.categories.folders?.first?.paused==true)
+    precondition(recovered.books.count==740)
+    let paused=recovered.categories.folders![0]
+    let resumed=await recovered.importFiles([URL(fileURLWithPath:paused.path)],folders:true,category:paused.category){_ in}
+    precondition(resumed.duplicates==740 && resumed.added==10 && resumed.failures.isEmpty)
+    precondition(recovered.books.count==750 && savedIDs.isSubset(of:Set(recovered.books.map(\.id))))
+    print("PASS interrupted at 740/750, paused across restart, legacy recovery, resume without re-reading 740")
+    let firstDoc=recovered.books[0]
+    recovered.attach(firstDoc,full:true)
+    let unrelated=try SourceDoc("独立文档",[("","其他分类中的保留记录")])
+    try recovered.addBook(unrelated)
+    let ids=Set(recovered.categories.filter(recovered.books,"示例").map(\.id))
+    let moved=firstDoc.id,staged=recovered.shelf.url.appendingPathComponent("Organization/Removal/"+UUID().uuidString)
+    try fm.createDirectory(at:staged,withIntermediateDirectories:true)
+    try fm.moveItem(at:recovered.shelf.path(moved),to:staged.appendingPathComponent(moved.uuidString+".json"))
+    let repaired=try recovered.shelf.load()
+    precondition(repaired.count==751)
+    try recovered.removeBooks(ids)
+    precondition(recovered.source==nil && recovered.books==[unrelated] && recovered.categories.assignments.isEmpty)
+    let remaining=Engine(archive:store)
+    await remaining.refreshFolders()
+    let originalCount=try fm.contentsOfDirectory(atPath:root.path).count
+    precondition(remaining.books==[unrelated] && originalCount==750 && remaining.categories.folders?[0].excluded.count==750)
+    print("PASS interrupted removal rollback, bulk removal of 750, other category intact, 750 originals retained and excluded on refresh")
+    let stall=Process()
+    stall.executableURL=URL(fileURLWithPath:"/bin/sleep")
+    stall.arguments=["15"]
+    do {_=try await ImportReader.collect(stall,pdf:false,stall:0.15){_ in};fatalError("timeout not detected")}
+    catch let issue as Problem {precondition(issue.message.contains("超时"))}
+    precondition(!stall.isRunning)
+    let pdf=base.appendingPathComponent("跳过.pdf")
+    try makePDF(pdf,["First","Next","Last"])
+    let bad=base.appendingPathComponent("损坏.pdf")
+    try Data("not pdf".utf8).write(to:bad)
+    let good=base.appendingPathComponent("保留.txt")
+    try "书籍 830".write(to:good,atomically:true,encoding:.utf8)
+    let skipTask=Task {await remaining.importFiles([pdf,bad,good],folders:false,category:""){_ in}}
+    while remaining.currentRead==nil {await Task.yield()}
+    remaining.currentRead?.cancel()
+    let report=await skipTask.value
+    precondition(report.added==1 && report.failures.count==2 && !report.stopped)
+    precondition(report.failures[0].contains("手动跳过"))
+    print("PASS stalled worker timeout, skip current, corrupt PDF does not block next file")
  }
 }

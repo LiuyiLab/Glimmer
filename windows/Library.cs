@@ -186,6 +186,16 @@ class Library
             }
         }
     }
+    public void Disconnect(Store db,Root root){
+        var original=db.Roots;
+        var ignored=db.Excluded;
+        db.Roots=original.Where(r=>r!=root).ToList();
+        db.Excluded=ignored.Where(f=>!Under(root.Path,f)).ToList();
+        try{db.Save();}catch{db.Roots=original;db.Excluded=ignored;throw;}
+        foreach(string file in Books.Keys.Where(f=>Under(root.Path,f)).ToArray()){
+            Books.Remove(file);Drop(file);
+        }
+    }
     public void Exclude(Store db,IEnumerable<string> selected){
         var files=selected.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if(files.Any(f=>!Books.ContainsKey(f)))throw new IOException("列表已变化，请重新选择。");

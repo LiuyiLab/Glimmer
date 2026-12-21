@@ -3,10 +3,10 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Muse Glimmer 应用图标"></p>
 <h1 align="center">Muse Glimmer for Mac</h1>
 <p align="center">让知识库跟着文件夹更新，点击回答中的出处直达原文</p>
-<p align="center"><b>中文版 1.6</b> · Apple 芯片 · macOS 14+</p>
+<p align="center"><b>中文版 1.6.1</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.0">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-arm64.dmg"><b>下载 Mac 安装包 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.1">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
 
 ## 康复医学备课演示
 
@@ -22,9 +22,9 @@
 
 ![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](docs/images/home.jpg)
 
-Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.6 会同步删除、改名和移动，并支持点击出处打开原文件**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
+Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.6.1 支持暂停后续导、跳过卡住的文件和批量移除库内副本**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
 
-[下载带全部截图的离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
+[下载带全部截图的离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
 
 > **下载前请确认**　DMG 包含客户端、安装工具和图文说明。首次安装 GGUF 标准版约需 17.4 GB，加速版约需 19.3 GB。建议准备 32 GB 以上统一内存，并留出 23 GB 磁盘空间。当前版本未经 Apple 公证。
 
@@ -32,11 +32,11 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ### 1　下载并拖入「应用程序」
 
-点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.0/Muse-Glimmer-1.6-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.6-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
+点击 [下载 Mac 安装包](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-arm64.dmg)。在「下载」文件夹双击 **Muse-Glimmer-1.6.1-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
 
 ![访达中的安装窗口。把蓝色星光图标拖到 Applications 文件夹](docs/images/install.png)
 
-上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.6」，拖拽步骤相同。
+上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.6.1」，拖拽步骤相同。
 
 从访达的「应用程序」打开 **Muse Glimmer**。升级前请先退出旧版并备份对话。已有模型可以复用。
 
@@ -68,7 +68,7 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ## 这台 Mac 能运行吗？
 
-| 项目 | 1.6 的要求与限制 |
+| 项目 | 1.6.1 的要求与限制 |
 | --- | --- |
 | 芯片和系统 | Apple 芯片、Metal、macOS 14 或更新版本。没有 Intel 版 |
 | 统一内存 | 低于 20 GB 时向导阻止自动加载。20 至 31 GB 可能吃紧，建议 32 GB 以上 |
@@ -110,7 +110,19 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 
 ![个人专业知识库，松林分馆活动简报已移到四月子目录](docs/images/library.png)
 
-同名且正文相同的资料会跳过。隐藏项、符号链接、应用包和不支持的格式不导入。点击「停止」会保留已入库的资料。单独「导入文档」会保存文字和原件位置，支持打开出处，文件变动不会自动入库。
+同名且正文相同的资料会跳过。隐藏项、符号链接、应用包和不支持的格式不导入。单独「导入文档」会保存文字和原件位置，支持打开出处，文件变动不会自动入库。
+
+**查看导入进度**　下方显示文件序号和名称。处理 PDF 时还会显示页码。识别扫描件可能较慢，可以点「跳过此文件」先处理后面的资料。PDF 或 Word 解析连续 90 秒没有进展会自动跳过，结束后可查看失败详情。
+
+![导入 PDF 时查看页码、跳过当前文件或停止并保留进度](docs/images/import.png)
+
+**中途停止与继续**　点「停止并保留进度」。重新打开「个人专业知识库」，在暂停的文件夹旁点「继续导入」。已保存且未修改的文件会跳过，中途停止的那份会从头读取。单独选择的散装文件需要重新选择。若旧版中断后未显示续导入口，请重新选择原文件夹。
+
+![文件夹暂停后可选择继续导入](docs/images/resume.png)
+
+**批量移除**　选中分类后点「批量移除」，按文件名或路径筛选，逐项勾选或点「全选当前列表」。核对数量，点「移除所选」并确认。修改筛选条件会清空勾选。原件和历史引用保留，关联文件夹中的这些路径不再自动导入。想重新收录，可用「导入文档」选择原件。
+
+![按当前列表勾选两份资料，确认前可取消全选](docs/images/bulk.png)
 
 **3　管理文件夹同步**　点右上角的「文件夹同步」，可以立即检查、暂停、恢复或解除关联。应用启动时补查一次，运行时约每 30 秒检查一次。子目录里新增的文档进入关联分类，原路径的文件修改后更新库中内容，保留手动调整的分类。
 

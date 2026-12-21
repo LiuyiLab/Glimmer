@@ -4,6 +4,7 @@ import NaturalLanguage
 // nil scope means all documents. The empty name is reserved for uncategorized items.
 struct Categories: Codable, Equatable {
   var names = [String]()
+  var committedRemoval:UUID?
   var folders: [LinkedFolder]? = nil
   var assignments = [String:String]()
   func name(_ doc: SourceDoc) -> String { assignments[doc.id.uuidString] ?? "" }
@@ -108,6 +109,11 @@ struct ImportReport {
                    progress:(String)->Void) async -> ImportReport {
     if folders {return await linkFolders(urls,category:category,progress:progress)}
     var result=ImportReport()
+    guard !syncing,libraryError.isEmpty else {
+      result.failures=["正在同步或资料库暂不可用。"];return result
+    }
+    syncing=true;stopRefresh=false
+    defer {syncing=false;stopRefresh=false}
     do {
       progress("正在查找可导入的文件…")
       let batch=try await withThrowingTaskGroup(of:ImportList.self) { group in
@@ -117,18 +123,12 @@ struct ImportReport {
       result.skipped=batch.skipped; result.failures=batch.failures
       for (i,item) in batch.files.enumerated() {
         try Task.checkCancellation()
-        progress("\(i+1)/\(batch.files.count) · "+item.url.lastPathComponent)
+        let label="\(i+1)/\(batch.files.count) · "+item.url.lastPathComponent
+        progress(label)
         do {
-          var doc=try await withThrowingTaskGroup(of:SourceDoc.self) { group in
-            group.addTask {
-              let start=try FileTrace(item.url)
-              var value=try SourceDoc.read(item.url)
-              guard try FileTrace(item.url)==start else {throw Problem("文件正在写入，请稍后导入。")}
-              value.original=start
-              return value
-            }
-            return try await group.next()!
-          }
+          let start=try FileTrace(item.url)
+          var doc=try await readForImport(item.url,trace:start,label:label)
+          doc.original=start
           try Task.checkCancellation()
           doc.origin=item.relative
           if let n=books.firstIndex(where:{$0.title==doc.title && $0.parts==doc.parts}) {
@@ -258,5 +258,45 @@ actor KnowledgeSearch {
       Reference(id:i+1,document:t.1.id,title:t.1.origin ?? t.1.title,passage:t.2)
     }
     return SearchResults(hits:hits,semantic:active && (words[lang] != nil || query != nil),total:selection.total)
+  }
+}
+
+// Stage only library-owned UUID records. The atomic catalog write is the
+// commit point. An interrupted batch is rolled back or completed at launch.
+extension Shelf {
+  private var staging:URL {url.appendingPathComponent("Organization/Removal")}
+  func recoverRemoval()throws {
+    let fm=FileManager.default
+    guard fm.fileExists(atPath:staging.path) else {return}
+    let committed=try categories().committedRemoval
+    for dir in try fm.contentsOfDirectory(at:staging,includingPropertiesForKeys:nil) {
+      guard let token=UUID(uuidString:dir.lastPathComponent),
+            try dir.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink==false else {continue}
+      for file in try fm.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil) {
+        guard file.pathExtension=="json",let id=UUID(uuidString:file.deletingPathExtension().lastPathComponent) else {continue}
+        if committed==token {try fm.removeItem(at:file)}
+        else {try fm.moveItem(at:file,to:path(id))}
+      }
+      if try fm.contentsOfDirectory(atPath:dir.path).isEmpty {try fm.removeItem(at:dir)}
+    }
+  }
+  func removeBatch(_ ids:Set<UUID>,categories:inout Categories)throws {
+    try recoverRemoval()
+    let fm=FileManager.default,token=UUID()
+    let dir=staging.appendingPathComponent(token.uuidString)
+    try fm.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+    do {
+      for id in ids {
+        let file=path(id)
+        try fm.moveItem(at:file,to:dir.appendingPathComponent(file.lastPathComponent))
+      }
+      categories.committedRemoval=token
+      try saveCategories(categories)
+    } catch {
+      try recoverRemoval()
+      throw error
+    }
+    // A failure to clean up after commit must not bring records back.
+    try? recoverRemoval()
   }
 }

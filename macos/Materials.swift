@@ -58,7 +58,7 @@ struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
   static let types = ["pdf", "docx", "doc", "txt", "md"].compactMap {
     UTType(filenameExtension: $0)
   }
-  static func read(_ url: URL) throws -> SourceDoc {
+  static func read(_ url: URL, pageProgress: (Int,Int)->Void = {_,_ in}) throws -> SourceDoc {
     let ext = url.pathExtension.lowercased()
     var pages = [(String, String)]()
     switch ext {
@@ -68,6 +68,7 @@ struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
       }
       for i in 0..<pdf.pageCount {
         try Task.checkCancellation()
+        pageProgress(i+1,pdf.pageCount)
         let text = try autoreleasepool { () throws -> String in
           guard let page = pdf.page(at: i) else { throw Problem("无法读取第 \(i+1) 页") }
           let s = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -111,6 +112,7 @@ struct Shelf {
   }
   func load() throws -> [SourceDoc] {
     if !FileManager.default.fileExists(atPath: url.path) { return [] }
+    try recoverRemoval()
     return try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
       .filter { $0.pathExtension == "json" }.map {
         try JSONDecoder().decode(SourceDoc.self, from: Data(contentsOf: $0))
@@ -234,13 +236,13 @@ enum Scan {
       }
       return cg
     }
-    func recognize(_ image: CGImage, _ languages: [String], cpu: Bool = false) throws -> [Row] {
+    func recognize(_ image: CGImage, _ languages: [String], cpu: Bool = true) throws -> [Row] {
       try Task.checkCancellation()
       let request = VNRecognizeTextRequest()
       request.recognitionLevel = .accurate
       request.recognitionLanguages = languages
       request.usesLanguageCorrection = true
-      if cpu, let device = try request.supportedComputeStageDevices[.main]?.first(where: { if case .cpu = $0 { return true }; return false }) {
+      if cpu, let device = MLComputeDevice.allComputeDevices.first(where: { if case .cpu = $0 { return true }; return false }) {
         request.setComputeDevice(device, for: .main)
       }
       try VNImageRequestHandler(cgImage: image).perform([request])
@@ -254,7 +256,7 @@ enum Scan {
     let image = try render(1600)
     var rows: [Row]
     do { rows = try recognize(image, languages) }
-    catch { rows = try recognize(image, languages, cpu: true) }
+    catch { rows = try recognize(image, languages, cpu: false) }
     // Upscaling can distort larger Chinese glyphs. Compare uncertain rows at
     // a second scale and preserve row order, script and digits.
     if rows.isEmpty || rows.contains(where: { $0.latin || $0.confidence < 0.4 || $0.box.height < 0.015 }) {
@@ -280,5 +282,140 @@ enum Scan {
     }
     try Task.checkCancellation()
     return rows.map(\.text).joined(separator: "\n")
+  }
+}
+
+// PDFKit, Vision and textutil can block inside a single page. Use an isolated
+// process for those formats so cancellation does not wait on a native call.
+// Anonymous temporary handles never create a named copy in the library.
+enum ImportReader {
+  static func runWorkerIfNeeded() {
+    let args=CommandLine.arguments
+    guard args.count==3, args[1]=="--extract-library-pdf" else {return}
+    let url=URL(fileURLWithPath:args[2])
+    guard url.pathExtension.lowercased()=="pdf" else {exit(2)}
+    let parent=getppid()
+    do {
+      let doc=try SourceDoc.read(url) { page,count in
+        if getppid() != parent {exit(3)}
+        FileHandle.standardError.write(Data("\n@page \(page) \(count)\n".utf8))
+      }
+      FileHandle.standardOutput.write(try JSONEncoder().encode(doc))
+      exit(0)
+    } catch {
+      FileHandle.standardOutput.write(Data(error.localizedDescription.utf8))
+      exit(2)
+    }
+  }
+
+  static func extract(_ url:URL, trace:FileTrace, stall:TimeInterval=90,
+                      update:@escaping @MainActor @Sendable (String)->Void) async throws -> SourceDoc {
+    try Task.checkCancellation()
+    guard try FileTrace(url)==trace else {throw Problem("文件已变化，请重试。")}
+    let ext=url.pathExtension.lowercased()
+    let doc:SourceDoc
+    if ["pdf","doc","docx"].contains(ext) {
+      let pdf=ext=="pdf"
+      let task=Process()
+      if pdf {
+        task.executableURL=Bundle.main.executableURL
+        task.arguments=["--extract-library-pdf",url.path]
+      } else {
+        task.executableURL=URL(fileURLWithPath:"/usr/bin/textutil")
+        task.arguments=["-convert","txt","-format",ext,"-noload","-encoding","UTF-8","-stdout",url.path]
+      }
+      let data=try await collect(task,pdf:pdf,stall:stall,update:update)
+      try Task.checkCancellation()
+      if pdf {
+        doc=try JSONDecoder().decode(SourceDoc.self,from:data)
+      } else {
+        guard let text=String(data:data,encoding:.utf8) else {throw Problem("Word 文字解码失败。")}
+        doc=try SourceDoc(url.lastPathComponent,[("",text)])
+      }
+    } else {
+      doc=try SourceDoc.read(url)
+    }
+    try Task.checkCancellation()
+    guard try FileTrace(url)==trace else {throw Problem("文件正在写入，请稍后重试。")}
+    return doc
+  }
+
+  static func collect(_ task:Process,pdf:Bool,stall:TimeInterval,
+                      update:@escaping @MainActor @Sendable (String)->Void) async throws -> Data {
+    guard let raw=tmpfile() else {throw Problem("无法准备临时存储。")}
+    defer {fclose(raw)}
+    guard let log=tmpfile() else {throw Problem("无法准备进度记录。")}
+    defer {fclose(log)}
+    let output=FileHandle(fileDescriptor:fileno(raw),closeOnDealloc:false)
+    task.standardOutput=output
+    task.standardError=FileHandle(fileDescriptor:fileno(log),closeOnDealloc:false)
+    task.standardInput=FileHandle.nullDevice
+    try Task.checkCancellation()
+    try task.run()
+    var last=ProcessInfo.processInfo.systemUptime, position:off_t=0, page="", bytes:off_t=0
+    do {
+      while task.isRunning {
+        try await Task.sleep(nanoseconds:100_000_000)
+        let now=ProcessInfo.processInfo.systemUptime
+        var st=stat()
+        if fstat(fileno(raw),&st)==0 && st.st_size>bytes {bytes=st.st_size;last=now}
+        if pdf, fstat(fileno(log),&st)==0, st.st_size>position {
+          let start=max(0,st.st_size-4096)
+          var chunk=[UInt8](repeating:0,count:Int(st.st_size-start))
+          let n=pread(fileno(log),&chunk,chunk.count,start)
+          if n>0 {
+            position=start+off_t(n)
+            let lines=String(decoding:chunk.prefix(n),as:UTF8.self).split(separator:"\n")
+            if let line=lines.last(where:{$0.hasPrefix("@page ")}) {
+              let parts=line.split(separator:" ")
+              if parts.count==3,let a=Int(parts[1]),let b=Int(parts[2]) {
+                let label="第 \(a)/\(b) 页"
+                if label != page {page=label;last=now;await update(label)}
+              }
+            }
+          }
+        }
+        if now-last>=stall {throw Problem("\(page) 读取超时，已跳过，请检查后重试。")}
+      }
+    } catch {
+      if task.isRunning {
+        task.terminate()
+        for _ in 0..<10 where task.isRunning {
+          await Task.detached {try? await Task.sleep(nanoseconds:20_000_000)}.value
+        }
+        if task.isRunning {kill(task.processIdentifier,SIGKILL)}
+      }
+      throw error
+    }
+    try Task.checkCancellation()
+    try output.seek(toOffset:0)
+    let data=try output.readToEnd() ?? Data()
+    guard task.terminationReason == .exit && task.terminationStatus==0 else {
+      if pdf && task.terminationStatus==2 && !data.isEmpty && data.count<512 {
+        throw Problem(String(decoding:data,as:UTF8.self))
+      }
+      throw Problem(pdf ? "PDF 解析失败，已跳过。" : "Word 读取失败，请另存为未加密的 DOCX。")
+    }
+    return data
+  }
+}
+
+@MainActor extension Engine {
+  func readForImport(_ url:URL,trace:FileTrace,label:String) async throws -> SourceDoc {
+    try Task.checkCancellation()
+    readProgress=label
+    let reader=Task { [weak self] in try await ImportReader.extract(url,trace:trace) { page in
+      self?.readProgress=label+" · "+page
+    }}
+    currentRead=reader
+    defer {currentRead=nil;readProgress=""}
+    do {
+      let value=try await withTaskCancellationHandler(operation:{try await reader.value},onCancel:{reader.cancel()})
+      try Task.checkCancellation()
+      return value
+    } catch is CancellationError {
+      if Task.isCancelled || stopRefresh {throw CancellationError()}
+      throw Problem("手动跳过，重新导入文件夹可重试。")
+    }
   }
 }

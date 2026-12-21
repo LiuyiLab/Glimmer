@@ -89,6 +89,10 @@ struct Archive {
     @Published var folderStatus=[UUID:String]()
     @Published var lastSync=""
     var syncTask:Task<Void,Never>?
+    @Published var readProgress = ""
+    var currentRead: Task<SourceDoc,Error>?
+    var stopRefresh=false
+    var deferredFiles=[String:String]()
     var scopeLabel:String {
         guard let scope else{return "全部资料"}
         return scope.isEmpty ? "未分类" : scope
@@ -105,13 +109,26 @@ struct Archive {
         books.insert(doc,at:0)
     }
     func removeBook(_ doc:SourceDoc, exclude:Bool=true)throws {
-        if exclude,let path=doc.tracking?.path, var roots=categories.folders {
-            for i in roots.indices where path.hasPrefix(roots[i].path+"/"){roots[i].excluded.insert(path)}
-            try storeFolders(roots)
+        try removeBooks([doc.id],exclude:exclude)
+    }
+    func removeBooks(_ ids:Set<UUID>,exclude:Bool=true)throws {
+        guard !ids.isEmpty else {return}
+        guard libraryError.isEmpty, !exclude || !syncing else {throw Problem("请等同步完成后再移除。")}
+        let batch=books.filter{ids.contains($0.id)}
+        guard batch.count==ids.count else {throw Problem("资料列表已变化，请重新选择。")}
+        var next=categories
+        var roots=next.folders ?? []
+        for doc in batch {
+            next.assignments[doc.id.uuidString]=nil
+            if exclude,let path=doc.tracking?.path {
+                for i in roots.indices where path.hasPrefix(roots[i].path+"/"){roots[i].excluded.insert(path)}
+            }
         }
-        try shelf.remove(doc);books.removeAll{$0.id==doc.id}
-        if source?.id==doc.id {source=nil}
-        if !categories.name(doc).isEmpty {try move(doc,to:"")}
+        if !roots.isEmpty {next.folders=roots}
+        try shelf.removeBatch(ids,categories:&next)
+        categories=next
+        books.removeAll{ids.contains($0.id)}
+        if let source,ids.contains(source.id) {self.source=nil}
         if books.isEmpty {useLibrary=false}
     }
     func attach(_ doc:SourceDoc,full:Bool){
@@ -154,7 +171,7 @@ struct Archive {
         self.archive=archive
         do{
             try archive.prepare()
-            do{books=try shelf.load();categories=try shelf.categories()}
+            do{books=try shelf.load();categories=try shelf.categories();recoverIncompleteFolders()}
             catch{libraryError="知识库读取失败，已暂停编辑。"+error.localizedDescription}
             for u in try FileManager.default.contentsOfDirectory(at:archive.dir,includingPropertiesForKeys:nil) where u.pathExtension=="json" {
                 guard let id=UUID(uuidString:u.deletingPathExtension().lastPathComponent) else{continue}
@@ -503,7 +520,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("客户端 1.6    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
+            Text("客户端 1.6.1    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -686,7 +703,13 @@ struct Chat:View {
     }
 }
 #if !TEST
-@main struct Muse:App {
+@main struct Launch {
+    @MainActor static func main() {
+        ImportReader.runWorkerIfNeeded()
+        Muse.main()
+    }
+}
+struct Muse:App {
     @NSApplicationDelegateAdaptor(Delegate.self) var delegate
     var body:some Scene {
         Window("Muse Glimmer",id:"main"){Chat(e:delegate.engine).tint(accent)}
