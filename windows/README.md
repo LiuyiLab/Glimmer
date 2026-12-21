@@ -3,10 +3,10 @@
 <p align="center"><img src="icon.png" width="82" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer for Windows</h1>
 <p align="center">在自己的电脑上读文档、看图片、跨资料提问，再点开原文核对。</p>
-<p align="center"><b>中文预览版 1.6.2</b>　·　Windows x64　·　图形化安装　·　本机推理</p>
+<p align="center"><b>中文预览版 1.7.0</b>　·　Windows x64　·　图形化安装　·　本机推理</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Windows-x64-Setup.exe"><b>下载 Windows 安装包 · EXE ↓</b></a></p>
-<p align="center"><a href="docs/guide.md">图文指南</a>　·　<a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2">发布说明与校验文件</a>　·　<a href="../macos/README.md">Mac 版</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Windows-x64-Setup.exe"><b>下载 Windows 安装包 · EXE ↓</b></a></p>
+<p align="center"><a href="docs/guide.md">图文指南</a>　·　<a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.7.0">发布说明与校验文件</a>　·　<a href="../macos/README.md">Mac 版</a></p>
 
 ![Windows 对话工作区](docs/home.png)
 
@@ -23,7 +23,7 @@
 
 ## 三步开始使用
 
-1. **安装客户端**　从[发布页](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2) 下载名称以 **Setup.exe** 结尾的安装包，双击后点「安装」。完成后从桌面打开。预览版未经商业代码签名，请核对来源并遵守设备安全策略。
+1. **安装客户端**　从[发布页](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.7.0) 下载名称以 **Setup.exe** 结尾的安装包，双击后点「安装」。安装完成时勾选「查看离线图文指南」，点击「完成」。以后可从桌面打开。预览版未经商业代码签名，请核对来源并遵守设备安全策略。
 2. **准备模型**　打开「模型与环境」，选择 GGUF 4bit。阅读许可、勾选同意并点「开始下载」。可暂停续传。已有同版本 GGUF 时直接选择权重所在文件夹，由客户端补齐 Windows 组件。
 3. **开始对话**　校验完成后点「连接模型」。绿色提示出现后输入「请只回答数字，1 加 1 等于几？」并发送。模型加载和首次回答可能较慢。
 
@@ -42,7 +42,7 @@
 
 ## 让回答可以回到原文
 
-在「个人知识库」点「导入文件夹」，按项目命名分类。子文件夹一起导入，未暂停时空闲每分钟检查，提问前核对。目录内的新增、修改、移动、改名和删除会同步。断开目录只停止索引，保留原文件。
+在「个人知识库」点「导入文件夹」，按项目命名分类。子文件夹一起导入，未暂停时空闲每分钟检查，提问时核对候选文件的大小和修改时间。目录内的新增、修改、移动、改名和删除会同步。断开目录只停止索引，保留原文件。
 
 ![知识库分类与文件夹](docs/library.png)
 
@@ -66,7 +66,7 @@
 
 原文件和历史对话中的引用保留。已移除的路径在同步时会被跳过。要重新收录，先完成当前导入，再断开该文件夹并重新添加。这样会重建整个文件夹的索引，同时清除该目录的所有排除记录。
 
-1.7.0 本地构建默认「智能检索」。直接提问，或选择「仅查知识库」限定范围，试试「对比这两份活动安排的时间和地点」。本地索引按同义词、词项匹配和文档分布选取最多九个片段。点击回答下方的资料编号，在内置窗口查看 PDF 对应页或文档段落。引用仅供核对，不保证覆盖所有资料。
+1.7.0 默认「智能检索」。直接提问，或选择「仅查知识库」限定范围，试试「对比这两份活动安排的时间和地点」。本地索引按同义词、词项匹配和文档分布选取最多九个片段。点击回答下方的资料编号，在内置窗口查看 PDF 对应页或文档段落。引用仅供核对，不保证覆盖所有资料。
 
 ![演示资料的回答和来源](docs/answer.png)
 

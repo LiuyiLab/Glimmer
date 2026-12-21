@@ -3,10 +3,10 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Muse Glimmer 应用图标"></p>
 <h1 align="center">Muse Glimmer for Mac</h1>
 <p align="center">让知识库跟着文件夹更新，点击回答中的出处直达原文</p>
-<p align="center"><b>中文版 1.7.0 · 本地构建</b> · Apple 芯片 · macOS 14+</p>
+<p align="center"><b>中文版 1.7.0</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg"><b>下载已发布的 1.6.2 · DMG ↓</b></a></p>
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-arm64.dmg"><b>下载 Mac 1.7.0 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.7.0">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
 
 ## 康复医学备课演示
 
@@ -24,7 +24,7 @@
 
 Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B**，无需填写云端 API 密钥。**客户端 1.7.0 默认从已同步的本地资料中检索**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
 
-[下载 1.6.2 离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
+[下载 1.7.0 离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
 
 > **下载前请确认**　DMG 包含客户端、安装工具和图文说明。首次安装 GGUF 标准版约需 17.4 GB，加速版约需 19.3 GB。建议准备 32 GB 以上统一内存，并留出 23 GB 磁盘空间。当前版本未经 Apple 公证。
 
@@ -38,7 +38,7 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 1.7.0」，拖拽步骤相同。
 
-从访达的「应用程序」打开 **Muse Glimmer**。升级前请先退出旧版并备份对话。已有模型可以复用。
+从访达的「应用程序」打开 **Muse Glimmer**。从 1.6.2 升级时，先退出旧版并备份本机记录，再替换同一位置的应用。已有模型、对话和资料可沿用。首次打开会用已保存的文字建立索引，不必重新导入文件夹。
 
 > **如果 macOS 提示无法验证开发者**　本版采用临时签名，未经 Apple 公证。确认文件来自本项目且你信任此版本后，打开「系统设置 → 隐私与安全性」，找到 Muse Glimmer，点「仍要打开」并按系统提示确认。若提示文件已损坏，请停止安装并重新下载。
 
@@ -145,6 +145,8 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 - **离线保护**　整个关联文件夹不可用、目录被替换或扫描不完整时，暂缓清理。读取失败时保留上次成功版本。暂停或解除关联也保留已导入资料。
 - **隐私**　请只关联需要的目录，后续新文件也会自动入库。已保存的历史回答保留当时的原文，重新提问才会取新内容。
 
+<span id="search"></span>
+
 **4　直接在聊天里查资料**　新对话默认使用「智能检索」。导入一次后，直接问「根据我的课表，周三上午上什么课？」即可。回答下方列出可点开的原文出处。需要追问时，在同一段对话里问「那在哪里上课？」。
 
 ![智能检索自动找到演示课表，并提供原文出处](docs/images/search.png)
@@ -179,7 +181,7 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 
 如原文改版，客户端会尝试匹配原段落。无法确认时显示提示和历史摘录。粘贴的文字没有原件。旧版单独导入的文档可重新导入同一文件来补充路径。编号只用于定位，重要结论请以原件为准。
 
-复制回答或导出对话时会附带检索原文，分享前请检查隐私。点「取消引用」恢复普通聊天。
+复制回答或导出对话时会附带检索原文，分享前请检查隐私。点「取消引用」回到智能检索。若不想查库，请切换到「普通对话」。
 
 ### 处理全文或粘贴长文
 
@@ -193,7 +195,7 @@ PDF 优先读取文字层，整页没有可读文字时才会尝试中英文 OCR
 - **总结长文**　能放进模型上下文的材料会整篇送入。更长的材料按组汇总，并把与问题相关的原句交给模型复核。生成时可查看进度或停止。
 - **核对结果**　点回答下方的「核对原文摘录」，检查数字、日期和结论。摘录按规则选取并去重，随对话保存在本机。摘要和摘录都可能遗漏细节，重要信息请回查原件。
 
-知识库和全文问答按当次问题独立处理，追问时请写清主题。长文只在当前对话临时引用，切换对话后需重新选择。直接发到普通输入框的纯文字超过 4800 个 UTF-8 字节时会自动按长文总结，指定任务请使用「粘贴长文」。
+智能检索可结合上轮问题理解简短追问。若换了主题，建议新建对话，或写明要查的资料名称。长文只在当前对话临时引用，切换对话后需重新选择。直接发到普通输入框的纯文字超过 4800 个 UTF-8 字节时会自动按长文总结，指定任务请使用「粘贴长文」。
 
 ### 把一句情节拆成三个镜头
 

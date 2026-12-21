@@ -1,24 +1,40 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 1.6.2</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 1.7.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.7.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
 
-## 1.7.0　本地构建中的智能检索
+## 1.7.0　直接问已导入的资料
 
-上方公开下载仍是 1.6.2。新版同步文件夹时会更新本地索引，直接在对话里问「根据我的课表，周三上午上什么课？」。选择「仅查知识库」可要求有资料依据，「普通对话」则跳过查库。需要逐题核对试卷时，请写明学期、课程和卷别。
+把课表、讲义或研究文献所在的文件夹导入一次。以后打开新对话，直接问「周三上午上什么课？」或「两份研究的随访时间有什么不同？」。同步后，客户端更新本地索引，提问时只取相关内容交给本机模型。
 
-![Mac 智能检索与出处，使用演示资料](macos/docs/images/search.png)
+| 想做什么 | 选择哪种模式 |
+| --- | --- |
+| 直接提问，继续追问「那在哪里上课？」 | **智能检索**（默认）会查找相关资料，必要时结合上一轮问题。 |
+| 核对论文、查原文或限定分类 | **仅查知识库**要求有资料依据，未命中时提示补充关键词。 |
+| 写作、翻译，跳过查库 | **普通对话**。如果也想清空上文，请先新建对话。 |
 
-## 1.6.2　增量同步和本地自动分类
+### Mac　从课表查到课程
+
+![Mac 智能检索在演示课表中找到周三上午的课程，点击出处可核对原文](macos/docs/images/search.png)
+
+### Windows　对比两份文件
+
+![Windows 智能检索对比集合时间，答案下方可点击两个出处](windows/docs/answer.png)
+
+**审阅试卷或论文**　试试「逐题检查秋季天文学试卷 A 卷，和答案对照」。一次自动审阅最多四份匹配文档。长文会分段汇总，出处指向命中片段，请核对关键数字和原题。
+
+**从 1.6.2 升级**　先备份本机记录，退出旧版后安装到原位置。沿用已有模型、对话和资料。首次打开会使用已保存的文字建立搜索索引，无需重新导入。之后按文件变化更新，未完成的导入仍可点「继续导入」。
+
+## 文件夹同步和本地自动分类
 
 - **减少重复读取**　先核对目录和文件信息，只处理变化项。已识别的同名重复副本、失败项和手动跳过项在重启后仍有记录。原件变化会重新核对，修复权限后也可点「重试失败项」。
 - **看清本轮进度**　首次导入、断点续导和增量同步分别提示。序号只统计本轮需要处理的文件，剩余数包含正在处理的这一份。
@@ -30,7 +46,6 @@
 
 ![Mac 自动分类示例，均为演示资料](macos/docs/images/classify.png)
 
-**从 1.6.1 升级**　退出旧版，安装到原位置，保留已有模型、资料索引和对话。旧版没有保存的重复与失败路径，首次核对时可能需处理一次。
 
 ## 暂停、续导和批量移除
 
@@ -42,11 +57,10 @@
 | --- | --- |
 | ![Mac 资料库暂停后继续](macos/docs/images/resume.png) | ![Windows 筛选并批量移除](windows/docs/bulk.png) |
 
-**升级提示**　退出旧版后安装到原位置。已有模型和聊天记录可沿用。旧 Windows 版未逐份保存索引，升级后首次需要重建。新版将提取的正文保存在本机用户目录，未额外加密。请先备份，按需导入获授权的资料。
 
 ## 第一次使用
 
-**Mac**　打开 DMG，把 Muse Glimmer 拖到「应用程序」，再从「应用程序」启动。**Windows**　双击 Setup.exe，点击「安装」，完成后从桌面打开。两端均可在应用内完成设置。
+**Mac**　打开 DMG，把 Muse Glimmer 拖到「应用程序」，再从「应用程序」启动。**Windows**　双击 Setup.exe，点击「安装」，勾选「查看离线图文指南」后点「完成」。两端均可在应用内完成设置。
 
 | macOS · 模型与下载 | Windows · 模型与环境 |
 | :---: | :---: |
@@ -60,9 +74,9 @@
 
 例如把活动安排和志愿者指南放进同一个分类，问「两份文件要求分别几点到场？请列出时间差和原文出处。」点击回答下方的编号，核对 PDF 对应页或文字段落。文件夹里的资料修改、移动、改名或删除后，知识库会重新同步。
 
-| Mac · 原文定位 | Windows · 跨文档回答 |
+| Mac · 原文定位 | Windows · 知识库分类 |
 | :---: | :---: |
-| ![Mac 原文查看](macos/docs/images/original.jpg) | ![Windows 资料出处](windows/docs/answer.png) |
+| ![Mac 原文查看](macos/docs/images/original.jpg) | ![Windows 资料分类](windows/docs/library.png) |
 
 两端支持 PDF、DOCX、文本、图片和视频抽帧。长文会分段处理，扫描件识别依赖系统组件。两端的检索和原文定位实现不同，重要数字与结论请回到原件核对。截图使用演示资料。
 
@@ -79,13 +93,13 @@
 | 功能 | Mac | Windows 预览版 |
 | --- | --- | --- |
 | 推理引擎 | Apple 芯片、Metal | 默认 CPU，Vulkan 为实验选项 |
-| 知识库 | 关键词与系统语义向量 | 本机模型扩展检索词，每次最多选取 9 个片段 |
+| 知识库 | 全文索引与系统语义向量 | 关键词索引与常用同义词，每次最多选取 9 个片段 |
 | 视频分析 | 6 帧画面 | 5 帧画面，依赖系统解码器 |
 | 验证范围 | Apple 芯片 Mac 上测试过完整模型 | Windows 自动安装、卸载和小型 GGUF 推理通过，完整 30B 性能、视觉与显卡兼容性待实机验证 |
 
 两端使用 Muse Glimmer 1.5 30B。GGUF 可直接加载，DFlash 需额外下载约 1.9 GB。INT4 和 BF16 Safetensors 仅提供下载，需另配推理环境。Mac 安装包未经 Apple 公证，Windows 安装包未经商业代码签名。请核对下载来源并遵守设备安全策略。
 
-**个人数据**　初次下载访问模型与引擎提供方，问答在本机运行，无需云端 API 密钥。聊天记录和知识库分别保存在各自电脑上，不会因项目合并而跨设备同步。请先备份资料，勿在问题反馈中上传个人记录、私密文件或未遮挡的截图。
+**个人数据**　初次下载访问模型与引擎提供方，问答在本机运行，无需云端 API 密钥。聊天记录和知识库分别保存在各自电脑上，不会因项目合并而跨设备同步。正文索引和聊天未额外加密，请先备份资料，勿在问题反馈中上传个人记录、私密文件或未遮挡的截图。
 
 ## 源码与维护
 
