@@ -37,7 +37,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   1.7.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   1.8.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>
@@ -96,8 +96,8 @@
         <TextBox x:Name="Prompt" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="62" MaxHeight="180" VerticalScrollBarVisibility="Auto" BorderThickness="0" Padding="2,5" FontSize="15" PreviewKeyDown="Key" TextChanged="DraftChanged"/>
         <DockPanel><Button x:Name="SendBtn" DockPanel.Dock="Right" Style="{StaticResource Go}" Click="Send" Content="发送  ↑" Padding="17,7"/>
          <WrapPanel VerticalAlignment="Center"><Button x:Name="AddFile" Content="＋ 附件" Click="Attach" Padding="10,6" Margin="0,0,12,0"/>
-          <ComboBox x:Name="Mode" Width="118" Margin="0,0,8,0" SelectedIndex="0" ToolTip="智能检索自动查库，普通对话不检索">
-           <ComboBoxItem Content="智能检索"/><ComboBoxItem Content="仅查知识库"/><ComboBoxItem Content="普通对话"/>
+          <ComboBox x:Name="Mode" Width="142" Margin="0,0,8,0" SelectedIndex="0" ToolTip="智能混合检索仅补查已关联目录，指定分类时只查库内，普通对话不检索">
+           <ComboBoxItem Content="智能混合检索"/><ComboBoxItem Content="仅查知识库"/><ComboBoxItem Content="普通对话"/>
           </ComboBox>
           <ComboBox x:Name="Scope" Width="128" FontSize="13"/></WrapPanel>
         </DockPanel>

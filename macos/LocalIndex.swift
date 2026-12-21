@@ -3,7 +3,7 @@ import NaturalLanguage
 import SQLite3
 import Accelerate
 
-enum QueryMode:String,CaseIterable {case smart="智能检索",strict="仅查知识库",chat="普通对话"}
+enum QueryMode:String,CaseIterable {case smart="智能混合检索",strict="仅查知识库",chat="普通对话"}
 
 struct Lookup {
   let query:String
@@ -12,7 +12,7 @@ struct Lookup {
   let follow:Bool
   let enabled:Bool
   static let groups=[
-    ["书籍","图书","借阅","归还"],["课表","课程表","教学任务","课程安排","授课计划","上课时间","哪些课","排课"],
+    ["书籍","图书","借阅","归还"],["课表","课程表","教学任务","课程安排","授课计划","上课时间","哪些课","排课","教学进度表","课程教学进度","授课安排","教学安排"],
     ["试卷","考试卷","考卷","试题","考试题","考题"],
     ["脑卒中","中风","stroke"],["高血压","hypertension"],["糖尿病","diabetes"],
     ["脊髓损伤","spinal cord injury"],["随机对照","随机试验","randomized controlled trial"],
@@ -36,6 +36,41 @@ struct Lookup {
     let general=["你好","谢谢","早上好","hello","hi","再见","你是谁","你是什么模型"].contains(q.trimmingCharacters(in:.punctuationCharacters)) ||
       ["翻译","润色","写一篇","写首","帮我写","改写","创作","编写代码","讲一个"].contains(where:q.hasPrefix)
     enabled=mode != .chat && (required || (!general && q.count>=2 && q.contains(where:\.isLetter)))
+  }
+}
+
+// Match a dated personal timetable before generic class lists compete for the
+// FTS candidate budget. Never resolve an explicit past period as "this term".
+struct TeachingTerm {
+  let start:Int
+  let first:Bool
+  init(year:Int,month:Int){
+    start=month>=8 ? year:year-1
+    first=month>=8 || month==1
+  }
+  static var current:TeachingTerm {
+    let calendar=Calendar(identifier:.gregorian),now=Date()
+    return TeachingTerm(year:calendar.component(.year,from:now),month:calendar.component(.month,from:now))
+  }
+  var label:String{"\(start)-\(start+1)学年"+(first ? "第一学期":"第二学期")}
+  static func personal(_ q:String)->Bool{
+    // Only route simple requests for one's own schedule. Additional names,
+    // dates, course titles or cross-document comparisons retain full search.
+    let text=q.filter{!$0.isWhitespace && !$0.isPunctuation}
+    let subject=#"(?:(?:我(?:这学期|本学期)?|(?:这学期|本学期)我?|个人)的?)"#
+    let timetable=#"(?:课表|课程表|课程安排|授课安排|授课计划|教学安排)"#
+    let request=#"(?:有|要上|要讲|上|讲)?(?:哪些|什么|几门|几节|多少)课(?:程)?"#
+    let prefix=#"^(?:请问|请|帮我|查一下|找一下|查看|查询|列出|告诉我|看看|根据|整理一下|全库|知识库|检索)*"#
+    let detail=#"(?:分别|共|一共|在哪上课|在哪里上课|多少学时|上课时间|时间|地点|教室|和|与|及|是怎么安排的|是什么|吗|呢)*$"#
+    let pattern=prefix+subject+"(?:"+timetable+"(?:[和与及]"+timetable+")?|"+request+")"+detail
+    return text.range(of:pattern,options:.regularExpression) != nil
+  }
+  func matches(_ title:String)->Bool{
+    guard ["我的课表","我的课程表","个人课表","个人课程表","我的授课安排","个人授课安排","我的课程安排"].contains(where:title.contains) else{return false}
+    let name=title.filter{!$0.isWhitespace}
+    let semester=first ? "[一1]":"[二2]"
+    let pattern="\(start)[-–—~至]\(start+1)(学年)?[-_]?第?\(semester)学期"
+    return name.range(of:pattern,options:.regularExpression) != nil || name.contains(first ? "\(start)年秋季":"\(start+1)年春季")
   }
 }
 
@@ -202,6 +237,17 @@ actor LocalIndex {
     guard lastGeneration==generation,let db else{throw CancellationError()}
     let items=docs.filter{scope?.contains($0.id) ?? true}
     guard !items.isEmpty else{return SearchResults(hits:[],semantic:false)}
+    if limit==nil,TeachingTerm.personal(query) {
+      let term=TeachingTerm.current
+      let schedules=items.filter{term.matches($0.title)}
+      let parts=schedules.flatMap{doc in doc.parts.map{(doc,$0)}}
+      // Keep all rows and source notes together for short personal timetables.
+      // Larger or ambiguous searches still use ordinary passage ranking.
+      if !parts.isEmpty,parts.count<=12,parts.reduce(0,{$0+$1.1.text.utf8.count})<=9000 {
+        let refs=parts.enumerated().map{i,p in Reference(id:i+1,document:p.0.id,title:p.0.origin ?? p.0.title,passage:p.1)}
+        return SearchResults(hits:refs,semantic:false,total:refs.count)
+      }
+    }
     let byKey=Dictionary(uniqueKeysWithValues:items.compactMap{d in keys[d.id].map{($0,d)}})
     let phrases=SearchTerms.make(query,semantic:semantic)
     let anchors=SearchTerms.anchors(query)

@@ -17,6 +17,8 @@ struct LibraryPanel: View {
   @State private var removing: SourceDoc?
   @State private var bulk = false
   @State private var organize = false
+  @State private var preview = ""
+  @State private var hybrid = true
   @State private var classifying = false
   @State private var marked = Set<UUID>()
   @State private var confirmBatch = false
@@ -39,6 +41,7 @@ struct LibraryPanel: View {
     _category=State(initialValue:initial)
     _selected=State(initialValue:e.categories.filter(e.books,initial).first?.id)
     _semantic=State(initialValue:e.useSemantic)
+    _hybrid=State(initialValue:e.queryMode == .smart)
   }
   var documents:[SourceDoc] { e.categories.filter(e.books,category) }
   var doc:SourceDoc? { documents.first{$0.id==selected} }
@@ -171,7 +174,10 @@ struct LibraryPanel: View {
             var next=e.categories;next.autoClassify=value
             do{try e.shelf.saveCategories(next);e.categories=next}catch{self.error=error.localizedDescription}
           }))
-          Button("整理现有未分类资料…"){organize=true}
+          Button("预览并整理未分类资料…"){
+            classifying=true
+            Task{preview=await e.classificationPreview();classifying=false;organize=true}
+          }
         }.fixedSize().disabled(bulk || classifying)
         Button(bulk ? "退出多选":"批量移除"){
           bulk.toggle();marked=[];nameFilter="";query="";notice="";report=nil;error=""
@@ -190,6 +196,7 @@ struct LibraryPanel: View {
       }
       if bulk {batchBar} else {
       HStack {
+        if category==nil{Toggle("混合检索",isOn:$hybrid).fixedSize().help("使用 Spotlight 补查已关联的文件夹")}
         TextField("输入问题、关键词或编号",text:$query).textFieldStyle(.roundedBorder)
         if !query.isEmpty {Button("清空"){query=""}.controlSize(.small)}
         Picker("",selection:$semantic) {
@@ -205,7 +212,7 @@ struct LibraryPanel: View {
           }
         }.overlay {
           if bulk && listed.isEmpty {Text("当前列表没有匹配的资料").foregroundStyle(.secondary)} else if documents.isEmpty {
-            ContentUnavailableView("暂无资料",systemImage:"books.vertical",description:Text("可导入 PDF、Word、TXT 和 Markdown，或粘贴长文。"))
+            ContentUnavailableView("暂无资料",systemImage:"books.vertical",description:Text("可导入 Excel、PPT、PDF、Word、TXT 和 Markdown，或粘贴长文。"))
           }
         }
         if !bulk, !loading,let doc,let p=doc.parts.first {
@@ -226,7 +233,7 @@ struct LibraryPanel: View {
                 HStack {
                   Button(hit.location){opened=hit}.buttonStyle(.plain).foregroundStyle(accent).fontWeight(.medium)
                   Spacer()
-                  Button("选中文档"){selected=hit.document;query=""}.controlSize(.small)
+                  if hit.external==nil {Button("选中文档"){selected=hit.document;query=""}.controlSize(.small)} else {Text("授权文件夹").font(.caption)}
                 }
                 Text(hit.passage.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
               }.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
@@ -244,7 +251,7 @@ struct LibraryPanel: View {
         }
         Spacer()
         Button(category==nil ? "全库问答":"分类问答"){
-          e.askLibrary(category,semantic:semantic)
+          if category==nil && hybrid {e.chooseMode(.smart);e.useSemantic=semantic} else {e.askLibrary(category,semantic:semantic)}
           if !filter.isEmpty && e.draft.isEmpty {e.draft=filter}
           dismiss()
         }.buttonStyle(.borderedProminent).disabled(documents.isEmpty)
@@ -317,17 +324,19 @@ struct LibraryPanel: View {
           .font(.caption).foregroundStyle(.secondary)
       }
     }.padding(20).frame(width:838,height:552).interactiveDismissDisabled(loading)
-      .task(id:SearchKey(text:filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id), revisions:filter.isEmpty ? [] : documents.map{$0.tracking?.stamp})) {
+      .task(id:SearchKey(text:(hybrid ? "H":"L")+filter,category:category,semantic:semantic,ids:filter.isEmpty ? [] : documents.map(\.id), revisions:filter.isEmpty ? [] : documents.map{$0.tracking?.stamp})) {
         guard !filter.isEmpty else {return}
         searching=true;result=SearchResults(hits:[],semantic:false)
         do{
           try await Task.sleep(nanoseconds:300_000_000)
-          let found=try await e.lookup(filter,category:category,semantic:semantic,limit:12)
+          let found:SearchResults
+          if hybrid && category==nil {found=try await e.hybridLookup(filter,category:nil,semantic:semantic,limit:12)}
+          else{found=try await e.lookup(filter,category:category,semantic:semantic,limit:12)}
           try Task.checkCancellation()
           result=found;searching=false
         } catch {if !Task.isCancelled {searching=false;self.error=error.localizedDescription}}
       }
-      .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.books.first{$0.id==ref.document}).tint(accent)}
+      .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.sourceFor(ref)).tint(accent)}
       .sheet(isPresented:$manageSync){ FolderManager(e:e).tint(accent) }
       .sheet(isPresented:$showingReport){
         VStack(alignment:.leading) {
@@ -346,7 +355,7 @@ struct LibraryPanel: View {
             catch{self.error=error.localizedDescription}
           }
         }
-      } message:{Text("根据已保存的标题和正文片段匹配指南、综述、量表、科研项目、教学、书籍、论文。保留已有分类，不读取原文件。")}
+      } message:{Text("\(preview)\n\n仅整理未分类资料，保留已分配的分类，不重读原文件。")}
       .alert(renaming ? "重命名分类":"新建分类",isPresented:$editing){
         TextField("分类名称",text:$name)
         Button("取消",role:.cancel){}

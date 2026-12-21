@@ -35,7 +35,7 @@ struct Original:Sendable {
       throw Problem("没有关联原文件。旧版导入的文档可重新导入，粘贴的文字仅提供摘录。")
     }
     let url=URL(fileURLWithPath:link.path)
-    guard ["pdf","docx","doc","md","txt"].contains(url.pathExtension.lowercased()),
+    guard SourceDoc.extensions.contains(url.pathExtension.lowercased()),
           let now=try? FileTrace(url) else {throw Problem("无法访问原文件，请检查磁盘、文件位置和权限。")}
     // A saved chat is a snapshot. Never assume an old page number still
     // describes the same passage after an edit.

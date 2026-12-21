@@ -70,7 +70,7 @@ public partial class Shell
         try{lib.Exclude(db,chosen);SetBatch(false);RenderLibrary();}
         catch(Exception ex){Warn("移除失败，请检查本地存储。"+ex.Message);}
     }
-    void AskBooks(object s,RoutedEventArgs e){NewChat(s,e);Mode.SelectedIndex=1;}
+    void AskBooks(object s,RoutedEventArgs e){NewChat(s,e);Mode.SelectedIndex=0;}
     (string name,bool auto)? Category(string initial,bool automatic){
         var input=new TextBox{Text=initial,Padding=new Thickness(8),Margin=new Thickness(0,0,0,16)};
         var ok=new Button{Content="保存分类",IsDefault=true,HorizontalAlignment=HorizontalAlignment.Right};
@@ -91,7 +91,7 @@ public partial class Shell
             Warn("该目录与已有知识库或客户端数据目录重叠，请单独选择资料目录。");return;
         }
         var name=Category("未分类",true);if(name==null)return;
-        db.Roots.Add(new(dir,name.Value.name,name.Value.auto));db.Save();RenderLibrary();await Sync(false);
+        db.Roots.Add(new(dir,name.Value.name,name.Value.auto,true));db.Save();RenderLibrary();await Sync(false);
     }
     void RenderLibrary(){
         string? old=Scope.SelectedItem as string;
@@ -104,7 +104,7 @@ public partial class Shell
         SyncNow.Content=Paused?"继续导入":"立即同步";
         if(selecting)FilterList();
         Summary.Text=$"已收录 {lib.Books.Count}  ·  重复 {lib.Duplicates}  ·  失败或跳过 {lib.Failed}  ·  "+(Paused?"已暂停，继续时核对剩余项":$"剩余 {lib.Remaining}  ·  每分钟检查变动");
-        if(db.Roots.Count==0)Summary.Text="支持 PDF、Word (.docx)、TXT、Markdown 和 CSV。请选择专门存放资料的文件夹。";
+        if(db.Roots.Count==0)Summary.Text="支持 Excel、PPT、PDF、Word (.docx)、TXT、Markdown 和 CSV。请选择专门存放资料的文件夹。";
         foreach(var r in db.Roots){
             var panel=new StackPanel();var top=new DockPanel();
             var change=new Button{Content="更改分类",Padding=new Thickness(10,6,10,6)};
@@ -115,10 +115,18 @@ public partial class Shell
                 try{lib.Disconnect(db,r);RenderLibrary();await Sync(false);}catch(Exception ex){Warn(ex.Message);}
             };
             change.Click+=async (_,_)=>{
-                if(Category(r.Category,r.Auto) is {} name){db.Roots[db.Roots.IndexOf(r)]=new(r.Path,name.name,name.auto);db.Save();await Sync(true);}
+                if(Category(r.Category,r.Auto) is {} name){db.Roots[db.Roots.IndexOf(r)]=r with{Category=name.name,Auto=name.auto};db.Save();await Sync(true);}
             };
             DockPanel.SetDock(remove,Dock.Right);DockPanel.SetDock(change,Dock.Right);
             top.Children.Add(remove);top.Children.Add(change);
+            if(!r.OfficeSync){
+                var office=new Button{Content="同步表格与幻灯片",IsEnabled=!Paused,Padding=new Thickness(8,5,8,5)};
+                office.Click+=async (_,_)=>{
+                    if(MessageBox.Show(this,"将开始导入此目录已有和新增的 Excel、PPT。继续吗？","启用同步",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                    db.Roots[db.Roots.IndexOf(r)]=r with{OfficeSync=true};db.Save();await Sync(false);
+                };
+                DockPanel.SetDock(office,Dock.Right);top.Children.Add(office);
+            }
             top.Children.Add(new TextBlock{Text=r.Auto?"自动分类 · 默认 "+r.Category:r.Category,FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
             panel.Children.Add(top);
             panel.Children.Add(new TextBlock{Text=r.Path,Style=(Style)FindResource("Muted"),Margin=new Thickness(0,3,0,10)});

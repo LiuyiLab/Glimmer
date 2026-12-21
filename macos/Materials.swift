@@ -55,7 +55,8 @@ struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
     if !buffer.isEmpty { out.append(buffer) }
     return out
   }
-  static let types = ["pdf", "docx", "doc", "txt", "md"].compactMap {
+  static let extensions = ["pdf", "docx", "doc", "txt", "md"] + Office.extensions
+  static let types = extensions.compactMap {
     UTType(filenameExtension: $0)
   }
   static func read(_ url: URL, pageProgress: (Int,Int)->Void = {_,_ in}) throws -> SourceDoc {
@@ -72,12 +73,13 @@ struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
         let text = try autoreleasepool { () throws -> String in
           guard let page = pdf.page(at: i) else { throw Problem("无法读取第 \(i+1) 页") }
           let s = (page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-          if !s.isEmpty { return s }
+          if !Scan.needsOCR(s) { return s }
           let value = try Scan.read(page)
           return value
         }
         pages.append(("第\(i+1)页 · ", text))
       }
+    case "xls","xlsx","ppt","pptx": pages=try Office.read(url)
     case "docx", "doc":
       let task = Process()
       let pipe = Pipe()
@@ -97,7 +99,7 @@ struct SourceDoc: Identifiable, Codable, Equatable, Sendable {
       pages = [("", text)]
     case "txt", "md":
       pages = [("", try String(contentsOf: url, encoding: .utf8))]
-    default: throw Problem("请选择 PDF、Word、TXT 或 Markdown 文件。")
+    default: throw Problem("请选择 Excel、PPT、PDF、Word、TXT 或 Markdown 文件。")
     }
     return try SourceDoc(url.lastPathComponent, pages)
   }
@@ -212,6 +214,13 @@ struct Film {
 }
 
 enum Scan {
+  static func needsOCR(_ text:String)->Bool {
+    if text.isEmpty {return true}
+    guard text.utf8.count<=200 else{return false}
+    let compact=text.lowercased().filter{!$0.isWhitespace}
+    return compact.range(of:#"^(扫描全能王(创建|扫描)?|(scanned(by|with)?)?camscanner)+$"#,options:.regularExpression) != nil
+  }
+
   private struct Row {
     let box: CGRect
     let text: String
@@ -314,7 +323,10 @@ enum ImportReader {
     guard try FileTrace(url)==trace else {throw Problem("文件已变化，请重试。")}
     let ext=url.pathExtension.lowercased()
     let doc:SourceDoc
-    if ["pdf","doc","docx"].contains(ext) {
+    if Office.extensions.contains(ext) {
+      let data=try await collect(Office.task(url),pdf:false,stall:min(stall,25),update:update)
+      doc=try SourceDoc(url.lastPathComponent,Office.pages(data))
+    } else if ["pdf","doc","docx"].contains(ext) {
       let pdf=ext=="pdf"
       let task=Process()
       if pdf {
@@ -394,6 +406,7 @@ enum ImportReader {
       if pdf && task.terminationStatus==2 && !data.isEmpty && data.count<512 {
         throw Problem(String(decoding:data,as:UTF8.self))
       }
+      if task.executableURL?.lastPathComponent=="glimmer-office"{throw Problem("Office 文件无正文、已加密、超限或格式不受支持。")}
       throw Problem(pdf ? "PDF 解析失败，已跳过。" : "Word 读取失败，请另存为未加密的 DOCX。")
     }
     return data

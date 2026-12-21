@@ -8,7 +8,7 @@ using System.Xml.Linq;
 using System.Xml;
 namespace Muse;
 
-record Root(string Path,string Category,bool Auto=false);
+record Root(string Path,string Category,bool Auto=false,bool OfficeSync=false);
 record Skipped(string File,string Stamp,string? Original,string? Digest,string? Reason);
 record PageText(int Number,string Text);
 record Book(string File,string Category,string Stamp,string Digest,List<PageText> Pages){
@@ -47,7 +47,7 @@ class Store
 }
 static class Reader
 {
-    public static readonly string[] Types=[".txt",".md",".docx",".pdf",".csv"];
+    public static readonly string[] Types=[".txt",".md",".docx",".pdf",".csv",".xls",".xlsx",".ppt",".pptx"];
     public static bool Supported(string file)=>Types.Contains(Path.GetExtension(file).ToLowerInvariant());
     public static async Task<string> Hash(string file,CancellationToken ct){
         await using var stream=File.OpenRead(file);
@@ -93,6 +93,7 @@ static class Reader
     }
     public static async Task<List<PageText>> Pages(string file,CancellationToken ct,Action<int,int>? pageProgress=null){
         if(new FileInfo(file).Length>180L*1024*1024) throw new InvalidDataException("单个文档上限 180 MB。");
+        if(Office.Supports(file))return await Office.Read(file,ct);
         var pages=new List<PageText>();
         switch(Path.GetExtension(file).ToLowerInvariant()){
         case ".pdf":{
@@ -135,7 +136,7 @@ static class Reader
             break;
         }
         default:
-            if(!Supported(file))throw new NotSupportedException("请选择 PDF、DOCX、TXT、CSV 或 Markdown。");
+            if(!Supported(file))throw new NotSupportedException("请选择 Excel、PPT、PDF、DOCX、TXT、CSV 或 Markdown。");
             var raw=await File.ReadAllTextAsync(file,ct);
             pages=raw.Split('\n').Select((s,i)=>new PageText(i+1,s.Trim())).Where(x=>x.Text.Length>0).ToList();
             break;
@@ -152,7 +153,7 @@ class Library
     public static bool Current(Book book){
         try{return Stamp(book.File)==book.Stamp;}catch{return false;}
     }
-    static string Stamp(string path){
+    internal static string Stamp(string path){
         var info=new FileInfo(path);return $"{info.Length}/{info.LastWriteTimeUtc.Ticks}";
     }
     public static IEnumerable<string> Files(string dir){
@@ -249,7 +250,7 @@ class Library
             try{
                 foreach(var path in Files(root.Path)){
                     ct.ThrowIfCancellationRequested();
-                    if(!ignored.Contains(path)&&seen.Add(path))files.Add((path,root));
+                    if((root.OfficeSync||!Office.Supports(path))&&!ignored.Contains(path)&&seen.Add(path))files.Add((path,root));
                 }
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException){
                 failedRoots.Add(root.Path);Errors.Add(Path.GetFileName(root.Path)+" · 目录不可用，保留索引");
@@ -326,7 +327,7 @@ class Library
     public static IEnumerable<Passage> Pieces(Book b){
         var sb=new StringBuilder();int start=0;
         foreach(var page in b.Pages){
-            if(sb.Length>0 && (Path.GetExtension(b.File).Equals(".pdf",StringComparison.OrdinalIgnoreCase)||sb.Length+page.Text.Length>520)){
+            if(sb.Length>0 && (Office.Supports(b.File)||Path.GetExtension(b.File).Equals(".pdf",StringComparison.OrdinalIgnoreCase)||sb.Length+page.Text.Length>520)){
                 yield return new(b.File,b.Digest,start,sb.ToString());sb.Clear();
             }
             if(sb.Length==0)start=page.Number;

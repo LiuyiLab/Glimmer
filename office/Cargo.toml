@@ -1,0 +1,16 @@
+[package]
+name = "glimmer-office"
+version = "1.8.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+calamine = { version = "0.31", features = ["dates"] }
+zip = { version = "4", default-features = false, features = ["deflate"] }
+roxmltree = "0.20"
+cfb = "0.12"
+serde_json = "1"
+
+[profile.release]
+strip = false
+panic = "abort"

@@ -34,7 +34,7 @@ public partial class Shell
         Prompt.Focus();Prompt.CaretIndex=Prompt.Text.Length;
     }
     void Attach(object s,RoutedEventArgs e){
-        var dlg=new OpenFileDialog{Filter="图片、视频或文档|*.png;*.jpg;*.jpeg;*.bmp;*.mp4;*.mov;*.m4v;*.wmv;*.txt;*.md;*.pdf;*.docx;*.csv"};
+        var dlg=new OpenFileDialog{Filter="图片、视频或文档|*.png;*.jpg;*.jpeg;*.bmp;*.mp4;*.mov;*.m4v;*.wmv;*.txt;*.md;*.pdf;*.docx;*.csv;*.xls;*.xlsx;*.ppt;*.pptx"};
         if(dlg.ShowDialog(this)!=true)return;
         attachment=dlg.FileName;
         AttachmentName.Text=Path.GetFileName(attachment);
@@ -74,10 +74,13 @@ public partial class Shell
         }
         Messages.Children.Add(stack);return body;
     }
-    static string Locator(Passage p)=>Path.GetExtension(p.File).ToLowerInvariant()==".pdf"?$"第 {p.Page} 页":$"第 {p.Page} 段";
+    static string Locator(Passage p)=>Office.Supports(p.File)?p.Text.Split(" · ").First() :Path.GetExtension(p.File).ToLowerInvariant()==".pdf"?$"第 {p.Page} 页":$"第 {p.Page} 段";
     async Task Reveal(Passage p){
         try{
             var file=p.File;
+            if(!lib.Books.ContainsKey(file) && !db.Roots.Any(r=>Hybrid.Allowed(file,r,db.Excluded.ToHashSet(StringComparer.OrdinalIgnoreCase)))){
+                Warn("当前未授权或文件已移除。以下为回答时保存的原文片段：\n"+p.Text);return;
+            }
             if(!File.Exists(file)||await Reader.Hash(file,default)!=p.Digest){
                 file=lib.Books.Values.FirstOrDefault(b=>b.Digest==p.Digest)?.File;
                 if(file==null||!File.Exists(file)||await Reader.Hash(file,default)!=p.Digest){
@@ -124,6 +127,8 @@ public partial class Shell
         var original=Prompt.Text.Trim();var file=attachment;var plan=QuestionPlan.Create(original,current.Lines,Mode.SelectedIndex);
         bool library=plan.Enabled && file==null && original.Length<=2600;
         var category=Scope.SelectedItem as string;
+        bool hybrid=Mode.SelectedIndex==0 && (category is null or "全部分类") && !plan.Review && !Paused;
+        var roots=db.Roots.ToArray();var removed=db.Excluded.ToArray();
         if(Mode.SelectedIndex==1 && (file!=null||original.Length>2600)){Warn("仅查知识库时请移除附件并使用简短问题。");return;}
         await Run("正在准备…",async ct=>{
             var question=original;
@@ -143,6 +148,11 @@ public partial class Shell
             }else if(library){
                 Note("检索本机索引…");
                 refs=await Task.Run(()=>lib.Index.Find(lib.Books,plan.Query,category,ct),ct);
+                if(hybrid && roots.Length>0){
+                    Note("Windows Search · 仅补查已关联目录…");
+                    refs=await Task.Run(()=>Hybrid.Supplement(refs,lib.Books,roots,removed,plan.Query,ct),ct);
+                    if(!roots.SequenceEqual(db.Roots)||!removed.SequenceEqual(db.Excluded))throw new IOException("资料范围已变化，请重新提问。");
+                }
                 if(refs.Count==0 && plan.Required)throw new IOException("未找到可靠依据，请补充文件名、学期或关键词，或切换到普通对话。");
                 if(refs.Count>0){
                     var docs=new List<string>();

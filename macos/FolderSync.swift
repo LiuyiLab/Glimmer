@@ -8,6 +8,7 @@ struct LinkedFolder: Codable, Identifiable, Equatable, Sendable {
   var category:String
   var identity:String?
   var paused=false
+  var officeSync:Bool?
   var incomplete:Bool?
   var excluded=Set<String>()
   var title:String { URL(fileURLWithPath:path).lastPathComponent }
@@ -143,7 +144,7 @@ struct ImportMemo:Codable,Equatable {
       do {
         let path=url.resolvingSymlinksInPath().standardizedFileURL.path
         let roots=categories.folders ?? []
-        var root=roots.first{$0.path==path} ?? LinkedFolder(path:path,category:category)
+        var root=roots.first{$0.path==path} ?? LinkedFolder(path:path,category:category,officeSync:true)
         if root.identity==nil {root.identity=try LinkedFolder.identifier(path)}
         let phase=root.incomplete==true ? "断点续导":roots.contains(where:{$0.id==root.id}) ? "增量同步":"首次导入"
         let keepPaused=root.paused && root.incomplete != true
@@ -358,6 +359,7 @@ private struct Inventory:Sendable {
     skipped=batch.skipped;failures=batch.failures
     for item in batch.files {
       try Task.checkCancellation()
+      if root.officeSync != true && Office.extensions.contains(item.url.pathExtension.lowercased()){continue}
       if root.excluded.contains(item.url.standardizedFileURL.path) {skipped+=1;continue}
       do {
         files.append(File(root:root,url:item.url,relative:item.relative,trace:try FileTrace(item.url)))
@@ -411,6 +413,16 @@ struct FolderManager: View {
                     if root.paused {Task{await e.refreshFolders()}}
                   } catch {self.error=error.localizedDescription}
                 }.disabled(e.syncing || root.incomplete==true)
+                if root.officeSync != true {
+                  Button("同步表格与幻灯片"){
+                    do{
+                      var items=e.categories.folders ?? []
+                      guard let i=items.firstIndex(where:{$0.id==root.id}) else{return}
+                      items[i].officeSync=true;try e.storeFolders(items)
+                      Task{await e.refreshFolders()}
+                    }catch{self.error=error.localizedDescription}
+                  }.disabled(e.syncing || root.paused).help("导入此文件夹已有及新增的 Excel 与 PPT")
+                }
                 Button("解除"){removal=root}.disabled(e.syncing)
               }
               Text(root.path).lineLimit(2).truncationMode(.middle).textSelection(.enabled)

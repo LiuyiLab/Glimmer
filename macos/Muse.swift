@@ -430,7 +430,10 @@ struct Archive {
                     if let doc {
                         result=try await KnowledgeSearch.shared.search([doc],question,semantic:semantic)
                     }else{
-                        result=try await lookup(search.query,category:selectedScope,semantic:semantic)
+                        if mode == .smart && !search.review {
+                            progress="检索资料库与已授权文件夹"
+                            result=try await hybridLookup(search.query,category:selectedScope,semantic:semantic)
+                        }else{result=try await lookup(search.query,category:selectedScope,semantic:semantic)}
                     }
                     refs=result.hits
                     if refs.isEmpty {
@@ -483,6 +486,7 @@ struct Archive {
                             }
                             label=(documents>1 ? "跨文档分析" : (result.semantic ? "语义检索" : "关键词检索"))+" · "+(doc?.title ?? scopeLabel)
                             label+=" · \(documents) 份 · \(refs.count) 段"
+                            if refs.contains(where:{$0.external != nil}) {label+=" · 授权文件夹"}
                             if result.total>refs.count {label+="（候选 \(result.total) 段）"}
                             if compact {label+=" · 已选摘"}
                         }
@@ -575,7 +579,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("客户端 1.7.0    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
+            Text("客户端 1.8.0    ·    Muse Glimmer 1.5 30B    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -683,7 +687,7 @@ struct Chat:View {
     var body:some View{
         NavigationSplitView{sidebar}detail:{detail}
             .frame(minWidth:860,minHeight:530)
-            .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.books.first{$0.id==ref.document}).tint(accent)}
+            .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.sourceFor(ref)).tint(accent)}
             .sheet(isPresented:$library){LibraryPanel(e:e).tint(accent)}
             .sheet(isPresented:$guide){Guide(engine:e)}
             .task{
@@ -712,7 +716,7 @@ struct Chat:View {
                         HStack {
                             Picker("检索模式",selection:Binding(get:{e.queryMode},set:{e.chooseMode($0)})){
                                 ForEach(QueryMode.allCases,id:\.self){Text($0.rawValue).tag($0)}
-                            }.labelsHidden().pickerStyle(.segmented).frame(width:296).disabled(e.busy)
+                            }.labelsHidden().pickerStyle(.segmented).frame(width:340).disabled(e.busy).help("混合检索仅补查已关联的本机文件夹，暂停和排除的文件不会参与补查。")
                             Spacer()
                             if e.queryMode != .chat {
                                 Text(e.indexStatus).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(e.indexStatus)

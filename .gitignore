@@ -20,3 +20,4 @@ dist/
 # Private retrieval caches
 *.fts17
 Search17.sqlite*
+/office/target/

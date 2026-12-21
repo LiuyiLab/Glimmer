@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out/package
 if ($LASTEXITCODE) { throw 'Publish failed' }
+Copy-Item ../office/target/release/glimmer-office.exe, ../office/target/Office-Licenses.txt out/package/
 Copy-Item ../LICENSE, NOTICE.md out/package/
 python guide.py
 if ($LASTEXITCODE) { throw 'Guide generation failed' }
@@ -13,7 +14,7 @@ $installer = (Get-ChildItem out/release/*Setup.exe).FullName
 $dest = Join-Path $env:RUNNER_TEMP "Muse Glimmer Check"
 $inst = Start-Process $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=""$dest""") -Wait -PassThru
 if ($inst.ExitCode) {throw "Installation failed: $($inst.ExitCode)"}
-foreach($name in @('MuseGlimmer.exe','Guide.html','LICENSE','NOTICE.md')){
+foreach($name in @('MuseGlimmer.exe','glimmer-office.exe','Office-Licenses.txt','Guide.html','LICENSE','NOTICE.md')){
     if ((Get-FileHash "$dest/$name").Hash -ne (Get-FileHash "out/package/$name").Hash) { throw "Wrong payload: $name" }
 }
 Push-Location out
@@ -26,7 +27,7 @@ if ($render.ExitCode) {throw 'Installed client failed to open its UI'}
 $uninstall = Start-Process "$dest/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -PassThru -Wait
 if ($uninstall.ExitCode -or (Test-Path "$dest/MuseGlimmer.exe")) {throw 'Uninstall failed'}
 Write-Host 'PASS: installation, UI, local inference and uninstallation'
-Copy-Item package/Guide.html release/Muse-Glimmer-1.7.0-Windows-Guide.html
+Copy-Item package/Guide.html release/Muse-Glimmer-1.8.0-Windows-Guide.html
 Get-ChildItem release -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash.ToLower(),$_.Name } | Set-Content SHA256SUMS -Encoding ascii
 Move-Item SHA256SUMS release/
 Pop-Location

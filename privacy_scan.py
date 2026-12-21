@@ -19,8 +19,8 @@ rules = {
 }
 mail = re.compile(r'[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}\b')
 allowed = {'contributors@project.invalid','noreply@anthropic.com'}
-media = {'.png','.jpg','.jpeg','.webp','.gif','.ico','.icns','.xlsx','.pdf','.docx','.mp4','.zip'}
-blocked = {'.fts17','.sqlite-wal','.sqlite-shm','.gguf','.db','.sqlite','.sqlite3','.log','.key','.pem','.p12','.dmg','.bundle','.bak','.pfx','.kdbx'}
+media = {'.png','.jpg','.jpeg','.webp','.gif','.ico','.icns','.xlsx','.xls','.ppt','.pptx','.pdf','.docx','.mp4','.zip'}
+blocked = {'.fts17','.fts18','.sqlite-wal','.sqlite-shm','.gguf','.db','.sqlite','.sqlite3','.log','.key','.pem','.p12','.dmg','.bundle','.bak','.pfx','.kdbx'}
 failures = set()
 count = 0
 
@@ -65,7 +65,7 @@ def scan(name,data,label,package=False):
                 for el in ElementTree.fromstring(z.read('docProps/core.xml')):
                     if el.tag.endswith(('creator','lastModifiedBy')) and el.text not in ('Contributors',None):
                         fail(label,'author metadata')
-    elif package and (path.name=='MuseGlimmer' or ext=='.exe'):
+    elif package and (path.name in ('MuseGlimmer','glimmer-office') or ext=='.exe'):
         lower = data.lower()
         for needle in words + ['/Users/', '\\Users\\', '/home/']:
             for enc in ('utf8','utf-16le'):

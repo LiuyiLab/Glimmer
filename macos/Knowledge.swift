@@ -67,7 +67,7 @@ struct ImportList: Sendable {
           for u in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             try visit(u,relative: (relative ?? item.lastPathComponent) + "/" + u.lastPathComponent)
           }
-        } else if v.isRegularFile == true && ["md","txt","pdf","docx","doc"].contains(item.pathExtension.lowercased()) {
+        } else if v.isRegularFile == true && SourceDoc.extensions.contains(item.pathExtension.lowercased()) {
           list.files.append(Entry(url:item,relative:relative))
         } else { list.skipped += 1 }
       } catch is CancellationError { throw CancellationError() }
@@ -158,6 +158,7 @@ struct Reference: Codable, Equatable, Sendable, Identifiable {
   let document:UUID
   let title:String
   let passage:Passage
+  var external:FileTrace? = nil
   var location:String { "[\(id)] \(title) · \(passage.label)" }
   static func normalize(_ answer:String, count:Int) -> String {
     let re=try! NSRegularExpression(pattern:#"[\[【［]\s*(?:来源|资料|文档)?\s*([0-9]+(?:\s*[,，、]\s*[0-9]+)*)\s*[\]】］]"#)
@@ -308,19 +309,33 @@ extension Shelf {
 // text already in memory, including when organizing an existing library.
 enum LocalClassification {
   static let rules:[(String,[String])] = [
-    ("指南与共识",["指南","专家共识","临床路径","guideline","expert consensus"]),
-    ("综述与荟萃分析",["综述","系统评价","荟萃分析","meta-analysis","systematic review","scoping review"]),
-    ("量表与评估",["量表","评分表","评定表","评估表","questionnaire","rating scale"]),
-    ("科研项目",["课题申报","申请书","开题报告","研究方案","伦理审查","研究计划","study protocol"]),
-    ("教学资料",["课件","教案","教学大纲","讲义","授课","lecture notes"]),
-    ("书籍与教材",["教材","专著","教科书","手册","isbn","textbook","handbook"]),
-    ("研究论文",["研究论文","临床研究","随机对照","队列研究","original article","randomized trial","doi:","doi.org/"])
+        ("会议与活动",["邀请函","邀请信","请柬","会议通知","会议议程","会议纪要","会议日程","成立大会","参会回执","会议手册","活动方案","invitation"]),
+        ("课表与教务",["课程教学进度","教学进度","课程表","课表","授课安排","教学任务","排课","教学安排","调课","教学日历","监考安排"]),
+        ("考试与题库",["试卷","试题","考卷","考题","题库","模拟题","答题卡","参考答案","选择题","评分标准"]),
+        ("科研项目",["课题申报","项目申报","申请书","开题报告","研究方案","伦理审查","研究计划","结题报告","知情同意书","study protocol"]),
+        ("教学资料",["课件","教案","教学大纲","讲义","授课","课堂","课程设计","教学查房","备课","lecture notes"]),
+        ("指南与共识",["指南","专家共识","临床路径","guideline","expert consensus"]),
+        ("综述与荟萃分析",["综述","系统评价","荟萃分析","meta-analysis","systematic review","scoping review"]),
+        ("量表与评估",["量表","评分表","评定表","评估表","questionnaire","rating scale"]),
+        ("书籍与教材",["教材","专著","教科书","手册","isbn","textbook","handbook"]),
+        ("行政与事务",["工作总结","工作计划","工作报告","登记表","审批表","申请表","推荐表","报名表","公示","通知书"]),
+        ("临床资料",["病历","病程记录","出院小结","出院记录","入院记录","检查报告","康复处方"]),
+        ("研究论文",["研究论文","临床研究","随机对照","队列研究","original article","randomized trial"])
   ]
   static func suggest(_ doc:SourceDoc)->String? {
-    let intro=doc.parts.prefix(4).map{String($0.text.prefix(500))}.joined(separator:" ")
-    for sample in [doc.title.lowercased(),intro.lowercased()] {
-      for (label,words) in rules where words.contains(where:{sample.contains($0)}) {return label}
+    let heading=String((doc.parts.first?.text ?? "").prefix(120)).lowercased()
+    let title=doc.title.lowercased()
+    // Genre in the heading outranks incidental research terms or a DOI in a footer.
+    let intro=doc.parts.prefix(3).map{String($0.text.prefix(450))}.joined(separator:" ").lowercased()
+    if rules[0].1.contains(where:{title.contains($0) || heading.contains($0)}) {return rules[0].0}
+    for (i,sample) in [title,heading,intro].enumerated() {
+      for (label,words) in rules where words.contains(where:sample.contains) {
+        if label=="研究论文",i>0 {continue}
+        return label
+      }
     }
+    let signals=[["doi:","doi.org/"],["摘要","abstract"],["关键词","keywords"],["方法","methods"],["结果","results"]]
+    if signals.filter({group in group.contains(where:intro.contains)}).count>=3 {return "研究论文"}
     return nil
   }
 }
@@ -332,6 +347,14 @@ enum LocalClassification {
     }
     if !categories.names.contains(name){try editCategory(nil,to:name)}
     try addBook(doc,category:name)
+  }
+  func classificationPreview() async -> String {
+    let docs=books.filter{categories.name($0).isEmpty}
+    return await Task.detached(priority:.utility) {
+      let counts=Dictionary(grouping:docs.compactMap{LocalClassification.suggest($0)},by:{$0}).mapValues(\.count)
+      let labels=counts.keys.sorted().map{"\($0) \(counts[$0]!)"}
+      return (labels+["仍未分类 \(docs.count-counts.values.reduce(0,+))"]).joined(separator:"  ·  ")
+    }.value
   }
   func classifyUnassigned() async throws ->Int {
     guard !syncing,libraryError.isEmpty else {throw Problem("请等待同步完成。")}

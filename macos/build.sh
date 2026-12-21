@@ -10,19 +10,32 @@ mkdir -p "$app/Contents/"{Resources,MacOS}
 cp Info.plist "$app/Contents/"
 cp Muse.icns Setup.command "$app/Contents/Resources/"
 bash docs/manual.sh "$stage/使用说明.html"
-cp "$stage/使用说明.html" "$out/Muse-Glimmer-1.7.0-Guide.html"
+cp "$stage/使用说明.html" "$out/Muse-Glimmer-1.8.0-Guide.html"
 ln -s /Applications "$stage/Applications"
 compile(){
- xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-cache-path "$out/cache" Muse.swift LocalIndex.swift Guide.swift Catalog.swift Download.swift Materials.swift Library.swift Reading.swift Knowledge.swift Research.swift FolderSync.swift Original.swift "$@"
+ xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-cache-path "$out/cache" Muse.swift LocalIndex.swift Hybrid.swift Guide.swift Catalog.swift Download.swift Materials.swift Library.swift Reading.swift Knowledge.swift Research.swift FolderSync.swift Original.swift "$@"
 }
+(
+ cd ../office
+ export RUSTFLAGS="--remap-path-prefix=$HOME=/local --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+ cargo test --locked
+ cargo build --locked --release
+ python3 notices.py
+ python3 fixtures.py "$out/fixtures"
+)
+cp ../office/target/release/glimmer-office "$out/glimmer-office"
+cp "$out/glimmer-office" "$app/Contents/MacOS/"
+cp ../office/target/Office-Licenses.txt "$app/Contents/Resources/"
+strip -x "$app/Contents/MacOS/glimmer-office"
+codesign --force --sign - "$app/Contents/MacOS/glimmer-office"
 compile -D TEST HistoryTests.swift -o "$out/tests"
-"$out/tests"
+"$out/tests" --office
 compile -O -o "$app/Contents/MacOS/MuseGlimmer"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 python3 ../privacy_scan.py --package "$stage"
 cd "$out"
-file=Muse-Glimmer-1.7.0-arm64.dmg
-hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.7.0" -format UDZO "$file"
+file=Muse-Glimmer-1.8.0-arm64.dmg
+hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 1.8.0" -format UDZO "$file"
 hdiutil verify "$file"
 shasum -a 256 "$file" > SHA256SUMS

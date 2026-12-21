@@ -112,6 +112,53 @@ import PDFKit
             for row in rows {precondition(parsed.contains(row.filter{!$0.isWhitespace}))}
         }
     }
+    let invitation=try SourceDoc("成立大会邀请函.docx",[("","临床研究 随机对照 doi: sample")])
+    let unknown=try SourceDoc("备忘录.txt",[("","详情见 doi: sample")])
+    let course=try SourceDoc("课程教学进度.xlsx",[("","研究论文")])
+    precondition(LocalClassification.suggest(invitation)=="会议与活动")
+    precondition(LocalClassification.suggest(unknown)==nil && LocalClassification.suggest(course)=="课表与教务")
+    if CommandLine.arguments.contains("--office") {
+      let fixtures=Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("fixtures")
+      let linked=p.appendingPathComponent("linked")
+      try FileManager.default.createDirectory(at:linked,withIntermediateDirectories:true)
+      let base=linked.resolvingSymlinksInPath()
+      let sheet=base.appendingPathComponent("星云课表.xlsx")
+      let ppt=fixtures.appendingPathComponent("talk.pptx")
+      try FileManager.default.copyItem(at:fixtures.appendingPathComponent("schedule.xlsx"),to:sheet)
+      let x=try SourceDoc.read(sheet),slides=try SourceDoc.read(ppt)
+      precondition(x.parts.count==1 && x.parts[0].label.contains("第3行") && x.parts[0].text.contains("B=STAR87") && x.parts[0].text.contains("D=42"))
+      precondition(slides.parts.count==2 && slides.parts[0].text.contains("ORBIT78") && slides.parts[1].text.contains("TAIL42"))
+      var root=LinkedFolder(path:base.path,category:"",identity:try LinkedFolder.identifier(base.path))
+      let empty=SearchResults(hits:[],semantic:false)
+      func find(_ roots:[LinkedFolder]) async throws ->[Reference]{
+        try await Hybrid.supplement(empty,question:"星云课表",roots:roots,known:[],limit:nil).hits
+      }
+      let none=try await find([])
+      precondition(none.isEmpty && !Hybrid.allowed(ppt,root))
+      let link=base.appendingPathComponent("星云课表.pptx")
+      try FileManager.default.createSymbolicLink(at:link,withDestinationURL:ppt)
+      precondition(!Hybrid.allowed(link,root))
+      let hits=try await find([root])
+      precondition(hits.count==1 && hits.first?.external?.path==sheet.path && hits.first?.passage.text.contains("STAR87")==true)
+      let test=Engine(archive:Archive(p.appendingPathComponent("hybrid")))
+      test.categories.folders=[root]
+      let ref=hits.first!
+      let target=try Original.resolve(ref,doc:test.sourceFor(ref))
+      precondition(target.current && test.books.isEmpty)
+      root.paused=true
+      let paused=try await find([root])
+      precondition(paused.isEmpty)
+      root.paused=false;root.excluded.insert(sheet.path)
+      let excluded=try await find([root])
+      test.categories.folders=[root]
+      precondition(excluded.isEmpty && test.sourceFor(ref)==nil)
+      let bad=base.appendingPathComponent("bad.xlsx")
+      try Data([0,1,2]).write(to:bad)
+      do{_=try SourceDoc.read(bad);fatalError()}catch{}
+      let report=await test.importFiles([sheet,ppt],folders:false,category:""){_ in}
+      precondition(report.added==2)
+      print("PASS Office cells, slide order, hybrid on demand, linked roots, exclusions, pause, revoked access and classification")
+    }
     let legacy=try SourceDoc("原有文档",[("","已有的未分类资料。")])
     let kb=Archive(p.appendingPathComponent("Personal"))
     let files=Shelf(url:kb.dir.appendingPathComponent("Knowledge"))
@@ -315,7 +362,29 @@ import PDFKit
     let previous=try await reopened.lookup("094832",category:nil,semantic:false)
     let changed=try await reopened.lookup("094833",category:nil,semantic:false)
     precondition(previous.hits.isEmpty && changed.hits.first?.document==original.hits.first?.document)
-    print("PASS 1.7 local FTS, modes, follow-up, scope, restart reuse, change, deletion and review selection")
+    let fall=TeachingTerm(year:2031,month:9)
+    precondition(fall.label==TeachingTerm(year:2032,month:1).label)
+    precondition(fall.matches("个人课表（2031–2032 学年第1学期）.pdf"))
+    precondition(!fall.matches("个人课表 2031-2032 第二学期.pdf"))
+    precondition(TeachingTerm(year:2032,month:4).matches("我的授课安排 2032年春季.md"))
+    precondition(!TeachingTerm.personal("请比较上学期和这学期的课表"))
+    precondition(!TeachingTerm.personal("我的课表与其他班级的课表有何不同"))
+    precondition(!TeachingTerm.personal("这学期的课表里有其他老师的课程吗"))
+    let term=TeachingTerm.current.label
+    let mine=try SourceDoc("我的课表与授课安排（"+term+"）.md",[("","周一星图识读"),("","周四观测实验")])
+    try e.addBook(mine)
+    try e.addBook(SourceDoc("个人课表 2018-2019学年第一学期.md",[("","过去的安排")]))
+    try e.addBook(SourceDoc("其他班级课表 "+term+".pdf",[("","其他课程")]))
+    for question in ["这学期我有哪些课？","这学期的课表和授课安排","我的课表","我这学期的授课安排","这学期我有哪些课？分别在哪上课，共多少学时？"] {
+      let answer=try await e.lookup(question,category:nil,semantic:true)
+      precondition(answer.hits.map(\.document)==[mine.id,mine.id])
+    }
+    let scoped=try await e.lookup("我的课表",category:"课程",semantic:true)
+    precondition(!scoped.hits.contains{$0.document==mine.id})
+    precondition(Scan.needsOCR("扫描全能王 创建") && Scan.needsOCR("Scanned with CamScanner"))
+    precondition(!Scan.needsOCR("课程教学进度表\n扫描全能王 创建"))
+    print("PASS personal timetable, semester boundaries, category scope and scanner watermarks")
+    print("PASS 1.8 local FTS, modes, follow-up, scope, restart reuse, change, deletion and review selection")
  }
  @MainActor static func test15(_ p:URL) async throws {
     // Isolated folder with a stable document identity, an independent history snapshot

@@ -20,7 +20,7 @@ record QuestionPlan(string Query,bool Enabled,bool Required,bool Review,bool Fol
 // are assembled once on load. Identical digests never need re-tokenization.
 sealed class LocalSearch {
     static readonly string[][] Concepts=[
-        ["课表","课程表","哪些课","课程安排","授课计划","上课时间","排课","教学任务"],
+        ["课表","课程表","哪些课","课程安排","授课计划","上课时间","排课","教学任务","课表安排","课程教学进度","教学进度表","授课安排"],
         ["考题","考试题","试题","试卷","考卷","考试卷"],
         ["中风","脑卒中","stroke"],["高血压","hypertension"],["糖尿病","diabetes"],
         ["脊髓损伤","spinal cord injury"],["随机对照","随机试验","randomized controlled trial"],
@@ -42,7 +42,7 @@ sealed class LocalSearch {
     int serial,retired;
     public int Built {get;private set;}
     public int Count=>byFile.Count;
-    static string Cache(string path)=>Path.Combine(Store.Home,"Index",Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))+".fts17");
+    static string Cache(string path)=>Path.Combine(Store.Home,"Index",Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))+".fts18");
     public void Remove(string file,bool delete=true){
         if(byFile.Remove(file,out var list))foreach(var item in list){rows.Remove(item.Id);retired++;}
         if(delete)File.Delete(Cache(file));

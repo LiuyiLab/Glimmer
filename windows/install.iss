@@ -1,8 +1,8 @@
 ﻿[Setup]
 AppId=MuseGlimmer.Windows
 AppName=Muse Glimmer
-AppVersion=1.7.0
-AppVerName=Muse Glimmer 1.7.0
+AppVersion=1.8.0
+AppVerName=Muse Glimmer 1.8.0
 AppPublisher=Muse Glimmer Contributors
 AppPublisherURL=https://github.com/LiuyiLab/Muse-Glimmer
 DefaultDirName={localappdata}\Programs\Muse Glimmer
@@ -14,7 +14,7 @@ MinVersion=10.0.19041
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=out\release
-OutputBaseFilename=Muse-Glimmer-1.7.0-Windows-x64-Setup
+OutputBaseFilename=Muse-Glimmer-1.8.0-Windows-x64-Setup
 SetupIconFile=app.ico
 UninstallDisplayIcon={app}\MuseGlimmer.exe
 Compression=lzma2/fast
@@ -43,6 +43,8 @@ StatusExtractFiles=正在写入程序文件…
 FinishedHeadingLabel=安装完成
 FinishedLabel=[name] 已安装。可从桌面打开，首次使用请先进入「模型与环境」。
 [Files]
+Source: "out\package\glimmer-office.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "out\package\Office-Licenses.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\package\MuseGlimmer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\package\Guide.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\package\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
