@@ -48,7 +48,7 @@ public partial class Shell
         NormalList.Visibility=value?Visibility.Collapsed:Visibility.Visible;
         NameFilter.Clear();
         FilterList();
-        AddDir.IsEnabled=!value&&!Paused;Retry.IsEnabled=!Paused&&!value&&lib.Failed>0;
+        AddDir.IsEnabled=!value&&!Paused;Retry.IsEnabled=!Paused&&!value&&reviewSnapshot.Any(m=>m.Original==null);
     }
     void ToggleBatch(object s,RoutedEventArgs e)=>SetBatch(!selecting);
     void FilterBooks(object s,TextChangedEventArgs e){if(initialized)FilterList();}
@@ -110,10 +110,11 @@ public partial class Shell
         Sources.Children.Clear();
         AddDir.IsEnabled=!Paused && !selecting;
         BatchSwitch.IsEnabled=selecting||lib.Books.Count>0;
-        Retry.IsEnabled=!Paused&&!selecting&&lib.Failed>0;
+        Retry.IsEnabled=!Paused&&!selecting&&reviewSnapshot.Any(m=>m.Original==null);
         SyncNow.Content=Paused?"继续导入":"立即同步";
         if(selecting)FilterList();
-        Summary.Text=$"已收录 {lib.Books.Count}  ·  重复 {lib.Duplicates}  ·  失败或跳过 {lib.Failed}  ·  "+(Paused?"已暂停，继续时核对剩余项":$"剩余 {lib.Remaining}  ·  监听变动并定期补查");
+        int unreadable=reviewSnapshot.Count(m=>m.Original==null);
+        Summary.Text=$"已收录 {lib.Books.Count}  ·  重复 {reviewSnapshot.Length-unreadable}  ·  无法读取 {unreadable}  ·  "+(Paused?"已暂停，继续时核对剩余项":$"剩余 {lib.Remaining}  ·  监听变动并定期补查");
         if(db.Roots.Count==0)Summary.Text="支持 Excel、PPT、PDF、Word (.docx)、TXT、Markdown 和 CSV。请选择专门存放资料的文件夹。";
         foreach(var r in db.Roots){
             var panel=new StackPanel();var top=new DockPanel();
@@ -170,8 +171,10 @@ public partial class Shell
         foreach(var file in new[]{@"资料库\读书会\春季活动安排.pdf",@"资料库\读书会\志愿者指南.docx",@"资料库\研究笔记\阅读情况汇总.md",@"资料库\研究笔记\问卷设计.txt"}){
             shell.lib.Books[file]=new(file,n<2?"读书会":"研究笔记","",(++n).ToString(),[new(1,"演示")]);
         }
-        shell.lib.Duplicates=2; shell.RenderLibrary();shell.Navigate(shell.LibraryView);
+        shell.RenderLibrary();shell.Navigate(shell.LibraryView);
         if(shell.AllFiles.Items.Count!=4)throw new Exception("Missing files in browser");
+        if(!shell.Summary.Text.Contains("重复 0") || shell.DuplicateView.Content?.ToString()!="重复文件 0")
+            throw new Exception("Duplicate count mismatch");
         shell.AllFiles.SelectedIndex=0;Shot("library");
         shell.WorkBar.Visibility=Visibility.Visible;shell.Abort.Content="停止并保留进度";
         shell.lib.Phase="增量同步";shell.ShowImport(5,12,"春季活动手册.pdf",16,48);Shot("import");
