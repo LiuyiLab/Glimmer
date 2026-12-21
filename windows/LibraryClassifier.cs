@@ -20,12 +20,12 @@ sealed class LibraryClassifier {
         }
         return set.OrderBy(s=>s,StringComparer.Ordinal).ToArray();
     }
-    static string Abstract(Book b){
+    static string[] Abstract(Book b){
         // Bounded extractive summary, including the middle and conclusion.
         int n=b.Pages.Count;
-        if(n==0)return "";
-        return string.Join(" ",new[]{0,1,n/3,n/2,2*n/3,n-1}.Distinct().Where(i=>i<n)
-            .Select(i=>{var s=b.Pages[i].Text;return s[..Math.Min(s.Length,150)];}));
+        if(n==0)return [];
+        return new[]{0,1,n/3,n/2,2*n/3,n-1}.Distinct().Where(i=>i<n)
+            .SelectMany(i=>{var s=b.Pages[i].Text;return Terms(s[..Math.Min(s.Length,150)],40);}).Distinct().Order(StringComparer.Ordinal).ToArray();
     }
     public string[] Folders(Book b){
         foreach(var root in roots){
@@ -41,7 +41,7 @@ sealed class LibraryClassifier {
         return DirectoryPrefix+string.Concat(name.EnumerateRunes().Take(28).Select(r=>r.ToString()));
     }
     Features Make(Book b)=>new(Folders(b).TakeLast(3).Select(s=>s.ToLowerInvariant()).Distinct().Order(StringComparer.Ordinal).ToArray(),
-        Terms(Path.GetFileNameWithoutExtension(b.Title),60),Terms(Abstract(b),240));
+        Terms(Path.GetFileNameWithoutExtension(b.Title),60),Abstract(b));
     static IEnumerable<(string Prefix,string[] Terms,double Weight)> Fields(Features f){
         yield return ("d",f.Folder,.28);
         yield return ("t",f.Title,.34);
