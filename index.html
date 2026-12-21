@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#091326">
+<title>康复医学备课演示 · Muse Glimmer for Mac</title>
+<meta name="description" content="用两份虚构的六分钟步行试验记录，演示本地知识库、跨文档问答、原文查证、长文提取、看图和视频分析，以及讲稿与分镜制作。">
+<meta property="og:image" content="https://liuyilab.github.io/Muse-Glimmer/cover.jpg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#7efada;--pale:#bbcee6}
+body{margin:0;background:radial-gradient(ellipse at 16% 20%,#132d54,transparent 63%),#081328;color:#f4f9ff;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(1480px,92%);margin:auto;padding:26px 0 50px}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+header,.links{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+header{border-bottom:1px solid #ffffff21;padding-bottom:17px;font-size:16px}
+header strong{font-size:21px;letter-spacing:-.6px}
+header svg{vertical-align:-7px;margin-right:10px}
+h1{font-size:clamp(1.6rem,2.7vw,2.5rem);letter-spacing:-.03em;line-height:1.34;margin:30px 0 9px}
+p{margin:0 0 21px;color:var(--pale)}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(288px,23%);gap:24px;align-items:start}
+.player{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#050d1a;box-shadow:0 12px 42px #02081380}
+video{display:block;width:100%;height:100%;object-fit:contain}
+button{border:0;color:inherit;background:none;font:inherit;text-align:left;cursor:pointer}
+#start{display:none;position:absolute;inset:0;padding:0;width:100%;height:100%;background:#0b1533 url("preview.webp") center/cover no-repeat}
+#start.active{display:block}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:-3px}
+nav{padding:3px 0;display:grid;gap:3px}
+nav button{border-radius:9px;white-space:nowrap;padding:clamp(6px,.6vw,10px) 10px;display:flex;align-items:center;font-size:clamp(14px,1.15vw,17px)}
+nav button:hover{background:#b5d1ff16}
+nav button[aria-current]{background:#73fadb19;color:var(--mint)}
+time{font:14px ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#9dbbea;margin-right:16px}
+[aria-current] time{color:inherit}
+.links{margin:19px 2px 10px;color:var(--pale);font-size:15px}
+.links div{display:flex;gap:22px;flex-wrap:wrap}select{background:#1b3556;color:#e9ffff;font:inherit;border:1px solid #7096c0;border-radius:7px;padding:4px 8px;margin-left:9px}
+details,footer{border-top:1px solid #ffffff26;margin-top:23px;padding-top:18px}
+summary{cursor:pointer;font-weight:600}
+details p{max-width:60em;margin:16px 0}details b{color:#fff}
+footer{font-size:14px;color:var(--pale);line-height:1.95}
+@media(max-width:1020px){section{grid-template-columns:1fr;gap:9px}nav{grid-template-columns:1fr 1fr}nav button{font-size:15px;padding:9px}main{max-width:880px}header{font-size:14px}.links{gap:8px}}
+@media(max-width:590px){main{padding-top:16px;width:94%}header{gap:6px}header strong{font-size:15px}header svg{width:23px;margin-right:5px}h1{font-size:23px;margin-top:21px}p{font-size:15px;margin-bottom:16px}.player{border-radius:9px}nav{grid-template-columns:1fr}nav button{font-size:16px}.links{font-size:14px}.links div{gap:15px}}
+</style>
+<main>
+<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#485cda"/><path fill="white" d="M14 6 Q16 15 25 17 Q16 19 14 28 Q12 19 3 17 Q12 15 14 6"/><path fill="#85f7e2" d="M24 3 Q25 7 29 8 Q25 9 24 13 Q23 9 19 8 Q23 7 24 3"/></svg>Muse Glimmer for Mac</strong>
+<a href="https://github.com/LiuyiLab/Muse-Glimmer#readme">GitHub 项目首页 ↗</a></header>
+<h1>两次步行测试相差 60 米，原始记录在哪一页？</h1>
+<p>跟着一堂康复医学课，在 Mac 上对照两份记录，核实出处，再把结果写进讲稿和分镜。</p>
+<section>
+<div><div class="player">
+<video id="film" controls playsinline preload="metadata" poster="preview.webp" src="stream.mp4" aria-label="康复医学备课演示，普通话解说，画面内含中文字幕">
+<a href="medical.mp4">下载演示视频</a></video>
+<button id="start" aria-label="播放康复医学备课演示"></button>
+</div>
+<div class="links"><span>02:54　·　中文解说及字幕<select id="quality" aria-label="播放清晰度"><option value="stream.mp4">流畅 720p</option><option value="medical.mp4">高清 1080p</option></select></span><div><a href="medical.mp4" download="Muse-Glimmer-Medical.mp4">下载 1080p MP4</a><a href="medical.zh-Hans.srt" download>下载字幕</a></div></div></div>
+<nav aria-label="选择章节播放">
+<button data-time="0.000"><time>00:00</time>六分钟步行试验</button>
+<button data-time="7.800"><time>00:07</time>连接本地模型</button>
+<button data-time="22.633"><time>00:22</time>文档、扫描件与同步</button>
+<button data-time="52.400"><time>00:52</time>检索与跨文档问答</button>
+<button data-time="77.600"><time>01:17</time>核对 PDF 与 Word 原文</button>
+<button data-time="101.067"><time>01:41</time>处理长教案与提取编号</button>
+<button data-time="114.933"><time>01:54</time>读取距离图表</button>
+<button data-time="123.200"><time>02:03</time>视频抽帧与问答</button>
+<button data-time="135.567"><time>02:15</time>润色讲稿与拆分镜头</button>
+<button data-time="152.767"><time>02:32</time>找回草稿与导出对话</button>
+</nav></section>
+<details><summary>阅读分章文字稿</summary><p><b>六分钟步行试验</b>　两次步行测试，相差 60 米。上课前，你能找到这两个数字的原始记录吗？</p>
+<p><b>连接本地模型</b>　用 Muse Glimmer 在本机备一堂康复医学课。在向导里选择模型，下载并校验。已有模型，可重新检测并连接。</p>
+<p><b>文档、扫描件与同步</b>　打开个人专业知识库，建立「步行评估」分类。导入存放初评、复评和计时卡的文件夹。计时卡没有文字层，软件会尝试识别。单独导入课堂提纲，选中后预览正文。单独导入的文件，修改后要重新导入。文件夹可以同步，改名的计时卡也更新了。</p>
+<p><b>检索与跨文档问答</b>　用自己的话搜索「步行距离」。找特定词语或编号，切到「关键词」。可以只查一份文档，也可以问整个资料库。这次只问「步行评估」这个分类。初评和复评的六分钟步行距离各是多少？请用一句话回答，分别标注出处。</p>
+<p><b>核对 PDF 与 Word 原文</b>　初评 320 米，复评 380 米。点开小箭头，查看回答时保存的摘录。再点文件名，直接翻到复评记录的第 2 页。380 米，数值和单位都能对上了。文字文档按段落定位。</p>
+<p><b>处理长教案与提取编号</b>　长教案可以整篇总结，也能指定任务。粘贴全文，提取首尾的登记代号。两个代号都保留了前导零，展开原文核对。</p>
+<p><b>读取距离图表</b>　导入做好的图表，直接问图里的数字。模型从图中读出了同一组距离。</p>
+<p><b>视频抽帧与问答</b>　导入课堂动画，按时间顺序抽取 6 帧。先出现蓝色条，再出现绿色条。抽帧可能遗漏短暂动作，不分析声音。</p>
+<p><b>润色讲稿与拆分镜头</b>　回到对话，把核对过的数字写进讲稿。用「润色文稿」精简重复的表达。录微课时，选「拆分镜头」，写下拍摄思路。展示记录、核对数字，再切到图表。</p>
+<p><b>找回草稿与导出对话</b>　对话可以改名、按标题搜索，草稿保存在本机。复制回答，或把整段对话导出为文本。导出内容可能带有原文，分享前请检查。从两份记录，到一堂有据可查的康复课。</p></details>
+<footer>本片使用虚构教学资料，仅演示软件操作，不用于临床判断。点击出处后请自行核对原件。<br>
+Mac 客户端 1.6 · 本地推理使用 Muse Glimmer 1.5 30B，中文旁白使用 Qwen3-TTS 合成。安装部分沿用项目向导截图，操作在隔离的演示环境中录制，已压缩等待时间并叠加指针和局部放大。<br>
+视频分析使用六张抽帧，可能遗漏短暂动作。片中的图表与动画为预先制作的输入素材。　
+<a href="https://www.thoracic.org/patients/patient-resources/resources/six-minute-walk-test.pdf">了解六分钟步行试验（美国胸科学会）↗</a></footer>
+</main>
+<script>
+const player=document.getElementById('film'),start=document.getElementById('start'),buttons=[...document.querySelectorAll('nav button')];
+start.classList.add('active');
+function sync(){
+ const current=buttons.filter(btn=>+btn.dataset.time<=player.currentTime+.01).pop();
+ for (const btn of buttons) if(btn===current)btn.setAttribute('aria-current','true');else btn.removeAttribute('aria-current');
+}
+function play(sec){
+ start.classList.remove('active');
+ if(player.readyState) player.currentTime=sec;
+ else player.addEventListener('loadedmetadata',()=>{player.currentTime=sec},{once:true});
+ player.play().catch(()=>player.focus());
+}
+start.onclick=()=>play(0);
+document.getElementById('quality').onchange=e=>{
+ const at=player.ended?0:player.currentTime;
+ const playing=!player.paused;
+ player.src=e.target.value;
+ if(playing)play(at);
+ else if(at>0)player.addEventListener('loadedmetadata',()=>{player.currentTime=at},{once:true});
+};
+for(const btn of buttons)btn.onclick=()=>{
+ play(+btn.dataset.time);
+ if(player.getBoundingClientRect().bottom<100||player.getBoundingClientRect().top<0)player.scrollIntoView({block:'center'});
+};
+player.addEventListener('play',()=>start.classList.remove('active'));
+player.addEventListener('timeupdate',sync);
+player.addEventListener('ended',()=>start.classList.add('active'));
+sync();
+</script>
+</html>
