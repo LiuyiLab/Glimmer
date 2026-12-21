@@ -401,7 +401,7 @@ struct Archive {
         if raw.isEmpty && doc != nil {whole=true}
         let mode=useLibrary ? QueryMode.strict:queryMode
         let search=Lookup(question,prior:lines,mode:mode)
-        let all=doc==nil && picture==nil && search.enabled && (search.required || !books.isEmpty || !libraryError.isEmpty) && question.utf8.count<=1200
+        let all=doc==nil && picture==nil && search.enabled && (search.required || !books.isEmpty || !libraryError.isEmpty || (mode == .smart && categories.folders?.isEmpty==false)) && question.utf8.count<=1200
         let semantic=useSemantic
         let selectedScope=scope
         let originalQuestion=question

@@ -150,6 +150,16 @@ struct LibraryPanel: View {
       }.buttonStyle(.plain)
       if !bulk {
       Menu("移动到"){
+        if let suggestion=LocalClassification.suggest(item),suggestion != e.categories.name(item) {
+          Button("建议 · "+suggestion){
+            do{
+              if !e.categories.names.contains(suggestion){try e.editCategory(nil,to:suggestion)}
+              try e.move(item,to:suggestion)
+              if !documents.contains(where:{$0.id==selected}){selected=documents.first?.id}
+            }catch{self.error=error.localizedDescription}
+          }
+          Divider()
+        }
         ForEach([""]+e.categories.names,id:\.self){value in
           Button(value.isEmpty ? "未分类":value){
             do {
@@ -254,7 +264,7 @@ struct LibraryPanel: View {
           if category==nil && hybrid {e.chooseMode(.smart);e.useSemantic=semantic} else {e.askLibrary(category,semantic:semantic)}
           if !filter.isEmpty && e.draft.isEmpty {e.draft=filter}
           dismiss()
-        }.buttonStyle(.borderedProminent).disabled(documents.isEmpty)
+        }.buttonStyle(.borderedProminent).disabled(documents.isEmpty && !(category==nil && hybrid && e.categories.folders?.isEmpty==false))
       }
     }
     }

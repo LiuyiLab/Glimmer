@@ -1,34 +1,40 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 1.7.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 1.8.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.7.0/Muse-Glimmer-1.7.0-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.7.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.8.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
 
-## 1.7.0　直接问已导入的资料
+## 1.8.0　用一条问题查找本机文档、表格和幻灯片
 
-把课表、讲义或研究文献所在的文件夹导入一次。以后打开新对话，直接问「周三上午上什么课？」或「两份研究的随访时间有什么不同？」。同步后，客户端更新本地索引，提问时只取相关内容交给本机模型。
+**只查你选过的范围**　新对话默认开启「智能混合检索」。先查已导入的资料，再用 Mac 的 Spotlight 或 Windows Search 补查已关联的本机文件夹。系统索引不可用时会尝试按文件名查找。未授权目录不参与补查。暂停同步或批量移除后，相关路径不再补查，已入库的内容仍按资料库范围检索。
+
+**Excel 与 PowerPoint**　支持 XLS、XLSX、PPT、PPTX。按工作表与行、幻灯片顺序提取文字，点击出处核对。按需命中的文件不会整份加入资料库，引用片段会随对话保存在本机。新关联目录同步这些格式，旧目录默认按需查找，可点「同步表格与幻灯片」启用批量导入。
+
+**自动分类**　先识别文件名和开头文种，新增会议与活动、课表与教务、考试与题库、行政与事务、临床资料。单独出现 DOI 不会被当作论文证据。请核对结果，尤其是跨学科资料。
+
+**检索边界**　按需补查每次最多尝试 6 份候选文件，每份不超过 32 MB，有时间上限。指定分类、全文审阅与「仅查知识库」只使用入库资料。若未命中，可输入准确文件名或启用同步。读取表格中的已存值，不执行宏，不刷新公式。纯图片幻灯片、图表图形、加密文件和部分旧版格式可能没有可读文字。
 
 | 想做什么 | 选择哪种模式 |
 | --- | --- |
-| 直接提问，继续追问「那在哪里上课？」 | **智能检索**（默认）会查找相关资料，必要时结合上一轮问题。 |
+| 直接提问，继续追问「那在哪里上课？」 | **智能混合检索**（默认）会查找相关资料，必要时结合上一轮问题。 |
 | 核对论文、查原文或限定分类 | **仅查知识库**要求有资料依据，未命中时提示补充关键词。 |
 | 写作、翻译，跳过查库 | **普通对话**。如果也想清空上文，请先新建对话。 |
 
-### Mac　从课表查到课程
+### Mac　把表格与课程说明一起读
 
-![Mac 智能检索在演示课表中找到周三上午的课程，点击出处可核对原文](macos/docs/images/search.png)
+![Mac 智能混合检索从两份资料查到教室编号和座位数，点击出处可核对原文](macos/docs/images/search.png)
 
 ### Windows　对比两份文件
 
-![Windows 智能检索对比集合时间，答案下方可点击两个出处](windows/docs/answer.png)
+![Windows 智能混合检索对比集合时间，答案下方可点击两个出处](windows/docs/answer.png)
 
 **审阅试卷或论文**　试试「逐题检查秋季天文学试卷 A 卷，和答案对照」。一次自动审阅最多四份匹配文档。长文会分段汇总，出处指向命中片段，请核对关键数字和原题。
 
@@ -38,7 +44,7 @@
 
 - **减少重复读取**　先核对目录和文件信息，只处理变化项。已识别的同名重复副本、失败项和手动跳过项在重启后仍有记录。原件变化会重新核对，修复权限后也可点「重试失败项」。
 - **看清本轮进度**　首次导入、断点续导和增量同步分别提示。序号只统计本轮需要处理的文件，剩余数包含正在处理的这一份。
-- **按资料类型分类**　根据标题和已有正文开头的关键词分为指南与共识、综述与荟萃分析、量表与评估、科研项目、教学资料、书籍与教材、研究论文。全程本地运行，分类结果可复核。
+- **按资料类型分类**　根据标题和已有正文开头的关键词分为会议与活动、课表与教务、考试与题库、行政与事务、临床资料、指南与共识、综述与荟萃分析、量表与评估、科研项目、教学资料、书籍与教材、研究论文。全程本地运行，分类结果可复核。
 
 | Mac | Windows |
 | --- | --- |
