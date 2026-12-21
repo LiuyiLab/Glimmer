@@ -8,7 +8,7 @@
 | **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-Guide.html) |
 | **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.8.0/Muse-Glimmer-1.8.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.8.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.8.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
 
@@ -92,11 +92,11 @@
 
 ## 康复医学备课演示
 
-[![点击播放康复医学备课演示](macos/docs/images/medical-demo.jpg)](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)
+[![点击播放康复医学备课演示](macos/docs/images/medical-demo.jpg)](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)
 
 用两份虚构记录和一张扫描计时卡，演示怎样从初评、复评数据回查资料，再整理讲稿和分镜。视频在 Mac 上录制，共 10 个章节，仅用于展示软件操作。
 
-[▶ 在线播放](https://liuyilab.github.io/Muse-Glimmer-Mac/?demo=1.6)　·　[高清 MP4](https://liuyilab.github.io/Muse-Glimmer-Mac/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Muse-Glimmer-Mac/medical.zh-Hans.srt)
+[▶ 在线播放](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[高清 MP4](https://liuyilab.github.io/Muse-Glimmer/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Muse-Glimmer/medical.zh-Hans.srt)
 
 ## 两个平台的区别
 
@@ -113,6 +113,6 @@
 
 ## 源码与维护
 
-[macOS 源码与指南](macos/) · [Windows 源码与指南](windows/) · [双平台构建](docs/build.md) · [发布前隐私检查](PRIVACY.md) · [历史版本](docs/history.md)
+[macOS 源码与指南](macos/) · [Windows 源码与指南](windows/) · [双平台构建](docs/build.md) · [发布前隐私检查](PRIVACY.md) · [历史版本与 Mac 历史安装包](docs/history.md)
 
 非官方客户端，采用 [MIT 许可](LICENSE)。[模型](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)、[llama.cpp](https://github.com/ggml-org/llama.cpp) 和[其他依赖](windows/NOTICE.md)各自遵循上游许可。
