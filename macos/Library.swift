@@ -703,20 +703,28 @@ private struct ImportReview:View {
       result="已收录 \(indexed) · 重复 \(duplicate) · 仍未收录 \(chosen.count-indexed-duplicate)"
     }
   }
+  func failureLine(_ memo:ImportMemo)->some View {
+    let reason:String=memo.reason ?? "读取未完成"
+    let message:String
+    if let name=memo.manualCategory {message="「\(name)」 \(reason)"}
+    else {message=reason}
+    return Text(verbatim:message).lineLimit(2).help(reason)
+  }
+  func rowText(_ path:String,_ memo:ImportMemo)->some View {
+    let title=URL(fileURLWithPath:path).lastPathComponent
+    return VStack(alignment:.leading,spacing:3){
+      Text(verbatim:title).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+      if failed {failureLine(memo)}
+      Text(verbatim:path).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(path)
+    }.font(.callout).padding(.vertical,4).frame(maxWidth:.infinity,alignment:.leading)
+  }
   @ViewBuilder func row(_ path:String)->some View {
     if let memo=e.deferredFiles[path] {
-      VStack(alignment:.leading,spacing:3){
-        Text(URL(fileURLWithPath:path).lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-        if failed {
-          Text((memo.manualCategory.map{"「"+$0+"」 "} ?? "")+(memo.reason ?? "读取未完成")).lineLimit(2).help(memo.reason ?? "")
-        }
-        Text(path).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(path)
-      }.font(.callout).padding(.vertical,4).frame(maxWidth:.infinity,alignment:.leading)
-        .contentShape(Rectangle()).contextMenu {
-          Button("预览"){access(path,.preview)}
-          Button("打开原件"){access(path,.open)}
-          Button("所在文件夹"){access(path,.locate)}
-        }
+      rowText(path,memo).contentShape(Rectangle()).contextMenu {
+        Button("预览"){access(path,.preview)}
+        Button("打开原件"){access(path,.open)}
+        Button("所在文件夹"){access(path,.locate)}
+      }
     }
   }
   var body:some View {
