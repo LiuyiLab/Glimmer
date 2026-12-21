@@ -39,6 +39,7 @@ public partial class Shell {
             Detach(this,new());UpdateHistory();RenderChat();
         });
         RenderLibrary();
+        if(!Paused && db.Roots.Count>0)Interlocked.Exchange(ref dirty,1);
     }
     void PublishFiles(Book[] ready,string[] pending){
         var waiting=pending.ToHashSet(StringComparer.OrdinalIgnoreCase);

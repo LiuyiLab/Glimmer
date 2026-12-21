@@ -58,6 +58,12 @@ def scan(name,data,label,package=False):
     ext = path.suffix.lower()
     if ext in blocked or any(p.lower() in ('chats','knowledgebase','.ds_store','.privacy-local','credentials.json','id_rsa') or p.startswith('.env') for p in path.parts):
         fail(label,'private file')
+    if name == "privacy-reviewed.sha256":
+        # Only the exact digest manifest uses this grammar. A checksum may
+        # contain a phone-shaped sequence of digits by chance.
+        if not re.fullmatch(rb"(?:[a-f0-9]{64}\r?\n)+",data):
+            fail(label,'invalid media digest list')
+        return
     if ext in media:
         approve(data,label)
         if ext=='.xlsx':

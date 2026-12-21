@@ -26,7 +26,7 @@ sealed class LocalSearch {
         ["脊髓损伤","spinal cord injury"],["随机对照","随机试验","randomized controlled trial"],
         ["综述","系统评价","systematic review"],["图书","书籍","借阅","归还"],["文献","期刊","论文"]
     ];
-    static IEnumerable<string> Tokens(string s){
+    internal static IEnumerable<string> Tokens(string s){
         s=s.ToLowerInvariant();
         foreach(Match m in Regex.Matches(s,@"[a-z0-9]+|[\u3400-\u9fff]+")){
             string word=m.Value;

@@ -7,7 +7,29 @@ public partial class Shell : Window
     readonly Store db;
     readonly Engine engine=new();
     Library lib;
-    readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(60)};
+    readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(3)};
+    readonly List<FileSystemWatcher> watchers=[];
+    string[] watched=[];
+    int dirty;
+    DateTime checkDue=DateTime.UtcNow.AddMinutes(5);
+    void WatchFolders(){
+        if(preview)return;
+        var paths=db.Roots.Select(r=>r.Path).ToArray();
+        if(paths.SequenceEqual(watched)&&watchers.Count==paths.Length)return;
+        foreach(var w in watchers)w.Dispose();
+        watchers.Clear();watched=paths;
+        foreach(var dir in paths){
+            try{
+                if(!Directory.Exists(dir))continue;
+                var w=new FileSystemWatcher(dir){IncludeSubdirectories=true,
+                    NotifyFilter=NotifyFilters.FileName|NotifyFilters.DirectoryName|NotifyFilters.LastWrite|NotifyFilters.Size};
+                void Flag(object sender,FileSystemEventArgs args)=>Interlocked.Exchange(ref dirty,1);
+                w.Created+=Flag;w.Changed+=Flag;w.Deleted+=Flag;w.Renamed+=Flag;
+                w.Error+=(_,_)=>Interlocked.Exchange(ref dirty,1);
+                w.EnableRaisingEvents=true;watchers.Add(w);
+            }catch(Exception e) when(e is IOException or ArgumentException or UnauthorizedAccessException){}
+        }
+    }
     CancellationTokenSource? task;
     ThreadLog current;
     string? attachment;
@@ -24,7 +46,12 @@ public partial class Shell : Window
         Fast.IsChecked=db.Fast; GPU.IsChecked=db.Gpu;
         initialized=true;UpdateHistory();RenderChat();RenderLibrary();Inspect();Navigate(Setup);
         if(preview)return;
-        timer.Tick+=async (_,_)=>{if(task==null && !Paused && !selecting && db.Roots.Count!=0)await Sync(false);};
+        timer.Tick+=async (_,_)=>{
+            if(task!=null||Paused||selecting||db.Roots.Count==0)return;
+            if(Interlocked.Exchange(ref dirty,0)==0 && DateTime.UtcNow<checkDue)return;
+            checkDue=DateTime.UtcNow.AddMinutes(watchers.Count==db.Roots.Count?5:1);
+            await Sync(false);
+        };
         Loaded+=async (_,_)=>{
             if(db.Roots.Count>0){
                 await Run("读取已保存的本机索引…",async ct=>{
@@ -38,7 +65,7 @@ public partial class Shell : Window
         Closing+=(_,e)=>{
             if(task!=null){e.Cancel=true;closing=true;task.Cancel();return;}
             try{db.Save();}catch(Exception ex){e.Cancel=true;Warn(ex.Message);return;}
-            timer.Stop();engine.Dispose();CleanSession();
+            timer.Stop();foreach(var watcher in watchers)watcher.Dispose();engine.Dispose();CleanSession();
         };
         CleanSession();
     }

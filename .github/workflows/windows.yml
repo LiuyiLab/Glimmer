@@ -69,6 +69,11 @@ jobs:
           retention-days: 2
       - name: Build self-contained installer and test installed client
         run: ./package.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: tested-windows
+          path: windows/out/release/*
+          retention-days: 3
       - name: Save tested distribution as a draft
         if: inputs.prepare_draft && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:

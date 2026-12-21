@@ -98,6 +98,7 @@ public partial class Shell
         db.Roots.Add(new(dir,name.Value.name,name.Value.auto,true));db.Save();RenderLibrary();await Sync(false);
     }
     void RenderLibrary(){
+        WatchFolders();
         updatingCatalog=true;
         Catalogs.ItemsSource=db.OtherLibraries.Prepend(db.Current()).ToArray();
         Catalogs.SelectedIndex=0;updatingCatalog=false;
@@ -111,7 +112,7 @@ public partial class Shell
         Retry.IsEnabled=!Paused&&!selecting&&lib.Failed>0;
         SyncNow.Content=Paused?"继续导入":"立即同步";
         if(selecting)FilterList();
-        Summary.Text=$"已收录 {lib.Books.Count}  ·  重复 {lib.Duplicates}  ·  失败或跳过 {lib.Failed}  ·  "+(Paused?"已暂停，继续时核对剩余项":$"剩余 {lib.Remaining}  ·  每分钟检查变动");
+        Summary.Text=$"已收录 {lib.Books.Count}  ·  重复 {lib.Duplicates}  ·  失败或跳过 {lib.Failed}  ·  "+(Paused?"已暂停，继续时核对剩余项":$"剩余 {lib.Remaining}  ·  监听变动并定期补查");
         if(db.Roots.Count==0)Summary.Text="支持 Excel、PPT、PDF、Word (.docx)、TXT、Markdown 和 CSV。请选择专门存放资料的文件夹。";
         foreach(var r in db.Roots){
             var panel=new StackPanel();var top=new DockPanel();

@@ -53,10 +53,24 @@ sealed class CategoryChoice {
     public string Title=>Path.GetFileName(File);
     public static List<CategoryChoice> Plan(IEnumerable<Book> books){
         var plan=new List<CategoryChoice>();
+        // A conservative, library-local nearest-title vote. No cross-library examples.
+        static HashSet<string> Features(Book b)=>LocalSearch.Tokens(Path.GetFileNameWithoutExtension(b.File))
+            .Where(t=>t.Length>=2&&!t.StartsWith('#')&&!t.All(char.IsDigit)).ToHashSet();
+        var labels=books.Where(b=>b.Category!="未分类"&&b.Category.Length>0)
+            .GroupBy(b=>b.Category).Select(g=>(Name:g.Key,Terms:g.SelectMany(Features).GroupBy(t=>t)
+                .Where(t=>t.Count()>=2).Select(t=>t.Key).ToHashSet())).Where(c=>c.Terms.Count>=3).ToList();
         foreach(var b in books){
             var (label,reason)=Classification.Assess(b.Title,b.Pages);
+            bool inferred=false;
+            if(label.Length==0 && b.Category=="未分类"){
+                var features=Features(b);
+                var best=labels.Select(c=>(c.Name,N:features.Count(c.Terms.Contains))).OrderByDescending(c=>c.N).Take(2).ToArray();
+                if(best.Length>0 && best[0].N>=Math.Max(3,features.Count*0.65) && (best.Length==1||best[0].N>=best[1].N+2)){
+                    label=best[0].Name;reason="同库相似标题 · 请复核";inferred=true;
+                }
+            }
             if(label.Length==0 || label==b.Category)continue;
-            plan.Add(new(){File=b.File,Digest=b.Digest,Before=b.Category,After=label,Reason=reason,Apply=b.Category=="未分类"});
+            plan.Add(new(){File=b.File,Digest=b.Digest,Before=b.Category,After=label,Reason=reason,Apply=!inferred&&b.Category=="未分类"});
         }
         return plan;
     }
@@ -88,7 +102,7 @@ public partial class Shell {
             if(plan.Count==0){Warn("没有新的分类建议。文件和分类均未改变。");return;}
             var panel=new DockPanel{Margin=new Thickness(18)};
             var dialog=new Window{Owner=this,Title="整理与复核分类",Width=820,Height=560,Content=panel,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-            var summary=new TextBlock{Text="仅根据文件名和已保存的文字给出建议。已有分类默认不勾选，确认后只更新库内分类。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};
+            var summary=new TextBlock{Text="依据文件名、正文和同库相似标题给出建议。相似标题与已有分类默认不勾选，确认后只更新库内分类。",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};
             var bar=new WrapPanel{Margin=new Thickness(0,12,0,0)};
             var pick=new Button{Content="选中当前列表"};
             var clear=new Button{Content="取消本列表",Margin=new Thickness(8,0,18,0)};

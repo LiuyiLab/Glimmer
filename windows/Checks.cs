@@ -183,6 +183,9 @@ static class Checks
             var automatic=new Root(temp,"未分类",true);
             Assert(Classification.Assign(automatic,"成立大会邀请函.docx",[new(1,"临床研究 doi: example")])=="会议与活动","invitation priority");
             Assert(Classification.Assign(automatic,"note.txt",[new(1,"doi: example")])=="未分类","avoid incidental citations");
+            var samples=Enumerable.Range(1,3).Select(n=>new Book($"星云光谱测定{n}.txt",n==3?"未分类":"光谱","","d"+n,[new(1,"示例")])).ToArray();
+            Assert(CategoryChoice.Plan(samples).Any(c=>c.After=="光谱"&&!c.Apply),"local category examples require review");
+            Assert(Classification.Assess("活动工作汇报.docx",[new(1,"教学")]).Label=="行政与事务","genre before incidental text");
             var categories=new Library();
             var invite=new Book("邀请函.txt","研究论文","","test1",[new(1,"文章")]);
             var schedule=new Book("课表.xlsx","未分类","","test2",[new(1,"教学任务")]);
