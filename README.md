@@ -1,20 +1,31 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 2.0.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 2.1.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.0.0/Muse-Glimmer-2.0.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.0.0/Muse-Glimmer-2.0.0-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.0.0/Muse-Glimmer-2.0.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.0.0/Muse-Glimmer-2.0.0-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.0/Muse-Glimmer-2.1.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.0.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.1.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
 
-## 2.0　边导入，边查资料
+## 2.1　让本机模型学习你的分类方式
 
-**升级现有资料库**　退出旧版后在原位置更新。已使用 1.8 的用户直接打开原知识库即可，无需重新导入文件夹或下载模型。点「新建知识库」可以把教学、科研和临床资料分开管理。
+1. **打开当前知识库，点「自动分类」。** 客户端从本库已分类资料学习，比较来源文件夹、文件名和正文摘要。使用已保存的文字，无需打开原件、重新导入或下载聊天模型。
+2. **核对主题建议。** 右侧显示建议依据。优先看已勾选的项目，可逐条取消。已有分类的调整默认不选。
+3. **可选「选中目录归组」。** 对主题把握不足的资料，按导入文件夹下的第一层子目录建组。例如「资料 / 教学 / 春季 / 笔记」归到「目录 · 教学」。直接位于导入根目录的文件使用根目录名。没有来源路径的资料可能仍需手动整理。
+4. **确认应用。** 只更新当前库的分类标签，磁盘文件保留原位。目录组不参与学习。复查时可用「移动到」更正标签。
+
+分类模型在本机内存中建立，按目录、标题和正文分别计算 TF-IDF 相似度，综合最相近的 7 份样本投票。正文摘要从开头、中段和结尾摘取。文种规则另行核对标题、目录和正文。已有标签可能有误，请在应用前复核。
+
+![Mac 自动分类与目录归组，使用演示资料](macos/docs/images/organize.png)
+
+## 边导入，边查资料
+
+**升级现有资料库**　退出旧版后在原位置更新。已使用 1.8 或 2.0 的用户直接打开原知识库即可，无需重新导入文件夹或下载模型。点「新建知识库」可以把教学、科研和临床资料分开管理。
 
 **导入大量资料**　先列文件名，后台分批提取正文、更新索引。先搜文件名，待正文处理后再查内容。扫描件识别需要更多时间。只同步当前库已关联的文件夹，监听变化并定期复查，未变化的已收录资料复用原有内容。
 
@@ -31,10 +42,6 @@
 **只查你选过的范围**　新对话默认开启「智能混合检索」。先查已导入的资料，再用 Mac 的 Spotlight 或 Windows Search 补查已关联的本机文件夹。系统索引不可用时会尝试按文件名查找。未授权目录不参与补查。暂停同步或批量移除后，相关路径不再补查，已入库的内容仍按资料库范围检索。
 
 **Excel 与 PowerPoint**　支持 XLS、XLSX、PPT、PPTX。按工作表与行、幻灯片顺序提取文字，点击出处核对。按需命中的文件不会整份加入资料库，引用片段会随对话保存在本机。新关联目录同步这些格式，旧目录默认按需查找，可点「同步表格与幻灯片」启用批量导入。
-
-**在软件里整理旧资料**　点击「自动分类」，分别查看未分类建议和已有分类。客户端会参考文件名、文种、正文开头，也会根据同一知识库中已分类的相似标题提供建议。相似标题建议和已有分类的调整默认不勾选。核对后点「应用」，只更新库内标签，原文件留在原位。
-
-![Mac 分类预览，未分类建议与已有分类分开确认](macos/docs/images/organize.png)
 
 **自动分类**　先识别文件名和开头文种，新增会议与活动、课表与教务、考试与题库、行政与事务、临床资料。单独出现 DOI 不会被当作论文证据。请核对结果，尤其是跨学科资料。
 

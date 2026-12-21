@@ -113,4 +113,3 @@ sealed class LibraryClassifier {
         return (best.Key,query.Abstract.Length>=8 && (strong||consensus));
     }
 }
-

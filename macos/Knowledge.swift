@@ -369,53 +369,44 @@ struct ClassificationPlan: Identifiable, Sendable {
     let before:String
     let after:String
     let reason:String
+    var review=false
+    var isFolder:Bool {after.hasPrefix(LibraryClassifier.prefix)}
   }
+  var folders:Set<UUID>{Set(choices.filter{$0.before.isEmpty && $0.isFolder}.map(\.id))}
   let id=UUID()
   let revision:Int
   let choices:[Choice]
   let remaining:Int
-  var defaults:Set<UUID>{Set(choices.filter{$0.before.isEmpty && !$0.reason.hasPrefix("同库相似标题")}.map(\.id))}
+  var defaults:Set<UUID>{Set(choices.filter{$0.before.isEmpty && !$0.isFolder && !$0.review}.map(\.id))}
 }
 
 @MainActor extension Engine {
   func classificationPlan() async -> ClassificationPlan {
     let labels=categories.assignments,docs=books,version=libraryRevision
     return await Task.detached(priority:.utility){
-      func features(_ doc:SourceDoc)->Set<String>{
-        let stem=(doc.title as NSString).deletingPathExtension.lowercased()
-        return Set(LocalIndex.tokens(stem).split(separator:" ").filter{$0.count>=2 && !$0.allSatisfy(\.isNumber)}.map(String.init))
-      }
-      var votes=[String:[String:Int]]()
-      for doc in docs {
-        guard let label=labels[doc.id.uuidString],!label.isEmpty else{continue}
-        for key in features(doc){votes[key,default:[:]][label,default:0]+=1}
-      }
-      func nearby(_ doc:SourceDoc)->String? {
-        let tokens=features(doc)
-        var scores=[String:Int]()
-        for key in tokens {
-          for (label,n) in votes[key] ?? [:] where n>=2 {scores[label,default:0]+=1}
-        }
-        let best=scores.sorted{$0.value>$1.value}
-        guard let winner=best.first,winner.value>=3,Double(winner.value)>=Double(tokens.count)*0.65,
-          winner.value>=(best.dropFirst().first?.value ?? 0)+2 else{return nil}
-        return winner.key
-      }
+      let model=LibraryClassifier(docs,labels:labels)
       var changes=[ClassificationPlan.Choice](),remaining=0
       for doc in docs {
         let old=labels[doc.id.uuidString] ?? ""
-        guard let (label,reason)=LocalClassification.assess(doc) else {
-          if old.isEmpty {
-            if let guess=nearby(doc){
-              changes.append(.init(id:doc.id,title:doc.origin ?? doc.title,before:old,after:guess,reason:"同库相似标题 · 请复核"))
-            }else{remaining+=1}
-          }
-          continue
-        }
-        if old != label {
-          changes.append(.init(id:doc.id,title:doc.origin ?? doc.title,before:old,after:label,reason:reason))
+        if old.hasPrefix(LibraryClassifier.prefix){continue}
+        let title=doc.origin ?? doc.title
+        if let (label,reason)=LocalClassification.assess(doc) {
+          if old != label {changes.append(.init(id:doc.id,title:title,before:old,after:label,reason:reason))}
+        } else if old.isEmpty {
+          let prediction=model.predict(doc)
+          let genre=LibraryClassifier.genre(doc)
+          if let genre,prediction?.strong != true || prediction?.label==genre {
+            changes.append(.init(id:doc.id,title:title,before:old,after:genre,reason:"目录或文件名 · 正文佐证"))
+          } else if let prediction,prediction.strong,genre==nil {
+            changes.append(.init(id:doc.id,title:title,before:old,after:prediction.label,reason:"本机模型 · 多项吻合"))
+          } else if let group=LibraryClassifier.group(doc) {
+            changes.append(.init(id:doc.id,title:title,before:old,after:group,reason:"按来源目录归组"))
+          } else if let prediction {
+            changes.append(.init(id:doc.id,title:title,before:old,after:prediction.label,reason:"本机模型 · 请复核",review:true))
+          } else {remaining+=1}
         }
       }
+      changes.sort{!$0.isFolder && $1.isFolder}
       return ClassificationPlan(revision:version,choices:changes,remaining:remaining)
     }.value
   }

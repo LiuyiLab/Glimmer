@@ -831,6 +831,40 @@ extension Tests {
     for i in 1...3 {try learner.addBook(SourceDoc("星云光谱测定\(i).txt",[("","示例")]),category:i<3 ? "光谱":"")}
     let learned=await learner.classificationPlan()
     precondition(learned.choices.first?.after=="光谱" && learned.defaults.isEmpty)
+    let personalized=Engine(archive:Archive(base.appendingPathComponent("learn21")))
+    try personalized.editCategory(nil,to:"观测数据")
+    func example21(_ i:Int,_ text:String) throws -> SourceDoc {
+      var doc=try SourceDoc("记录\(i).txt",[("","开头"),("","附页"),("",text),("","结束")])
+      doc.origin="演示/观星/原始/记录\(i).txt"
+      return doc
+    }
+    let detail="天体光谱测定 恒星距离估算 波长色散分析 多次采样结果 观测星图"
+    for i in 1...5 {try personalized.addBook(example21(i,detail),category:"观测数据")}
+    let query21=try example21(9,detail),weak21=try example21(10,"江山")
+    try personalized.addBook(query21);try personalized.addBook(weak21)
+    var meeting=try example21(12,"请主讲老师到会场签到")
+    meeting.origin="示例/学术会议/活动.txt"
+    var unrelated=try example21(13,"其他内容")
+    unrelated.origin=meeting.origin
+    precondition(LibraryClassifier.genre(meeting)=="会议与活动" && LibraryClassifier.genre(unrelated)==nil)
+    let learned21=await personalized.classificationPlan()
+    precondition(learned21.defaults==[query21.id] && learned21.folders==[weak21.id])
+    precondition(learned21.choices.first{$0.id==weak21.id}?.after=="目录 · 观星")
+    let empty21=LibraryClassifier([],labels:[:])
+    precondition(empty21.predict(query21)==nil)
+    var conflict=[String:String](),exampleDocs=[SourceDoc]()
+    for i in 11..<21{
+      let sample=try example21(i,detail);exampleDocs.append(sample)
+      conflict[sample.id.uuidString]=i%2==0 ? "甲":"乙"
+    }
+    precondition(LibraryClassifier(exampleDocs,labels:conflict).predict(query21)?.strong != true)
+    precondition(LibraryClassifier(exampleDocs,labels:conflict.mapValues{_ in "目录 · 观星"}).predict(query21)==nil)
+    try personalized.applyClassification(learned21,selected:learned21.defaults.union(learned21.folders))
+    let again21=Engine(archive:personalized.archive)
+    precondition(again21.categories.name(weak21)=="目录 · 观星" && again21.categories.name(query21)=="观测数据")
+    let repeat21=await again21.classificationPlan()
+    precondition(repeat21.choices.isEmpty)
+    print("PASS 2.1 local training, summary evidence, conflicting labels, directory opt-in, isolation, restart")
     let note=String(repeating:"本次教学演示记录。课程与评估，资料整理和关键词检索。\n",count:20)
     for n in 0..<count {
         try (note+"资料号 \(708000+n)").write(to:folder.appendingPathComponent("教学进度表-\(n).txt"),atomically:true,encoding:.utf8)

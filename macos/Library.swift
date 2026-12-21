@@ -591,7 +591,7 @@ struct ClassificationReview:View {
     let n=plan.choices.filter{$0.before.isEmpty}.count
     VStack(alignment:.leading,spacing:14) {
       Text("自动分类 · "+library).font(.title2.bold()).lineLimit(1)
-      Text("根据文件名和已保存的正文建议分类。只修改库内分类，原文件保持原位。").foregroundStyle(.secondary)
+      Text("本机模型参考文件夹、文件名、正文摘要和已有分类。只更新库内标签，原文件保持原位。").foregroundStyle(.secondary)
       Picker("范围",selection:$prior) {
         Text("未分类建议  \(n)").tag(false)
         Text("复核已有分类  \(plan.choices.count-n)").tag(true)
@@ -622,9 +622,13 @@ struct ClassificationReview:View {
           }
         }
       }.overlay{if visible.isEmpty{Text("当前没有匹配的建议").foregroundStyle(.secondary)}}
-      Text(issue.isEmpty ? "两个列表合计已选 \(selected.count) 份。已有分类和相似标题建议默认不勾选，另有 \(plan.remaining) 份依据不足，保留未分类。":issue)
+      Text(issue.isEmpty ? "两个列表合计已选 \(selected.count) 份。已有分类和目录归组默认不勾选，另有 \(plan.remaining) 份依据不足，保留未分类。":issue)
         .font(.callout).foregroundStyle(issue.isEmpty ? Color.secondary:Color.orange)
       HStack {
+        if !plan.folders.isEmpty {
+          Button("选中目录归组（\(plan.folders.count)）"){selected.formUnion(plan.folders);prior=false;category="";search=""}
+            .help("将其余有来源的资料按导入目录下的第一层文件夹归组。不会移动文件。")
+        }
         Button("全部取消选择"){selected.removeAll()}
         Spacer()
         Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
