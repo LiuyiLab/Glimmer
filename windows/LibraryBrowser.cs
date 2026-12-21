@@ -76,8 +76,8 @@ public partial class Shell {
         catch(Exception ex){Warn(ex.Message);}
     }
     void FileKey(object sender,KeyEventArgs e){
-        if(e.Key==Key.Space){e.Handled=true;PreviewSource(sender,e);}
-        if(e.Key==Key.Enter){e.Handled=true;OpenSource(sender,e);}
+        if(e.Key==System.Windows.Input.Key.Space){e.Handled=true;PreviewSource(sender,e);}
+        if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;OpenSource(sender,e);}
     }
     void PreviewSource(object sender,RoutedEventArgs args){
         if(PickSource() is not Book b)return;
@@ -85,7 +85,7 @@ public partial class Shell {
         var body=new TextBox{IsReadOnly=true,TextWrapping=TextWrapping.Wrap,FontSize=16,Padding=new Thickness(20),
             Text=string.Join("\n\n",b.Pages.Select(p=>p.Text)),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var dialog=new Window{Owner=this,Title=b.Title+" · 已收录正文",Width=768,Height=610,Content=body,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-        dialog.PreviewKeyDown+=(_,key)=>{if(key.Key==Key.Escape||key.Key==Key.Space){key.Handled=true;dialog.Close();}};
+        dialog.PreviewKeyDown+=(_,key)=>{if(key.Key==System.Windows.Input.Key.Escape||key.Key==System.Windows.Input.Key.Space){key.Handled=true;dialog.Close();}};
         dialog.ShowDialog();
     }
 }
