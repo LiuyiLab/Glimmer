@@ -26,7 +26,7 @@ if ($render.ExitCode) {throw 'Installed client failed to open its UI'}
 $uninstall = Start-Process "$dest/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -PassThru -Wait
 if ($uninstall.ExitCode -or (Test-Path "$dest/MuseGlimmer.exe")) {throw 'Uninstall failed'}
 Write-Host 'PASS: installation, UI, local inference and uninstallation'
-Copy-Item package/Guide.html release/Muse-Glimmer-1.6.1-Windows-Guide.html
+Copy-Item package/Guide.html release/Muse-Glimmer-1.6.2-Windows-Guide.html
 Get-ChildItem release -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash.ToLower(),$_.Name } | Set-Content SHA256SUMS -Encoding ascii
 Move-Item SHA256SUMS release/
 Pop-Location

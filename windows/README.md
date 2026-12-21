@@ -3,10 +3,10 @@
 <p align="center"><img src="icon.png" width="82" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer for Windows</h1>
 <p align="center">在自己的电脑上读文档、看图片、跨资料提问，再点开原文核对。</p>
-<p align="center"><b>中文预览版 1.6.1</b>　·　Windows x64　·　图形化安装　·　本机推理</p>
+<p align="center"><b>中文预览版 1.6.2</b>　·　Windows x64　·　图形化安装　·　本机推理</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.1/Muse-Glimmer-1.6.1-Windows-x64-Setup.exe"><b>下载 Windows 安装包 · EXE ↓</b></a></p>
-<p align="center"><a href="docs/guide.md">图文指南</a>　·　<a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.1">发布说明与校验文件</a>　·　<a href="../macos/README.md">Mac 版</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v1.6.2/Muse-Glimmer-1.6.2-Windows-x64-Setup.exe"><b>下载 Windows 安装包 · EXE ↓</b></a></p>
+<p align="center"><a href="docs/guide.md">图文指南</a>　·　<a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2">发布说明与校验文件</a>　·　<a href="../macos/README.md">Mac 版</a></p>
 
 ![Windows 对话工作区](docs/home.png)
 
@@ -23,7 +23,7 @@
 
 ## 三步开始使用
 
-1. **安装客户端**　从[发布页](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.1) 下载名称以 **Setup.exe** 结尾的安装包，双击后点「安装」。完成后从桌面打开。预览版未经商业代码签名，请核对来源并遵守设备安全策略。
+1. **安装客户端**　从[发布页](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v1.6.2) 下载名称以 **Setup.exe** 结尾的安装包，双击后点「安装」。完成后从桌面打开。预览版未经商业代码签名，请核对来源并遵守设备安全策略。
 2. **准备模型**　打开「模型与环境」，选择 GGUF 4bit。阅读许可、勾选同意并点「开始下载」。可暂停续传。已有同版本 GGUF 时直接选择权重所在文件夹，由客户端补齐 Windows 组件。
 3. **开始对话**　校验完成后点「连接模型」。绿色提示出现后输入「请只回答数字，1 加 1 等于几？」并发送。模型加载和首次回答可能较慢。
 
@@ -48,7 +48,11 @@
 
 ## 暂停、续导与批量移除
 
-**查看进度**　资料按文件逐份保存。底部显示当前文件序号、名称和 PDF 页码。遇到耗时过长的扫描件，可以点「跳过此文件」。文档解析连续 90 秒没有进展时，程序会跳过这一份，继续处理后面的文件。同步结束后检查提示，修好原件再点「立即同步」重试。
+**本地自动分类**　导入文件夹时默认勾选。先看标题，再按提取的开头文字匹配指南与共识、综述与荟萃分析、量表与评估、科研项目、教学资料、书籍与教材、研究论文。未命中时使用输入的分类。取消勾选可将整个目录归入指定分类。旧目录保留原分类，点「更改分类」可切换模式，使用已存索引整理。可在批量移除页面按类别筛选，或在问答时选择范围。
+
+**增量同步**　先检查目录和文件信息，只为本轮需处理的文件计数，剩余数包含当前文件。同名且内容一致的新副本会跳过。重启后仍会记住重复项、手动跳过项和失败项。文件变化或重复项对应的原件失效后会重新核对。未改动的文件不会因提问而重新计算全文校验值。
+
+**查看进度**　资料按文件逐份保存。底部显示当前文件序号、名称和 PDF 页码。遇到耗时过长的扫描件，可以点「跳过此文件」。文档解析连续 90 秒没有进展时，程序会跳过这一份，继续处理后面的文件。同步结束后检查提示，文件修改后会自动重试。若只调整了权限或 OCR 组件，可点「重试失败项」。
 
 ![底部显示文件进度、PDF 页码和跳过按钮](docs/import.png)
 

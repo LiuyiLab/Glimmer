@@ -135,7 +135,7 @@ public partial class Shell
         Store.Home=Path.GetFullPath("preview-data");
         var db=new Store{Folder=Path.Combine(Store.Home,"demo")};
         db.Roots.Add(new(@"资料库\读书会","读书会"));
-        db.Roots.Add(new(@"资料库\研究笔记","研究笔记"));
+        db.Roots.Add(new(@"资料库\研究笔记","研究笔记",true));
         var shell=new Shell(db,true);
         shell.FontFamily=new FontFamily(new Uri(Path.GetFullPath(".")+Path.DirectorySeparatorChar),"./#Noto Sans CJK SC");
         var panel=shell.CanvasRoot;
@@ -157,9 +157,9 @@ public partial class Shell
         foreach(var file in new[]{@"资料库\读书会\春季活动安排.pdf",@"资料库\读书会\志愿者指南.docx",@"资料库\研究笔记\阅读情况汇总.md",@"资料库\研究笔记\问卷设计.txt"}){
             shell.lib.Books[file]=new(file,n<2?"读书会":"研究笔记","",(++n).ToString(),[new(1,"演示")]);
         }
-        shell.RenderLibrary();shell.Navigate(shell.LibraryView);Shot("library");
+        shell.lib.Duplicates=2; shell.RenderLibrary();shell.Navigate(shell.LibraryView);Shot("library");
         shell.WorkBar.Visibility=Visibility.Visible;shell.Abort.Content="停止并保留进度";
-        shell.ShowImport(5,12,"春季活动手册.pdf",16,48);Shot("import");
+        shell.lib.Phase="增量同步";shell.ShowImport(5,12,"春季活动手册.pdf",16,48);Shot("import");
         shell.WorkBar.Visibility=Visibility.Collapsed;shell.demoPause=true;shell.RenderLibrary();Shot("resume");
         shell.SetBatch(true);
         shell.BookList.SelectedItems.Add(shell.BookList.Items[0]);shell.BookList.SelectedItems.Add(shell.BookList.Items[1]);
