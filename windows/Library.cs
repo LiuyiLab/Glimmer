@@ -10,7 +10,7 @@ namespace Muse;
 
 record Root(string Path,string Category,bool Auto=false,bool OfficeSync=false);
 record Skipped(string File,string Stamp,string? Original,string? Digest,string? Reason,string? ManualCategory=null);
-record PageText(int Number,string Text);
+record PageText(int Number,string Text,bool Scanned=false);
 record Book(string File,string Category,string Stamp,string Digest,List<PageText> Pages,string? ManualCategory=null){
     [System.Text.Json.Serialization.JsonIgnore] public string Title=>Path.GetFileName(File);
     [System.Text.Json.Serialization.JsonIgnore] public string Details=>Category+"    ·    "+File;
@@ -122,7 +122,8 @@ static class Reader
                 ct.ThrowIfCancellationRequested();
                 pageProgress?.Invoke((int)i+1,source.NumberOfPages);
                 string text=UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(source.GetPage((int)i+1));
-                if(text.Trim().Length<26){
+                bool scanned=text.Trim().Length<26;
+                if(scanned){
                     try{
                         ocr??=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("zh-Hans"))??OcrEngine.TryCreateFromUserProfileLanguages();
                         if(ocr==null) throw new IOException();
@@ -137,7 +138,7 @@ static class Reader
                     }catch(Exception) when(text.Trim().Length>0){}
                     catch(Exception){throw new IOException($"第 {i+1} 页需要 Windows OCR，请安装对应语言识别组件，或导入已带文字层的 PDF。");}
                 }
-                if(text.Trim().Length>0) pages.Add(new((int)i+1,text.Trim()));
+                if(text.Trim().Length>0) pages.Add(new((int)i+1,text.Trim(),scanned));
             }
             break;
         }

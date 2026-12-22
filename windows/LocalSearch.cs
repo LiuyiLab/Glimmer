@@ -126,7 +126,18 @@ sealed class LocalSearch {
                 scores[id]=(old.score+bonus,old.count,old.alias);
             }
         }
+        var codes=Regex.Matches(query,"[A-Za-z]{2,}[0-9]{3,}").Select(m=>m.Value).ToArray();
+        if(Regex.IsMatch(query,"课表|课程表|授课|教学进度|排课|课程安排|上课|学时|哪些课")){
+            var focus=terms.Except(Tokens("教学进度表 授课安排 课程安排 课程表 课表 计划 上课 日期 时间 学时")).ToHashSet();
+            foreach(int id in scores.Keys.ToArray()){
+                var old=scores[id];var row=rows[id];string name=Path.GetFileName(row.File);
+                if(!Regex.IsMatch(name,"课表|课程表|授课|教学进度|排课|课程安排"))continue;
+                int n=Tokens(row.Text.Normalize(NormalizationForm.FormKC)).Intersect(focus).Count();
+                scores[id]=(old.score+(Compute.Personal(query,name)?100:0)+6*n,old.count,old.alias);
+            }
+        }
         var candidates=scores.Where(p=>p.Value.count>=min||p.Value.alias)
+            .Where(p=>codes.Length==0 || codes.Any(c=>Regex.IsMatch(Path.GetFileName(rows[p.Key].File)+" "+rows[p.Key].Text,"(?<![a-z0-9])"+c+"(?![a-z0-9])",RegexOptions.IgnoreCase)))
             .OrderByDescending(p=>p.Value.score).Select(p=>rows[p.Key]).Take(240).ToArray();
         var current=candidates.Select(p=>p.File).Distinct().Where(path=>Library.Current(books[path])).ToHashSet();
         var valid=candidates.Where(p=>current.Contains(p.File)).ToList();

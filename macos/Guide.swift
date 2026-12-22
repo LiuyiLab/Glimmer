@@ -65,6 +65,7 @@ struct Guide:View {
     var canRun:Bool{report.ram>=20 && report.metal != nil}
     var recommendation:String {
         if report.free<remaining+2_000_000_000 && remaining>0 {return "所选版本磁盘空间不足，需额外预留 2 GB。"}
+        if edition == .qwen {return "日常文字优先 Qwen，图片、扫描件或精读优先 Muse。一次只加载一个模型。"}
         if !canRun {return "不建议在本机加载 30B。可连接已有服务。"}
         return report.recommendedFast ? "推荐 GGUF 加速版 · 图文对话 + DFlash":"推荐 GGUF 标准版 · 图文对话，关闭 DFlash 以节省资源"
     }
@@ -84,7 +85,7 @@ struct Guide:View {
                         Image(systemName:edition==item ? "largecircle.fill.circle":"circle").foregroundStyle(accent)
                         Text(item.rawValue).bold().frame(width:100,alignment:.leading)
                         Text(item == .gguf ? gb(totalGGUF):item.sizeText).monospacedDigit().frame(width:78,alignment:.leading)
-                        Text(item == .gguf ? "内置引擎 · 可直接运行":(item == .bf16 && report.ram<60 ? "内存不足 · 仅下载，需另配引擎":"Safetensors · 仅下载，需另配引擎"))
+                        Text(item == .gguf || item == .qwen ? "内置引擎 · 可直接运行":(item == .bf16 && report.ram<60 ? "内存不足 · 仅下载，需另配引擎":"Safetensors · 仅下载，需另配引擎"))
                             .foregroundStyle(.secondary)
                         Spacer()
                     }.padding(10).background(edition==item ? accent.opacity(0.12):Color.secondary.opacity(0.06),in:RoundedRectangle(cornerRadius:9))
@@ -93,6 +94,8 @@ struct Guide:View {
             if edition == .gguf {
                 Toggle("DFlash 加速（额外 1.88 GB，建议 32 GB 及以上）",isOn:$fast)
                     .disabled(report.ram<32).onChange(of:fast){_,_ in refresh();download.status=""}
+            } else if edition == .qwen {
+                Text("Qwen3.5-27B · Q4_K_M · 含视觉组件，自动关闭思考，不使用 DFlash。")
             } else {
                 Text("此版本供其他推理环境使用。下载完成后在模型目录中查看，不会切换聊天引擎。").foregroundStyle(.orange)
             }
@@ -121,7 +124,7 @@ struct Guide:View {
             }
             HStack{
                 Toggle("我已阅读并同意",isOn:$accepted).disabled(download.active)
-                Link("模型许可与使用政策",destination:URL(string:"https://huggingface.co/meta-models/"+edition.directory.lastPathComponent+"/tree/main")!)
+                Link("模型许可与使用政策",destination:URL(string:edition == .qwen ? "https://huggingface.co/unsloth/Qwen3.5-27B-GGUF" : "https://huggingface.co/meta-models/"+edition.directory.lastPathComponent+"/tree/main")!)
                 Spacer()
                 if download.active {Button("暂停"){download.pause()}}
                 else {
@@ -129,7 +132,7 @@ struct Guide:View {
                         refresh()
                         guard remaining==0 || report.free>=remaining+2_000_000_000 else{download.status="空间不足，需额外预留 2 GB";return}
                         download.start(files,dir:edition.directory,limit:parallel ? 3:1){refresh()}
-                    }.buttonStyle(.borderedProminent).disabled(!accepted || (edition == .gguf && !canRun && remaining>0))
+                    }.buttonStyle(.borderedProminent).disabled(!accepted || ((edition == .gguf || edition == .qwen) && !canRun && remaining>0))
                 }
             }
             if download.active {
@@ -138,15 +141,17 @@ struct Guide:View {
             }
             if !download.status.isEmpty {Text(download.status).textSelection(.enabled).lineLimit(3)}
             Divider()
-            Text("连接后等待顶部变绿，输入问题并回车发送。⇧↩ 换行，也可添加图片。对话与图片自动保存到本机。").foregroundStyle(.secondary)
+            Text("自动切换 · 文字优先 Qwen，图片与精读优先 Muse。只装一种时沿用可用模型。").foregroundStyle(.secondary)
             HStack{
                 Button("关闭"){dismiss()}.disabled(download.active)
                 Spacer()
-                if edition == .gguf {
+                if edition == .qwen {
+                    Button("连接 Qwen"){dismiss();Task{await engine.connect(.qwen)}}.disabled(!LocalModel.qwen.available || download.active || engine.busy)
+                } else if edition == .gguf {
                     Button(report.issues.isEmpty ? "连接模型":"尝试连接已有服务"){
                         if report.issues.isEmpty {UserDefaults.standard.set(fast,forKey:"useDFlash")}
-                        dismiss();Task{await engine.connect()}
-                    }.disabled(download.active).buttonStyle(.borderedProminent)
+                        dismiss();Task{await engine.connect(.muse)}
+                    }.disabled(download.active || engine.busy).buttonStyle(.borderedProminent)
                 }
             }
         }.padding(24).frame(width:602).onAppear{download.status="";refresh()}.interactiveDismissDisabled(download.active)

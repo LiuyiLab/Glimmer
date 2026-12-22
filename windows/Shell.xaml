@@ -37,7 +37,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   2.1.1" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   2.2.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>
@@ -59,7 +59,7 @@
     <ScrollViewer x:Name="Setup" VerticalScrollBarVisibility="Auto">
      <StackPanel MaxWidth="770" Margin="34,25,34,30">
       <TextBlock Text="模型与环境" Style="{StaticResource Heading}"/>
-      <TextBlock Text="首次使用需要下载组件。已有 GGUF 文件可直接选择所在文件夹。" Style="{StaticResource Muted}" Margin="0,5,0,1"/>
+      <TextBlock Text="按需加载一个模型。文字优先 Qwen，图片与精读优先 Muse。两种模型请选同一保存位置。" Style="{StaticResource Muted}" Margin="0,5,0,1"/>
       <Border Style="{StaticResource Card}" Background="#F2F6FF" BorderBrush="#E3EAFE">
        <StackPanel><TextBlock x:Name="Machine" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <TextBlock x:Name="Advice" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
@@ -69,9 +69,10 @@
        <StackPanel>
         <TextBlock Text="01    选择模型格式" FontSize="16" FontWeight="SemiBold"/>
         <ComboBox x:Name="Edition" SelectedIndex="0" SelectionChanged="ChangeEdition" Margin="0,13,0,10">
-         <ComboBoxItem Content="GGUF 4bit     ·     本机对话与看图    （推荐）"/>
+         <ComboBoxItem Content="Muse GGUF 4bit     ·     本机对话与看图    （推荐）"/>
          <ComboBoxItem Content="INT4 Safetensors     ·     仅下载，需另配推理环境"/>
          <ComboBoxItem Content="BF16 Safetensors     ·     仅下载，需另配推理环境"/>
+         <ComboBoxItem Content="Qwen3.5-27B  ·  GGUF 4bit  ·  快速文字问答，含视觉组件"/>
         </ComboBox>
         <WrapPanel x:Name="Options"><CheckBox x:Name="GPU" Content="Vulkan 显卡加速（实验）" Click="OptionsChanged" Margin="0,4,18,4"/><CheckBox x:Name="Fast" Content="DFlash 草稿模型" Click="OptionsChanged" Margin="0,4"/></WrapPanel>
         <TextBlock x:Name="SizeInfo" Style="{StaticResource Muted}" Margin="0,5,0,0"/>

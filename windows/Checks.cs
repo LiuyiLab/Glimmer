@@ -153,6 +153,13 @@ static class Checks
             bool caught=false;
             try{await a.Fetch(temp,_=>{},token,client);}catch(IOException){caught=true;}
             Assert(caught && File.ReadAllText(a.Target(temp))=="xyz","reject bad hash without overwriting");
+            var qwen=Asset.Select("qwen",true,false);
+            Assert(qwen.Length==3 && qwen[0].Name=="Qwen3.5-27B-Q4_K_M.gguf" && qwen[1].Name=="mmproj-F16.gguf" && qwen[2].Kind=="cpu" && Asset.Select("qwen",false,true)[2].Kind=="vulkan","Qwen assets, ordering and runtime selection");
+            Assert(Engine.Prefer("查日期",false,false)==Engine.Qwen && Engine.Prefer("精读文献",false,false)==Engine.Model && Engine.Prefer("图",true,false)==Engine.Model && Engine.Choose(Engine.Model,false,true)==Engine.Qwen && Engine.Choose(Engine.Qwen,true,false)==Engine.Model,"automatic routing and single model fallback");
+            Assert(Compute.Numbers("汇总：-1.2、3.1、0.1")!.Contains("合计 2 ") && Compute.Numbers("平均值：0.1 0.2")!.Contains("平均值 0.15") && Compute.Numbers("统计 1mg 20kg")==null,"decimal list and reject mixed units");
+            Assert(Columns.Name("汇总「人数」列")=="人数" && Columns.Table("人数","Sheet · 第1行 · A=组 | C=人数\nSheet · 第2行 · A=甲 | C=4\nSheet · 第3行 · A=乙 | C=6\nSheet · 第4行 · A=总计 | C=10").Contains("合计 10 ") && Columns.Table("人数","组|人数\n甲|4\n乙|缺失").Contains("无法"),"named spreadsheet column and missing values");
+            var timetable="日期|节次|学时\n9/1|1-3|3\n9/1|1-3|3\n10/8|5-6|2\n11/2|1-3|3\n合计8学时";
+            Assert(Compute.Hours("9月和10月课表统计",timetable).Contains("2 次，小计 5 学时") && Compute.Hours("课表统计","每次3学时\n- 9/1、9/8 2–4 节").Contains("合计 6 学时"),"schedule filters, multi-date, duplicate and totals");
             var sets=Asset.Select("gguf",true,false);
             Assert(sets.Length==4 && Asset.Select("gguf",false,true).Length==3 && Asset.Select("bf16",false,false).Length==23 && Asset.Select("int4",false,false).Length==16,"three catalogs and both engines");
             var dir=Path.Combine(temp,"sample");
@@ -242,6 +249,9 @@ static class Checks
             await engine.Launch(Path.GetFullPath(exe),["-m",Path.GetFullPath("sample.gguf"),"-c","512","-np","1","-ngl","0"],limit.Token);
             var reply=await engine.Ask([new {role="user",content="Once upon a time"}],_=>{},limit.Token,22);
             Assert(!string.IsNullOrEmpty(reply),"authenticated loopback streaming inference with fixture");
+            await engine.Launch(Path.GetFullPath(exe),["-m",Path.GetFullPath("sample.gguf"),"-c","512","-np","1","-ngl","0","--reasoning","off","--image-min-tokens","1024"],limit.Token,Engine.Qwen);
+            var qAnswer=await engine.Ask([new {role="user",content="Once upon a time"}],_=>{},limit.Token,22);
+            Assert(engine.Active==Engine.Qwen && qAnswer.Length>0,"switch alias and stream through second local process using small fixture");
             engine.Stop();Assert(!engine.Ready,"shutdown");
         }finally{if(Directory.Exists(temp))Directory.Delete(temp,true);}
     }

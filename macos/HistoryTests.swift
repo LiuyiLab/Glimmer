@@ -5,6 +5,19 @@ import PDFKit
     ImportReader.runWorkerIfNeeded()
     let p=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer {try? FileManager.default.removeItem(at:p)}
+    precondition(LocalModel.prefer("查日期",visual:false,review:false) == .qwen)
+    precondition(LocalModel.prefer("精读文献",visual:false,review:false) == .muse)
+    precondition(LocalModel.prefer("描述",visual:true,review:false) == .muse)
+    precondition(!LocalModel.qwen.arguments.contains("--model-draft") && LocalModel.qwen.arguments.contains("off"))
+    precondition(Compute.numbers("汇总：-1.2、3.1、0.1")!.contains("合计 2 "))
+    precondition(Compute.numbers("平均值：0.1 0.2")!.contains("平均值 0.15") && Compute.numbers("统计 1mg 20kg")==nil)
+    precondition(Compute.column("汇总「人数」列")=="人数")
+    precondition(Compute.table("人数","Sheet · 第1行 · A=组 | C=人数\nSheet · 第2行 · A=甲 | C=4\nSheet · 第3行 · A=乙 | C=6\nSheet · 第4行 · A=总计 | C=10").contains("合计 10 "))
+    precondition(Compute.table("人数","组|人数\n甲|4\n乙|缺失").contains("无法"))
+    let sampleGrid="日期|节次|学时\n9/1|1-3|3\n9/1|1-3|3\n10/8|5-6|2\n11/2|1-3|3\n合计8学时"
+    precondition(Compute.hours("9月和10月课表统计",[sampleGrid]).contains("2 次，小计 5 学时"))
+    precondition(Compute.hours("课表统计",["每次3学时\n- 9/1、9/8 2–4 节"]).contains("合计 6 学时"))
+    print("PASS 2.2 routing, decimal list, schedule filters, duplicates and multi-date sessions")
     try await checkLibraries(p)
     try await checkProgressive(p)
     if CommandLine.arguments.contains("--libraries") {return}

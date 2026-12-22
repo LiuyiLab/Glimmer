@@ -1,16 +1,26 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Muse Glimmer"></p>
 <h1 align="center">Muse Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 2.1.1</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 2.2.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.1.1)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.2.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Muse-Glimmer/issues)
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
+
+## 2.2　自动切换本地模型与程序计算
+
+**自动选模型**　日常文字问答优先 Qwen3.5-27B。图片、视频画面、精读、文献和带扫描标记的资料优先 Muse Glimmer。只装一种时使用可用模型。切换前先退出上一个由客户端启动的模型，首次提问或切换会多等几秒。外部服务由用户管理。
+
+**安装第二个模型**　在模型向导中选择 Qwen3.5-27B，阅读上游许可后下载并校验。权重和视觉组件约 17.7 GB。已有 Muse 可保留，两种一起安装建议预留 42 GB 磁盘空间和至少 32 GB 内存。安装包不含权重。Windows 请为两个模型选同一个根文件夹，Qwen 文件在 QWEN 子目录。Mac 默认使用个人目录下 Models 中的 Qwen3.5-27B-GGUF 文件夹。
+
+**核对学时**　附上一张文字课表，输入「9月和10月一共多少学时」。程序按日期和节次列明细，跳过汇总行，同日同节只计一次。没有单独学时列时按连续节次折算。个人课表可用「我的课表（学年和学期）」命名，例如「我的课表（2026-2027学年第一学期）」，入库后问「本学期我的课表一共多少学时」。多份同名表请先选定一份。暂不支持按班级、教师、节假日或任意日期范围筛选。扫描图片需先核对文字识别结果，合并单元格或错行可能漏计。
+
+**数字汇总**　直接输入「汇总：12、18、30」，或附上含表头的 Excel 后输入**汇总「人数」列**。程序返回合计、平均值、最大值与最小值。支持 2 至 1000 个同单位十进制数。列名须唯一，中间不要夹空值、单位或文字。只有标明「本机计算」的回答经过程序计算。
 
 ## 2.1.1　管理无法读取和重复的文件
 

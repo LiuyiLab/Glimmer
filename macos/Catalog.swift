@@ -43,4 +43,6 @@ let catalog: [Asset] = [
     Asset(.bf16, "processor_config.json", 1119, "07d1d8f85c3e7c4539bf8b4ac2f410a68aeaf48c", "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/resolve/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/processor_config.json"),
     Asset(.bf16, "tokenizer.json", 28129897, "c9dbee66967b58f31a7c27f723c3760da3526ccd0427578e8905b0abb0031c4d", "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/resolve/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/tokenizer.json"),
     Asset(.bf16, "tokenizer_config.json", 79967, "1423a32f774322ffa8d7158c45783a7f3c2bc66a", "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/resolve/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/tokenizer_config.json"),
+    Asset(.qwen, "Qwen3.5-27B-Q4_K_M.gguf", 16_740_812_704, "84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806", "https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/resolve/3221f178a6b842d04f1fb42f1c413534adcc0a6a/Qwen3.5-27B-Q4_K_M.gguf"),
+    Asset(.qwen, "mmproj-F16.gguf", 927607040, "458bc46d8f275866fde5d88c9c554d9d462a6e8e3a028090d9850e17ab6a1217", "https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/resolve/3221f178a6b842d04f1fb42f1c413534adcc0a6a/mmproj-F16.gguf"),
 ]

@@ -373,6 +373,40 @@ actor LocalIndex {
         return anchors.intersection(words).count>=needs
       }
     }
+    // FTS may saturate with generic schedule terms. Give dated course rows
+    // in indexed timetable files a second chance, confined to the current scope.
+    if Compute.has(query,"课表|课程表|授课|教学进度|排课|课程安排|上课|学时") && !TeachingTerm.personal(query) {
+      let keys=["课表","程表","进度","授课","排课","安排"]
+      let schedules=keys.reduce(into:Set<UUID>()){$0.formUnion(titles[$1] ?? [])}
+      let topic=anchors.subtracting(SearchTerms.anchors("教学进度表 授课安排 课程安排 课程表 课表 计划 上课 日期 时间 学时"))
+      let best=rows.map{$0.0}.max() ?? 1
+      var extra=[ResearchPlan.Row]()
+      for id in schedules where topic.count>=2 {
+        guard let doc=byID[id], ["课表","课程表","授课","教学进度","排课","课程安排"].contains(where:doc.title.contains) else{continue}
+        try Task.checkCancellation()
+        let title=doc.title.lowercased()
+        let head=String((doc.parts.first?.text ?? "").prefix(140))
+        var choice:ResearchPlan.Row?
+        for p in doc.parts.prefix(80) {
+          let text=(title+" "+head+" "+p.text).lowercased()
+          let words=Set(Self.tokens(text).split(separator:" ").map(String.init))
+          let count=topic.intersection(words).count
+          guard count>=2 else{continue}
+          let sameYear=years.isEmpty || years.contains(where:text.contains)
+          let score=best*(sameYear ? 1.25:0.45)+Double(count)*6
+          if score > (choice?.0 ?? 0) {choice=(score,doc,p)}
+        }
+        if let choice {extra.append(choice)}
+      }
+      for r in extra {
+        rows.removeAll{$0.1.id==r.1.id && $0.2.label==r.2.label}
+        rows.append(r)
+      }
+    }
+    let codes=Compute.matches(query.lowercased(),#"[a-z]{2,}[0-9]{3,}"#).map{$0[0]}
+    if !codes.isEmpty {
+      rows=rows.filter{r in codes.contains{code in (r.1.title+" "+r.2.text).lowercased().range(of:"(?<![a-z0-9])"+code+"(?![a-z0-9])",options:.regularExpression) != nil}}
+    }
     let top=plan.select(rows,limit:limit)
     var chosen=top.rows
     if exam || plan.comparison || query.contains("哪些") || query.contains("对比"){

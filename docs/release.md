@@ -1,13 +1,23 @@
-## Muse Glimmer 2.1.1 · macOS 和 Windows
+## Muse Glimmer 2.2.0 · macOS 和 Windows
 
 同步文件夹后，新对话默认查找本机资料，不用每次手选全库。**只下载自己电脑对应的一个安装包。**
 
 | 电脑 | 安装程序 | 图文说明 |
 | --- | --- | --- |
-| Apple 芯片 Mac · macOS 14+ | **[下载 Mac 版 DMG](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-arm64.dmg)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Guide.html) |
-| Windows 10 2004+ · x64、AVX2 | **[下载 Windows 预览版 EXE](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-x64-Setup.exe)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/Muse-Glimmer-2.1.1-Windows-Guide.html) |
+| Apple 芯片 Mac · macOS 14+ | **[下载 Mac 版 DMG](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-arm64.dmg)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-Guide.html) |
+| Windows 10 2004+ · x64、AVX2 | **[下载 Windows 预览版 EXE](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-Windows-x64-Setup.exe)** | [离线指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/Muse-Glimmer-2.2.0-Windows-Guide.html) |
 
-建议 32 GB 以上内存，模型盘留出 23 GB。标准 GGUF 模型和组件约 17.4 GB，客户端安装后按需下载。[查看校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.1.1/SHA256SUMS)
+建议 32 GB 以上内存，只安装 Muse 时模型盘留出 23 GB。标准 GGUF 模型和组件约 17.4 GB，客户端安装后按需下载。[查看校验文件](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.0/SHA256SUMS)
+
+## 2.2　自动切换本地模型与程序计算
+
+**自动选模型**　日常文字问答优先 Qwen3.5-27B。图片、视频画面、精读、文献和带扫描标记的资料优先 Muse Glimmer。只装一种时使用可用模型。切换前先退出上一个由客户端启动的模型，首次提问或切换会多等几秒。外部服务由用户管理。
+
+**安装第二个模型**　在模型向导中选择 Qwen3.5-27B，阅读上游许可后下载并校验。权重和视觉组件约 17.7 GB。已有 Muse 可保留，两种一起安装建议预留 42 GB 磁盘空间和至少 32 GB 内存。安装包不含权重。Windows 请为两个模型选同一个根文件夹，Qwen 文件在 QWEN 子目录。Mac 默认使用个人目录下 Models 中的 Qwen3.5-27B-GGUF 文件夹。
+
+**核对学时**　附上一张文字课表，输入「9月和10月一共多少学时」。程序按日期和节次列明细，跳过汇总行，同日同节只计一次。没有单独学时列时按连续节次折算。个人课表可用「我的课表（学年和学期）」命名，例如「我的课表（2026-2027学年第一学期）」，入库后问「本学期我的课表一共多少学时」。多份同名表请先选定一份。暂不支持按班级、教师、节假日或任意日期范围筛选。扫描图片需先核对文字识别结果，合并单元格或错行可能漏计。
+
+**数字汇总**　直接输入「汇总：12、18、30」，或附上含表头的 Excel 后输入**汇总「人数」列**。程序返回合计、平均值、最大值与最小值。支持 2 至 1000 个同单位十进制数。列名须唯一，中间不要夹空值、单位或文字。只有标明「本机计算」的回答经过程序计算。
 
 ## 2.1.1　查看无法读取和重复的文件
 
@@ -15,7 +25,7 @@
 
 在启用同步的文件夹里修复原件后，软件会自动重试。成功后按已指定的分类建立索引。「未分类」只统计有可用正文、尚未归类的资料。「重复文件」单列，副本不重复计入全部资料。
 
-![Mac 无法读取列表，使用虚构资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/review.png)
+![Mac 无法读取列表，使用虚构资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/macos/docs/images/review.png)
 
 ## 2.1　让本机模型学习你的分类方式
 
@@ -26,7 +36,7 @@
 
 分类模型在本机内存中建立，按目录、标题和正文分别计算 TF-IDF 相似度，综合最相近的 7 份样本投票。正文摘要从开头、中段和结尾摘取。文种规则另行核对标题、目录和正文。已有标签可能有误，请在应用前复核。
 
-![Mac 自动分类与目录归组，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/organize.png)
+![Mac 自动分类与目录归组，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/macos/docs/images/organize.png)
 
 ## 边导入，边查资料
 
@@ -36,11 +46,11 @@
 
 **Mac**　单击选中文件，按空格快速查看。双击文件或点右侧箭头打开原件，点文件夹图标在访达中选中它。
 
-![Mac 知识库和文件操作](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/libraries.png)
+![Mac 知识库和文件操作](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/macos/docs/images/libraries.png)
 
 **Windows**　选中文件后按空格预览已提取的文字，再按空格关闭。双击文件或点「打开原件」，点「所在文件夹」在资源管理器中选中原件。导入期间可搜索列表，完成后再进行模型问答。
 
-![Windows 资料列表与预览](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/windows/docs/library.png)
+![Windows 资料列表与预览](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/windows/docs/library.png)
 
 ### 从文件名查到正文
 
@@ -62,13 +72,13 @@
 
 输入「查找星云课表，第 3 行的教室编号和座位数分别是什么？」。输入框右侧显示全文索引和语义向量的进度，全文索引就绪即可查找。
 
-![Mac 智能混合检索从 Excel 和课程说明找到教室、座位数和出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/search.png)
+![Mac 智能混合检索从 Excel 和课程说明找到教室、座位数和出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/macos/docs/images/search.png)
 
 ### Windows · 比较两份资料
 
 输入「对比活动安排和志愿者指南，大家分别几点到场？」。输入框下方可选模式和分类。Windows 使用本地关键词索引和常用同义词，最多选取 9 个片段。
 
-![Windows 智能混合检索对比两份演示资料，点击编号查看出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/windows/docs/answer.png)
+![Windows 智能混合检索对比两份演示资料，点击编号查看出处](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/windows/docs/answer.png)
 
 **审阅试卷和论文**　写明课程、年份、卷别或文件名，例如「逐题检查秋季天文学试卷 A 卷，和答案对照」。一次最多审阅四份匹配文档，长文会分段汇总，关键结论仍需核对原件。
 
@@ -78,16 +88,16 @@
 
 ### 在 Mac 上安装
 
-打开 DMG，将 Muse Glimmer 拖进「应用程序」。双击磁盘中的「使用说明.html」查看离线指南。启动后打开「模型与下载」，选 GGUF 4bit，阅读并同意许可后开始下载。完成后点击「连接模型」。本版未经 Apple 公证。[Mac 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.1.1/macos/README.md)
+打开 DMG，将 Muse Glimmer 拖进「应用程序」。双击磁盘中的「使用说明.html」查看离线指南。启动后打开「模型与下载」，选 GGUF 4bit，阅读并同意许可后开始下载。完成后点击「连接模型」。本版未经 Apple 公证。[Mac 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.2.0/macos/README.md)
 
-<img src="https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/macos/docs/images/first-run.png" width="530" alt="Mac 模型下载向导">
+<img src="https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/macos/docs/images/first-run.png" width="530" alt="Mac 模型下载向导">
 
 ### 在 Windows 上安装
 
-双击 Setup.exe，点击「安装」，在完成页勾选「查看离线图文指南」后点「完成」。在「模型与环境」选 GGUF，建议首次使用 CPU。已有权重可选择原目录，下载补齐后连接模型。安装程序未经商业代码签名。[Windows 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.1.1/windows/docs/guide.md)
+双击 Setup.exe，点击「安装」，在完成页勾选「查看离线图文指南」后点「完成」。在「模型与环境」选 GGUF，建议首次使用 CPU。已有权重可选择原目录，下载补齐后连接模型。安装程序未经商业代码签名。[Windows 分步图解](https://github.com/LiuyiLab/Muse-Glimmer/blob/v2.2.0/windows/docs/guide.md)
 
-![Windows 模型下载向导](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.1.1/windows/docs/setup.png)
+![Windows 模型下载向导](https://raw.githubusercontent.com/LiuyiLab/Muse-Glimmer/v2.2.0/windows/docs/setup.png)
 
 ## 测试范围
 
-Mac 在 Apple 芯片上验证了本地模型问答和出处。Windows 在 GitHub 的 Windows 2025 环境验证了安装、界面、索引更新、断点续导、批量移除、小型 GGUF 推理和卸载。Windows 完整 30B 模型的性能、视觉与显卡兼容性仍待实机验证。截图均使用演示资料，两端的资料库与对话各自保存在本机。
+Mac 使用两款完整本地模型验证切换、问答与已有索引检索。Windows 预览版在 GitHub Windows 2025 上测试安装、卸载、索引、计算和小型 GGUF 的进程切换及推理。Windows 尚未用完整的 27B、30B 权重验证显卡适配和性能。图示使用演示资料，部分界面沿用前版。

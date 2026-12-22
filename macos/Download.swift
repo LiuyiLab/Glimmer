@@ -3,13 +3,15 @@ import CryptoKit
 import SwiftUI
 
 enum Edition:String,CaseIterable {
-    case gguf="GGUF 4bit", int4="INT4", bf16="BF16"
+    case gguf="Muse 4bit", qwen="Qwen 27B", int4="INT4", bf16="BF16"
     var directory:URL {
         if self == .gguf {return folder}
+        if self == .qwen {return folder.deletingLastPathComponent().appendingPathComponent("Qwen3.5-27B-GGUF")}
         return folder.deletingLastPathComponent().appendingPathComponent(model+(self == .int4 ? "-INT4":""))
     }
     func assets(fast:Bool)->[Asset] {
-        catalog.filter{$0.edition == self && (fast || !$0.name.hasPrefix("dflash-"))}
+        if self == .qwen {return catalog.filter{$0.edition == .qwen || ($0.engine && !LocalModel.executable(folder))}}
+        return catalog.filter{$0.edition == self && (fast || !$0.name.hasPrefix("dflash-"))}
     }
     var sizeText:String {gb(assets(fast:true).reduce(0){$0+$1.size})}
 }

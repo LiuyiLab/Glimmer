@@ -37,8 +37,9 @@ public partial class Shell : Window
     readonly int ram=(int)Math.Round(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes/1073741824.0);
     static Brush ColorOf(string color)=>(Brush)new BrushConverter().ConvertFromString(color)!;
     static string GB(long bytes)=>$"{bytes/1e9:0.0} GB";
-    static readonly string[] groups=["gguf","int4","bf16"];
+    static readonly string[] groups=["gguf","int4","bf16","qwen"];
     string Group=>groups[Math.Max(0,Edition.SelectedIndex)];
+    bool Runnable=>Group is "gguf" or "qwen";
     Asset[] Plan=>Asset.Select(Group,db.Fast,db.Gpu);
     internal Shell(Store state,bool demo=false){
         db=state;lib=new Library(db.ActiveId);preview=demo;current=db.Chats[0];
@@ -109,7 +110,7 @@ public partial class Shell : Window
         }
     }
     bool Supported=>OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)&&RuntimeInformation.OSArchitecture==Architecture.X64 && System.Runtime.Intrinsics.X86.Avx2.IsSupported && ram>=20;
-    bool Complete=>Asset.Select("gguf",db.Fast,db.Gpu).All(a=>File.Exists(a.Target(db.Folder)) && new FileInfo(a.Target(db.Folder)).Length==a.Bytes);
+    bool Complete=>Engine.Installed(Group,db.Folder,db.Fast,db.Gpu);
     void Inspect(){
         if(!initialized)return;
         var set=Plan;
@@ -121,15 +122,16 @@ public partial class Shell : Window
             !Supported?"需要 Windows 10 2004 或更新版、x64、AVX2、至少 20 GB 内存。当前配置不支持直接加载。":
             ram<32?"内存偏紧。推荐 GGUF 标准版，关闭 DFlash，先退出其他大型应用。":"推荐 GGUF 4bit，先用 CPU 连接。独立显卡可尝试 Vulkan，速度取决于驱动和显存。";
         Location.Text=preview?"模型文件夹  /  Muse-Glimmer-1.5-30B-GGUF":db.Folder;
-        Options.Visibility=Group=="gguf"?Visibility.Visible:Visibility.Collapsed;
-        SizeInfo.Text=preview?"完整下载约 17.4 GB，包含 Windows CPU 引擎和视觉组件。":$"完整大小 {GB(total)}   ·   待下载 {GB(left)}   ·   "+(Group=="gguf"?(Complete?"组件已找到，连接时校验":"同步下载 Windows 引擎"):"仅下载权重与配套文件");
+        Options.Visibility=Runnable?Visibility.Visible:Visibility.Collapsed;
+        SizeInfo.Text=preview?"完整下载约 17.4 GB，包含 Windows CPU 引擎和视觉组件。":$"完整大小 {GB(total)}   ·   待下载 {GB(left)}   ·   "+(Runnable?(Complete?"组件已找到，连接时校验":"同步下载 Windows 引擎"):"仅下载权重与配套文件");
         Download.Content=left==0?"校验文件":left<total?"继续下载":"开始下载";
         Download.IsEnabled=Consent.IsChecked==true;
-        LoadModel.IsEnabled=Group=="gguf"&&Complete&&Supported&&!engine.Ready;
-        Status.Text=engine.Ready?"本地就绪":Complete?"组件已找到":"等待配置";
+        LoadModel.IsEnabled=Runnable&&Complete&&Supported&&!engine.Ready;
+        Status.Text=engine.Ready?engine.Active==Engine.Qwen?"Qwen 27B":"Muse 就绪":Complete?"组件已找到":"等待配置";
         Light.Fill=ColorOf(engine.Ready?"#18A77A":"#E1A054");
         Connection.Content=engine.Ready?"断开连接":"连接模型";
-        GPU.IsEnabled=Fast.IsEnabled=!engine.Ready;
+        GPU.IsEnabled=!engine.Ready; Fast.IsEnabled=!engine.Ready && Group=="gguf";
+        Fast.Visibility=Group=="gguf"?Visibility.Visible:Visibility.Collapsed;
     }
     void ChangeEdition(object s,SelectionChangedEventArgs e){if(initialized){Consent.IsChecked=false;Inspect();}}
     void ChangeConsent(object s,RoutedEventArgs e)=>Inspect();
@@ -147,10 +149,10 @@ public partial class Shell : Window
         Open(File.Exists(local)?local:"https://github.com/LiuyiLab/Muse-Glimmer");
     }
     void Open(string path){try{Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception ex){Warn(ex.Message);}}
-    void License(object s,RoutedEventArgs e)=>Open("https://huggingface.co/meta-models/"+Engine.Model+(Group=="bf16"?"":"-"+Group.ToUpperInvariant()));
+    void License(object s,RoutedEventArgs e)=>Open(Group=="qwen"?"https://huggingface.co/unsloth/Qwen3.5-27B-GGUF":"https://huggingface.co/meta-models/"+Engine.Model+(Group=="bf16"?"":"-"+Group.ToUpperInvariant()));
     async void DownloadClick(object s,RoutedEventArgs e){
         if(Consent.IsChecked!=true)return;
-        if(Group=="gguf"&&!Supported){Warn(Advice.Text);return;}
+        if(Runnable&&!Supported){Warn(Advice.Text);return;}
         var plan=Plan; string path=db.Folder; db.Save();
         bool ok=false;
         await Run("正在核验已有文件…",async ct=>{
@@ -172,19 +174,20 @@ public partial class Shell : Window
                 ok=true;
             }finally{tick.Stop();}
         },true);
-        if(ok&&!closing)Warn(Group=="gguf"?"文件校验通过。点击「连接模型」开始使用。":"文件已校验。此格式需配合其他推理环境使用。");
+        if(ok&&!closing)Warn(Runnable?"文件校验通过。点击「连接模型」开始使用。":"文件已校验。此格式需配合其他推理环境使用。");
     }
     void ConnectClick(object s,RoutedEventArgs e){
         if(engine.Ready){engine.Stop();CleanSession();Inspect();return;}
-        Edition.SelectedIndex=0;
+        if(!Runnable)Edition.SelectedIndex=0;
+        if(!Complete && Engine.Installed("qwen",db.Folder,false,db.Gpu))Edition.SelectedIndex=3;
         if(!Complete||!Supported){Navigate(Setup);Inspect();return;}
         StartModel(s,e);
     }
     async void StartModel(object s,RoutedEventArgs e){
-        if(!Supported||!Complete||engine.Ready)return;
+        if(!Runnable||!Supported||!Complete||engine.Ready)return;
         db.Save();
         await Run("检查本地组件…",async ct=>{
-            await engine.Start(db.Folder,db.Fast,db.Gpu,Note,ct);
+            await engine.Start(db.Folder,db.Fast,db.Gpu,Note,ct,Group=="qwen"?Engine.Qwen:Engine.Model);
             Navigate(Chat);Prompt.Focus();
         });
     }
