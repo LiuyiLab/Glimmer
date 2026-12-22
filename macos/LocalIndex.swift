@@ -127,6 +127,9 @@ actor LocalIndex {
   private var languageModel:NLEmbedding?
   private var attempted=false
   private var ready=false
+  // Discard whenever files change. Bound the extra in-memory index by passage count.
+  private var courseWords=[UUID:[Set<String>]]()
+  private var courseCount=0
   private var lastGeneration = -1
   init(_ dir:URL){path=dir.appendingPathComponent("Search17.sqlite").path}
   deinit{if let db{sqlite3_close_v2(db)}}
@@ -187,6 +190,7 @@ actor LocalIndex {
     try open()
     guard let db,generation>=lastGeneration else{return 0}
     if generation==lastGeneration{return 0}
+    courseWords.removeAll();courseCount=0
     let live=Set(docs.map(\.id))
     if !partial {titles.removeAll(keepingCapacity:true)}
     for d in docs {
@@ -381,18 +385,25 @@ actor LocalIndex {
       let topic=anchors.subtracting(SearchTerms.anchors("教学进度表 授课安排 课程安排 课程表 课表 计划 上课 日期 时间 学时"))
       let best=rows.map{$0.0}.max() ?? 1
       var extra=[ResearchPlan.Row]()
-      for id in schedules where topic.count>=2 {
+      for id in schedules.sorted(by:{$0.uuidString<$1.uuidString}) where topic.count>=2 {
         guard let doc=byID[id], ["课表","课程表","授课","教学进度","排课","课程安排"].contains(where:doc.title.contains) else{continue}
         try Task.checkCancellation()
         let title=doc.title.lowercased()
         let head=String((doc.parts.first?.text ?? "").prefix(140))
         var choice:ResearchPlan.Row?
-        for p in doc.parts.prefix(80) {
-          let text=(title+" "+head+" "+p.text).lowercased()
-          let words=Set(Self.tokens(text).split(separator:" ").map(String.init))
+        let sets:[Set<String>]
+        if let saved=courseWords[id] {sets=saved}
+        else {
+          sets=doc.parts.prefix(80).map{ p in
+            let text=(title+" "+head+" "+p.text).precomposedStringWithCompatibilityMapping.lowercased()
+            return Set(Self.tokens(text).split(separator:" ").map(String.init))
+          }
+          if courseCount+sets.count<=512 {courseWords[id]=sets;courseCount+=sets.count}
+        }
+        for (p,words) in zip(doc.parts,sets) {
           let count=topic.intersection(words).count
           guard count>=2 else{continue}
-          let sameYear=years.isEmpty || years.contains(where:text.contains)
+          let sameYear=years.isEmpty || years.contains{title.contains($0) || head.contains($0) || p.text.contains($0)}
           let score=best*(sameYear ? 1.25:0.45)+Double(count)*6
           if score > (choice?.0 ?? 0) {choice=(score,doc,p)}
         }
@@ -495,7 +506,8 @@ enum SearchTerms {
   func lookup(_ query:String,category:String?,semantic:Bool,limit:Int?=nil) async throws ->SearchResults{
     guard libraryError.isEmpty else{throw Problem(libraryError)}
     let version=libraryRevision
-    let readable=availableBooks
+    if readableCache==nil {readableCache=availableBooks}
+    let readable=readableCache ?? []
     let allowed:Set<UUID>? = category==nil && readable.count==books.count ? nil:Set(categories.filter(readable,category).map(\.id))
     let result=try await localIndex.search(books,generation:version,scope:allowed,query:query,semantic:semantic,limit:limit)
     guard version==libraryRevision else{throw Problem("资料库刚刚更新，请重新提问。")}

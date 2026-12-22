@@ -77,7 +77,7 @@ struct Archive {
     @Published var lines:[Line]=[] {didSet{changed()}}
     @Published var draft="" {didSet{if oldValue != draft{changed()}}}
     @Published var picture:Data? {didSet{if oldValue != picture{changed()}}}
-    @Published var books:[SourceDoc]=[]{didSet{libraryRevision+=1;scheduleIndex()}}
+    @Published var books:[SourceDoc]=[]{didSet{readableCache=nil;libraryRevision+=1;scheduleIndex()}}
     @Published var indexStatus=""
     @Published var queryMode:QueryMode = .smart
     var indexEnabled=false
@@ -100,7 +100,8 @@ struct Archive {
     @Published var readProgress = ""
     var currentRead: Task<SourceDoc,Error>?
     var stopRefresh=false
-    var deferredFiles=[String:ImportMemo]()
+    var readableCache:[SourceDoc]?
+    var deferredFiles=[String:ImportMemo](){didSet{readableCache=nil}}
     @Published var syncSummary=""
     var importReads=0
     @Published var queuedFiles=[FileTrace]()
