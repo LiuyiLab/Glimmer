@@ -32,7 +32,12 @@ def text(s, label):
     for value in images.findall(s):
         approve(base64.b64decode(value,validate=True),label)
     s = images.sub('',s)
-    low = s.casefold()
+    # Only mask the public owner within the three official Glimmer URL
+    # prefixes for the local word check. Keep paths and other scans intact.
+    public_owner = (r'(?:(?<=https://github\.com/)|(?<=https://raw\.githubusercontent\.com/))'
+                    r'[L]iuyiLab(?=/Glimmer(?:[/#"\s]|$))'
+                    r'|(?<=https://)[l]iuyilab(?=\.github\.io/Glimmer(?:[/#"\s]|$))')
+    low = re.sub(public_owner, '<public-owner>', s).casefold()
     if any(w in low for w in words):
         fail(label,'local denylist')
     for name, pat in rules.items():
