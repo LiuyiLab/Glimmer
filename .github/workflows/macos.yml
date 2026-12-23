@@ -25,6 +25,7 @@ jobs:
         run: |
           python3 privacy_scan.py --history
           python3 tests/mac_recovery.py
+          python3 tests/branding.py
       - name: Prepare the offline documentation tool
         run: command -v pandoc || brew install pandoc
         env:

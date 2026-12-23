@@ -1,12 +1,13 @@
 ﻿[Setup]
 AppId=MuseGlimmer.Windows
-AppName=Muse Glimmer
-AppVersion=2.2.1
-AppVerName=Muse Glimmer 2.2.1
-AppPublisher=Muse Glimmer Contributors
-AppPublisherURL=https://github.com/LiuyiLab/Muse-Glimmer
-DefaultDirName={localappdata}\Programs\Muse Glimmer
-DefaultGroupName=Muse Glimmer
+AppName=Glimmer
+AppVersion=2.2.2
+AppVerName=Glimmer 2.2.2
+AppPublisher=Glimmer Contributors
+AppPublisherURL=https://github.com/LiuyiLab/Glimmer
+DefaultDirName={localappdata}\Programs\Glimmer
+UsePreviousAppDir=yes
+DefaultGroupName=Glimmer
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 PrivilegesRequired=lowest
@@ -14,7 +15,7 @@ MinVersion=10.0.19041
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=out\release
-OutputBaseFilename=Muse-Glimmer-2.2.1-Windows-x64-Setup
+OutputBaseFilename=Glimmer-2.2.2-Windows-x64-Setup
 SetupIconFile=app.ico
 UninstallDisplayIcon={app}\MuseGlimmer.exe
 Compression=lzma2/fast
@@ -50,8 +51,35 @@ Source: "out\package\Guide.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\package\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\package\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{autoprograms}\Muse Glimmer"; Filename: "{app}\MuseGlimmer.exe"
-Name: "{autodesktop}\Muse Glimmer"; Filename: "{app}\MuseGlimmer.exe"
+Name: "{autoprograms}\Glimmer"; Filename: "{app}\MuseGlimmer.exe"
+Name: "{autodesktop}\Glimmer"; Filename: "{app}\MuseGlimmer.exe"
 [Run]
-Filename: "{app}\MuseGlimmer.exe"; Description: "打开 Muse Glimmer"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MuseGlimmer.exe"; Description: "打开 Glimmer"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\Guide.html"; Description: "查看离线图文指南"; Flags: shellexec postinstall skipifsilent unchecked
+
+[Code]
+procedure RemoveOldShortcut(const LinkPath: String);
+var
+  Shell, Link: Variant;
+begin
+  if not FileExists(LinkPath) then Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Link := Shell.CreateShortcut(LinkPath);
+    if (CompareText(Link.TargetPath, ExpandConstant('{app}\MuseGlimmer.exe')) = 0)
+      and (Link.Arguments = '') then
+      DeleteFile(LinkPath);
+  except
+    Log('Could not verify the previous shortcut. Leaving it in place.');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then begin
+    if FileExists(ExpandConstant('{autoprograms}\Glimmer.lnk')) then
+      RemoveOldShortcut(ExpandConstant('{autoprograms}\Muse Glimmer.lnk'));
+    if FileExists(ExpandConstant('{autodesktop}\Glimmer.lnk')) then
+      RemoveOldShortcut(ExpandConstant('{autodesktop}\Muse Glimmer.lnk'));
+  end;
+end;

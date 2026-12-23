@@ -1,18 +1,18 @@
 [← 返回双平台首页](../README.md)　·　[Windows 图文指南](../windows/docs/guide.md)
 
-<p align="center"><img src="docs/images/icon.png" width="96" alt="Muse Glimmer 应用图标"></p>
-<h1 align="center">Muse Glimmer for Mac</h1>
+<p align="center"><img src="docs/images/icon.png" width="96" alt="Glimmer 应用图标"></p>
+<h1 align="center">Glimmer for Mac</h1>
 <p align="center">让知识库跟着文件夹更新，点击回答中的出处直达原文</p>
-<p align="center"><b>中文版 2.2.1</b> · Apple 芯片 · macOS 14+</p>
+<p align="center"><b>中文版 2.2.2</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.1/Muse-Glimmer-2.2.1-arm64.dmg"><b>下载 Mac 2.2.1 · DMG ↓</b></a></p>
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.2.1">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Muse-Glimmer/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Glimmer/releases/download/v2.2.2/Glimmer-2.2.2-arm64.dmg"><b>下载 Mac 2.2.2 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.2">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Glimmer/issues">反馈问题</a></p>
 
 ## 康复医学备课演示
 
-[![观看 Muse Glimmer 横版演示，六分钟步行试验初评 320 米、复评 380 米，点击查看如何核对原始记录](docs/images/medical-demo.jpg)](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)
+[![观看 Glimmer 横版演示，六分钟步行试验初评 320 米、复评 380 米，点击查看如何核对原始记录](docs/images/medical-demo.jpg)](https://liuyilab.github.io/Glimmer/?demo=1.6)
 
-**[▶ 在线播放 · 2 分 54 秒](https://liuyilab.github.io/Muse-Glimmer/?demo=1.6)**　·　[打开 MP4](https://liuyilab.github.io/Muse-Glimmer/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Muse-Glimmer/medical.zh-Hans.srt)
+**[▶ 在线播放 · 2 分 54 秒](https://liuyilab.github.io/Glimmer/?demo=1.6)**　·　[打开 MP4](https://liuyilab.github.io/Glimmer/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Glimmer/medical.zh-Hans.srt)
 
 两次六分钟步行试验相差 60 米，原始记录在哪一页？跟着一堂康复医学课，从两份 PDF 和一张扫描计时卡开始，跨文档提问、点击引用核对原页，再用图表和课堂动画整理讲稿与分镜。播放页有 10 个章节，可直接跳到想看的操作。
 
@@ -20,11 +20,11 @@
 
 ## 客户端概览
 
-![Muse Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](docs/images/home.jpg)
+![Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](docs/images/home.jpg)
 
-Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B** 或 **Qwen3.5-27B**，无需填写云端 API 密钥。**客户端 2.2.1 默认从已同步的本地资料中检索**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
+Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B** 或 **Qwen3.5-27B**，无需填写云端 API 密钥。**客户端 2.2.2 默认从已同步的本地资料中检索**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
 
-[下载 2.2.1 离线图文指南](https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.1/Muse-Glimmer-2.2.1-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
+[下载 2.2.2 离线图文指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.2.2/Glimmer-2.2.2-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
 
 > **下载前请确认**　DMG 包含客户端、安装工具和图文说明。首次安装 GGUF 标准版约需 17.4 GB，加速版约需 19.3 GB。建议准备 32 GB 以上统一内存，并留出 23 GB 磁盘空间。当前版本未经 Apple 公证。
 
@@ -32,15 +32,15 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ### 1　下载并拖入「应用程序」
 
-在「下载」文件夹双击 **Muse-Glimmer-2.2.1-arm64.dmg**，把窗口中的 **Muse Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
+在「下载」文件夹双击 **DMG 安装包**，把窗口中的 **Glimmer.app** 拖到同一窗口的 **Applications（应用程序）** 文件夹。等复制完成，双击「使用说明.html」可查看离线图文指南。建议把说明拖到桌面保存，再推出安装磁盘。
 
 ![访达中的安装窗口。把蓝色星光图标拖到 Applications 文件夹](docs/images/install.png)
 
-上图沿用 1.4 的安装窗口示例，当前磁盘名称为「Muse Glimmer 2.2.1」，拖拽步骤相同。
+早期安装包和截图中应用名为 Muse Glimmer，图标和拖拽步骤相同。升级时先退出旧版并备份记录，将旧应用改名为 Glimmer.app，再用新版替换，避免保留两个图标。已接入 Codex 或 WorkBuddy 的用户，请将连接器路径中的 Muse Glimmer.app 改为 Glimmer.app，其余参数保持不变。
 
-从访达的「应用程序」打开 **Muse Glimmer**。从 1.6.2 升级时，先退出旧版并备份本机记录，再替换同一位置的应用。已有模型、对话和资料可沿用。首次打开会用已保存的文字建立索引，不必重新导入文件夹。
+从访达的「应用程序」打开 **Glimmer**。已有模型、对话和资料可沿用。首次打开会用已保存的文字建立索引，不必重新导入文件夹。
 
-> **如果 macOS 提示无法验证开发者**　本版采用临时签名，未经 Apple 公证。确认文件来自本项目且你信任此版本后，打开「系统设置 → 隐私与安全性」，找到 Muse Glimmer，点「仍要打开」并按系统提示确认。若提示文件已损坏，请停止安装并重新下载。
+> **如果 macOS 提示无法验证开发者**　本版采用临时签名，未经 Apple 公证。确认文件来自本项目且你信任此版本后，打开「系统设置 → 隐私与安全性」，找到 Glimmer，点「仍要打开」并按系统提示确认。若提示文件已损坏，请停止安装并重新下载。
 
 ### 2　选 GGUF，开始下载
 
@@ -66,9 +66,9 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 以后要查看下载进度、重新检测或更改加速选项，可从主窗口左下角打开「环境检测与使用向导」。切换 DFlash 后，已运行的服务需要重启才能生效。
 
-**手动安装模型**　可在联网设备打开 [下载清单](https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/models.md)，将一个模型的主文件、对应视觉组件和本平台引擎压缩包放入同一个文件夹，保持文件原名。打开模型向导，选择对应版本，阅读并同意许可。Mac 点「手动安装 → 从文件夹安装」，Windows 先选保存位置，再点「从文件夹安装」。选中下载文件夹，等待校验完成后连接。未下载 DFlash 请取消加速勾选。已有完整文件可复用，下载目录和安装目录不同时请预留复制空间。
+**手动安装模型**　可在联网设备打开 [下载清单](https://github.com/LiuyiLab/Glimmer/blob/main/docs/models.md)，将一个模型的主文件、对应视觉组件和本平台引擎压缩包放入同一个文件夹，保持文件原名。打开模型向导，选择对应版本，阅读并同意许可。Mac 点「手动安装 → 从文件夹安装」，Windows 先选保存位置，再点「从文件夹安装」。选中下载文件夹，等待校验完成后连接。未下载 DFlash 请取消加速勾选。已有完整文件可复用，下载目录和安装目录不同时请预留复制空间。
 
-**让 Codex 或 WorkBuddy 检索**　按 [MCP 接入说明](https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/mcp.md) 添加本机连接器。先在 Glimmer 切换到所需知识库，等索引完成。对助手说「请用 glimmer_search 搜索，关键词为本机输入」，在 Glimmer 弹窗中填写真正的关键词。默认只在本机预览，不向助手返回命中、标题、路径或正文。如需分享，选中不超过 360 字，核对并删去敏感信息后再发送。助手可能把你的提问和发送的摘录上传云端。请勿直接在助手中填写敏感词，也不要授予它资料目录、应用数据或屏幕读取权限。
+**让 Codex 或 WorkBuddy 检索**　按 [MCP 接入说明](https://github.com/LiuyiLab/Glimmer/blob/main/docs/mcp.md) 添加本机连接器。先在 Glimmer 切换到所需知识库，等索引完成。对助手说「请用 glimmer_search 搜索，关键词为本机输入」，在 Glimmer 弹窗中填写真正的关键词。默认只在本机预览，不向助手返回命中、标题、路径或正文。如需分享，选中不超过 360 字，核对并删去敏感信息后再发送。助手可能把你的提问和发送的摘录上传云端。请勿直接在助手中填写敏感词，也不要授予它资料目录、应用数据或屏幕读取权限。
 
 ## 2.2　自动切换本地模型与程序计算
 
@@ -82,7 +82,7 @@ Muse Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本
 
 ## 这台 Mac 能运行吗？
 
-| 项目 | 2.2.1 的要求与限制 |
+| 项目 | 2.2.2 的要求与限制 |
 | --- | --- |
 | 芯片和系统 | Apple 芯片、Metal、macOS 14 或更新版本。没有 Intel 版 |
 | 统一内存 | 低于 20 GB 时向导阻止自动加载。20 至 31 GB 可能吃紧，建议 32 GB 以上 |

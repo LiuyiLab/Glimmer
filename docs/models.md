@@ -1,6 +1,6 @@
 # 手动下载与离线安装
 
-下面是客户端 2.2.1 校验过文件名与摘要的固定版本。请先阅读 [Qwen 模型卡和许可](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF)、[Muse 模型卡和许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) 和 [llama.cpp 引擎说明](https://github.com/ggml-org/llama.cpp/releases/tag/b13526)。按使用的版本遵守上游条款。直接下载会连接上游网站，可在另一台电脑完成。
+下面是客户端 2.2.2 校验过文件名与摘要的固定版本。请先阅读 [Qwen 模型卡和许可](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF)、[Muse 模型卡和许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) 和 [llama.cpp 引擎说明](https://github.com/ggml-org/llama.cpp/releases/tag/b13526)。按使用的版本遵守上游条款。直接下载会连接上游网站，可在另一台电脑完成。
 
 | 选择一个模型 | 主文件 | 视觉组件（必需） | 可选 |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@
 
 **首次离线安装再选一个引擎**　[Mac Apple 芯片](https://github.com/ggml-org/llama.cpp/releases/download/b13526/llama-b13526-bin-macos-arm64.tar.gz) · [Windows CPU](https://github.com/ggml-org/llama.cpp/releases/download/b13526/llama-b13526-bin-win-cpu-x64.zip) · [Windows Vulkan（实验）](https://github.com/ggml-org/llama.cpp/releases/download/b13526/llama-b13526-bin-win-vulkan-x64.zip)。保留原名与压缩格式，两个模型可以共用同一平台的引擎。
 
-**手动安装模型**　可在联网设备打开 [下载清单](https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/models.md)，将一个模型的主文件、对应视觉组件和本平台引擎压缩包放入同一个文件夹，保持文件原名。打开模型向导，选择对应版本，阅读并同意许可。Mac 点「手动安装 → 从文件夹安装」，Windows 先选保存位置，再点「从文件夹安装」。选中下载文件夹，等待校验完成后连接。未下载 DFlash 请取消加速勾选。已有完整文件可复用，下载目录和安装目录不同时请预留复制空间。
+**手动安装模型**　可在联网设备打开 [下载清单](https://github.com/LiuyiLab/Glimmer/blob/main/docs/models.md)，将一个模型的主文件、对应视觉组件和本平台引擎压缩包放入同一个文件夹，保持文件原名。打开模型向导，选择对应版本，阅读并同意许可。Mac 点「手动安装 → 从文件夹安装」，Windows 先选保存位置，再点「从文件夹安装」。选中下载文件夹，等待校验完成后连接。未下载 DFlash 请取消加速勾选。已有完整文件可复用，下载目录和安装目录不同时请预留复制空间。
 
 ## 安装位置
 

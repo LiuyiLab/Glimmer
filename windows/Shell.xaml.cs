@@ -78,7 +78,7 @@ public partial class Shell : Window
             try{if(!File.GetAttributes(s).HasFlag(FileAttributes.ReparsePoint)) Directory.Delete(s,true);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
     }
-    void Warn(string msg)=>MessageBox.Show(this,msg,"Muse Glimmer",MessageBoxButton.OK,MessageBoxImage.Information);
+    void Warn(string msg)=>MessageBox.Show(this,msg,"Glimmer",MessageBoxButton.OK,MessageBoxImage.Information);
     void Navigate(UIElement panel){
         foreach(var pair in new (UIElement page,Button btn)[]{(Chat,ChatNav),(Setup,SetupNav),(LibraryView,LibNav)}){
             bool show=pair.page==panel;
@@ -146,11 +146,11 @@ public partial class Shell : Window
     }
     void Help(object s,RoutedEventArgs e){
         var local=Path.Combine(AppContext.BaseDirectory,"Guide.html");
-        Open(File.Exists(local)?local:"https://github.com/LiuyiLab/Muse-Glimmer");
+        Open(File.Exists(local)?local:"https://github.com/LiuyiLab/Glimmer");
     }
     void Open(string path){try{Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception ex){Warn(ex.Message);}}
     void License(object s,RoutedEventArgs e)=>Open(Group=="qwen"?"https://huggingface.co/unsloth/Qwen3.5-27B-GGUF":"https://huggingface.co/meta-models/"+Engine.Model+(Group=="bf16"?"":"-"+Group.ToUpperInvariant()));
-    void ManualLinks(object s,RoutedEventArgs e)=>Open("https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/models.md");
+    void ManualLinks(object s,RoutedEventArgs e)=>Open("https://github.com/LiuyiLab/Glimmer/blob/main/docs/models.md");
     async void ManualInstall(object s,RoutedEventArgs e){
         if(Consent.IsChecked!=true){Warn("请先阅读并同意模型许可。");return;}
         if(engine.Ready){Warn("请先断开当前模型。");return;}

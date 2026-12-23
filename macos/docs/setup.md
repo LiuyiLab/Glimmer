@@ -1,6 +1,6 @@
-# Muse Glimmer 2.2.1 安装与排障手册
+# Glimmer 2.2.2 安装与排障手册
 
-[返回项目首页](../README.md) · [下载 v2.2.1](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.2.1)
+[返回项目首页](../README.md) · [下载 v2.2.2](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.2)
 
 ## 下载和校验
 
@@ -80,4 +80,4 @@ Muse-Glimmer-1.5-30B-GGUF/
 
 ## 提交问题
 
-请在 [Issues](https://github.com/LiuyiLab/Muse-Glimmer/issues) 写明 macOS 版本、芯片、内存、具体操作和报错原文。截图前遮挡用户名、私人路径、对话内容及图片。
+请在 [Issues](https://github.com/LiuyiLab/Glimmer/issues) 写明 macOS 版本、芯片、内存、具体操作和报错原文。截图前遮挡用户名、私人路径、对话内容及图片。

@@ -1,14 +1,16 @@
 [← 返回双平台首页](../README.md)　·　[Mac 图文指南](../macos/README.md)
 
-<p align="center"><img src="icon.png" width="82" alt="Muse Glimmer"></p>
-<h1 align="center">Muse Glimmer for Windows</h1>
+<p align="center"><img src="icon.png" width="82" alt="Glimmer"></p>
+<h1 align="center">Glimmer for Windows</h1>
 <p align="center">在自己的电脑上读文档、看图片、跨资料提问，再点开原文核对。</p>
-<p align="center"><b>中文预览版 2.2.1</b>　·　Windows x64　·　图形化安装　·　本机推理</p>
+<p align="center"><b>中文预览版 2.2.2</b>　·　Windows x64　·　图形化安装　·　本机推理</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/download/v2.2.1/Muse-Glimmer-2.2.1-Windows-x64-Setup.exe"><b>下载 Windows 安装包 · EXE ↓</b></a></p>
-<p align="center"><a href="docs/guide.md">图文指南</a>　·　<a href="https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.2.1">发布说明与校验文件</a>　·　<a href="../macos/README.md">Mac 版</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Glimmer/releases/download/v2.2.2/Glimmer-2.2.2-Windows-x64-Setup.exe"><b>下载 Windows 安装包 · EXE ↓</b></a></p>
+<p align="center"><a href="docs/guide.md">图文指南</a>　·　<a href="https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.2">发布说明与校验文件</a>　·　<a href="../macos/README.md">Mac 版</a></p>
 
 ![Windows 对话工作区](docs/home.png)
+
+Glimmer 原名 Muse Glimmer。升级安装会沿用旧版目录，保留模型、对话和知识库。
 
 非官方开源客户端，通过 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B** 或 **Qwen3.5-27B**。不需要云端 API 密钥。安装程序包含应用和离线图文说明，模型另行下载。页面截图由客户端以演示数据渲染。
 
@@ -16,9 +18,9 @@
 
 选择「无法读取」，按文件名、路径或失败原因筛选。选中一份后按空格预览，或点击「打开原件」「所在文件夹」。无法显示正文时会显示文件信息和原因。可先指定分类，修复原件后，启用同步的文件夹会自动重试。也可用 Ctrl 或 Shift 多选，点「重新识别所选」批量重试。无需重新导入整个目录。
 
-**手动安装模型**　可在联网设备打开 [下载清单](https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/models.md)，将一个模型的主文件、对应视觉组件和本平台引擎压缩包放入同一个文件夹，保持文件原名。打开模型向导，选择对应版本，阅读并同意许可。Mac 点「手动安装 → 从文件夹安装」，Windows 先选保存位置，再点「从文件夹安装」。选中下载文件夹，等待校验完成后连接。未下载 DFlash 请取消加速勾选。已有完整文件可复用，下载目录和安装目录不同时请预留复制空间。
+**手动安装模型**　可在联网设备打开 [下载清单](https://github.com/LiuyiLab/Glimmer/blob/main/docs/models.md)，将一个模型的主文件、对应视觉组件和本平台引擎压缩包放入同一个文件夹，保持文件原名。打开模型向导，选择对应版本，阅读并同意许可。Mac 点「手动安装 → 从文件夹安装」，Windows 先选保存位置，再点「从文件夹安装」。选中下载文件夹，等待校验完成后连接。未下载 DFlash 请取消加速勾选。已有完整文件可复用，下载目录和安装目录不同时请预留复制空间。
 
-**让 Codex 或 WorkBuddy 检索**　按 [MCP 接入说明](https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/mcp.md) 添加本机连接器。先在 Glimmer 切换到所需知识库，等索引完成。对助手说「请用 glimmer_search 搜索，关键词为本机输入」，在 Glimmer 弹窗中填写真正的关键词。默认只在本机预览，不向助手返回命中、标题、路径或正文。如需分享，选中不超过 360 字，核对并删去敏感信息后再发送。助手可能把你的提问和发送的摘录上传云端。请勿直接在助手中填写敏感词，也不要授予它资料目录、应用数据或屏幕读取权限。
+**让 Codex 或 WorkBuddy 检索**　按 [MCP 接入说明](https://github.com/LiuyiLab/Glimmer/blob/main/docs/mcp.md) 添加本机连接器。先在 Glimmer 切换到所需知识库，等索引完成。对助手说「请用 glimmer_search 搜索，关键词为本机输入」，在 Glimmer 弹窗中填写真正的关键词。默认只在本机预览，不向助手返回命中、标题、路径或正文。如需分享，选中不超过 360 字，核对并删去敏感信息后再发送。助手可能把你的提问和发送的摘录上传云端。请勿直接在助手中填写敏感词，也不要授予它资料目录、应用数据或屏幕读取权限。
 
 ## 2.2　自动切换本地模型与程序计算
 
@@ -41,7 +43,7 @@
 
 ## 三步开始使用
 
-1. **安装客户端**　从[发布页](https://github.com/LiuyiLab/Muse-Glimmer/releases/tag/v2.2.1) 下载名称以 **Setup.exe** 结尾的安装包，双击后点「安装」。安装完成时勾选「查看离线图文指南」，点击「完成」。以后可从桌面打开。预览版未经商业代码签名，请核对来源并遵守设备安全策略。
+1. **安装客户端**　从[发布页](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.2) 下载名称以 **Setup.exe** 结尾的安装包，双击后点「安装」。安装完成时勾选「查看离线图文指南」，点击「完成」。以后可从桌面打开。预览版未经商业代码签名，请核对来源并遵守设备安全策略。
 2. **准备模型**　打开「模型与环境」，选择 GGUF 4bit。阅读许可、勾选同意并点「开始下载」。可暂停续传。已有同版本 GGUF 时直接选择权重所在文件夹，由客户端补齐 Windows 组件。
 3. **开始对话**　校验完成后点「连接模型」。绿色提示出现后输入「请只回答数字，1 加 1 等于几？」并发送。模型加载和首次回答可能较慢。
 
@@ -94,7 +96,7 @@
 
 原文件和历史对话中的引用保留。已移除的路径在同步时会被跳过。要重新收录，先完成当前导入，再断开该文件夹并重新添加。这样会重建整个文件夹的索引，同时清除该目录的所有排除记录。
 
-2.2.1 默认「智能混合检索」。直接提问，或选择「仅查知识库」限定范围，试试「对比这两份活动安排的时间和地点」。本地索引按同义词、词项匹配和文档分布选取最多九个片段。点击回答下方的资料编号，在内置窗口查看 PDF 对应页或文档段落。引用仅供核对，不保证覆盖所有资料。
+2.2.2 默认「智能混合检索」。直接提问，或选择「仅查知识库」限定范围，试试「对比这两份活动安排的时间和地点」。本地索引按同义词、词项匹配和文档分布选取最多九个片段。点击回答下方的资料编号，在内置窗口查看 PDF 对应页或文档段落。引用仅供核对，不保证覆盖所有资料。
 
 ![演示资料的回答和来源](docs/answer.png)
 
@@ -104,4 +106,4 @@
 
 Windows 构建机使用小型 GGUF 验证引擎和流式对话，尚未在 Windows 实体电脑上完成 30B 全量推理、不同显卡及系统媒体组件的兼容性验证。
 
-[详细指南](docs/guide.md) · [隐私扫描](../PRIVACY.md) · [模型条款](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) · [第三方说明](NOTICE.md) · [问题反馈](https://github.com/LiuyiLab/Muse-Glimmer/issues)
+[详细指南](docs/guide.md) · [隐私扫描](../PRIVACY.md) · [模型条款](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) · [第三方说明](NOTICE.md) · [问题反馈](https://github.com/LiuyiLab/Glimmer/issues)

@@ -5,12 +5,12 @@ python3 ../privacy_scan.py
 out="$PWD/dist"
 mkdir -p "$out"
 stage=$(mktemp -d "$out/stage.XXXXXX")
-app="$stage/Muse Glimmer.app"
+app="$stage/Glimmer.app"
 mkdir -p "$app/Contents/"{Resources,MacOS}
 cp Info.plist "$app/Contents/"
 cp Muse.icns Setup.command "$app/Contents/Resources/"
 bash docs/manual.sh "$stage/使用说明.html"
-cp "$stage/使用说明.html" "$out/Muse-Glimmer-2.2.1-Guide.html"
+cp "$stage/使用说明.html" "$out/Glimmer-2.2.2-Guide.html"
 ln -s /Applications "$stage/Applications"
 compile(){
  xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-cache-path "$out/cache" Muse.swift MCP.swift Compute.swift LocalModel.swift LocalIndex.swift Hybrid.swift Guide.swift Catalog.swift Download.swift Materials.swift Library.swift Reading.swift Knowledge.swift LibraryClassifier.swift Research.swift FolderSync.swift Original.swift "$@"
@@ -36,7 +36,7 @@ codesign --verify --deep --strict "$app"
 python3 ../tests/mcp_stdio.py "$app/Contents/MacOS/MuseGlimmer"
 python3 ../privacy_scan.py --package "$stage"
 cd "$out"
-file=Muse-Glimmer-2.2.1-arm64.dmg
-hdiutil create -ov -srcfolder "$stage" -volname "Muse Glimmer 2.2.1" -format UDZO "$file"
+file=Glimmer-2.2.2-arm64.dmg
+hdiutil create -ov -srcfolder "$stage" -volname "Glimmer 2.2.2" -format UDZO "$file"
 hdiutil verify "$file"
 shasum -a 256 "$file" > SHA256SUMS

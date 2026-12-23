@@ -117,7 +117,7 @@ struct Guide:View {
                 Label("模型与下载",systemImage:"sparkles").font(.title.bold()).foregroundStyle(accent)
                 Spacer()
                 Menu("手动安装"){
-                    Link("下载清单与安装说明",destination:URL(string:"https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/models.md")!)
+                    Link("下载清单与安装说明",destination:URL(string:"https://github.com/LiuyiLab/Glimmer/blob/main/docs/models.md")!)
                     Button("从文件夹安装…"){manual()}.disabled(!accepted || download.active || engine.busy)
                     if !accepted {Text("请先勾选同意模型许可")}
                 }

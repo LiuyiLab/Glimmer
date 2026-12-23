@@ -640,15 +640,15 @@ struct Chat:View {
     @FocusState private var focused:Bool
     @State private var copied:UUID?
     func save(){
-        let p=NSSavePanel();p.allowedContentTypes=[.plainText];p.nameFieldStringValue="Muse 对话.txt"
+        let p=NSSavePanel();p.allowedContentTypes=[.plainText];p.nameFieldStringValue="Glimmer 对话.txt"
         guard p.runModal() == .OK,let url=p.url else{return}
-        do{try e.lines.map{($0.user ? "我":"Muse Glimmer")+"\n"+($0.photo==nil ? "":"[图片]\n")+$0.annotated}.joined(separator:"\n\n").write(to:url,atomically:true,encoding:.utf8)}catch{e.warning=error.localizedDescription}
+        do{try e.lines.map{($0.user ? "我":"Glimmer")+"\n"+($0.photo==nil ? "":"[图片]\n")+$0.annotated}.joined(separator:"\n\n").write(to:url,atomically:true,encoding:.utf8)}catch{e.warning=error.localizedDescription}
     }
     var welcome:some View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("客户端 2.2.1 (22)    ·    Muse Glimmer + Qwen3.5    ·    本机运行").foregroundStyle(.secondary)
+            Text("Glimmer 2.2.2 (23)    ·    自动选择模型    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -664,7 +664,7 @@ struct Chat:View {
     }
     func bubble(_ m:Line)->some View{
         VStack(alignment:m.user ? .trailing:.leading,spacing:8){
-            if !m.user {Label("Muse Glimmer",systemImage:"sparkles").foregroundStyle(accent).font(.headline)}
+            if !m.user {Label("Glimmer",systemImage:"sparkles").foregroundStyle(accent).font(.headline)}
             if let d=m.photo,let img=NSImage(data:d){Image(nsImage:img).resizable().scaledToFit().frame(maxWidth:240,maxHeight:170).clipShape(RoundedRectangle(cornerRadius:10))}
             if m.text.isEmpty {
                 HStack{ProgressView().controlSize(.small);Text(e.thinking ? "正在思考…":"正在准备回复…").foregroundStyle(.secondary)}
@@ -867,7 +867,7 @@ struct Chat:View {
 struct Muse:App {
     @NSApplicationDelegateAdaptor(Delegate.self) var delegate
     var body:some Scene {
-        Window("Muse Glimmer",id:"main"){Chat(e:delegate.engine).tint(accent)}
+        Window("Glimmer",id:"main"){Chat(e:delegate.engine).tint(accent)}
             .defaultSize(width:1130,height:740)
     }
 }

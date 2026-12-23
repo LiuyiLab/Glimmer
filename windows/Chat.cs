@@ -56,7 +56,7 @@ public partial class Shell
     }
     TextBox Bubble(ChatLine line){
         var stack=new StackPanel{Margin=new Thickness(line.User?46:0,6,line.User?0:30,10)};
-        stack.Children.Add(new TextBlock{Text=line.User?"你":"Muse Glimmer",FontWeight=FontWeights.SemiBold,FontSize=13,Foreground=ColorOf(line.User?"#63748E":"#4155BC"),Margin=new Thickness(0,0,0,6),HorizontalAlignment=line.User?HorizontalAlignment.Right:HorizontalAlignment.Left});
+        stack.Children.Add(new TextBlock{Text=line.User?"你":"Glimmer",FontWeight=FontWeights.SemiBold,FontSize=13,Foreground=ColorOf(line.User?"#63748E":"#4155BC"),Margin=new Thickness(0,0,0,6),HorizontalAlignment=line.User?HorizontalAlignment.Right:HorizontalAlignment.Left});
         var body=new TextBox{Text=line.Text,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,BorderThickness=new Thickness(0),Background=Brushes.Transparent,FontSize=15,Foreground=ColorOf("#192A47"),Padding=new Thickness(0)};
         TextBlock.SetLineHeight(body,26);
         var box=new Border{Child=body,Background=line.User?ColorOf("#EBF0FF"):ColorOf("#F7F9FC"),CornerRadius=new CornerRadius(13),Padding=new Thickness(15,11,15,12),HorizontalAlignment=line.User?HorizontalAlignment.Right:HorizontalAlignment.Stretch};

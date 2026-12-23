@@ -17,7 +17,7 @@ cat <<'TEXT'
 <span id="usage"></span>
 ## 可以用它做什么？
 
-Muse Glimmer 可以根据文字、图片和抽样视频画面生成文字回答，还能润色文稿、翻译、提取文档要点和解释代码。
+Glimmer 可以根据文字、图片和抽样视频画面生成文字回答，还能润色文稿、翻译、提取文档要点和解释代码。
 
 TEXT
 sed -n '/^### 导入视频/,/^## 数据存在哪里/{ /^## 数据存在哪里/d; p; }' README.md
@@ -25,6 +25,6 @@ echo '<span id="help"></span>'
 sed -n '/^## 按现象排查/,/^## 记录、备份/{ /^## 记录、备份/d; p; }' docs/setup.md
 echo '<span id="backup"></span>'
 sed -n '/^## 记录、备份/,$p' docs/setup.md
-} | pandoc -f gfm -t html5 --template=docs/manual.html --embed-resources --standalone --metadata title="Muse Glimmer 使用说明" -o "$1"
+} | pandoc -f gfm -t html5 --template=docs/manual.html --embed-resources --standalone --metadata title="Glimmer 使用说明" -o "$1"
 grep -q 'data:image/' "$1"
 if grep -Eq '终端|shasum|<pre|<img[^>]+src="[^d]|<img[^>]+src="docs/' "$1"; then exit 1; fi

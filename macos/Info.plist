@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>Muse Glimmer</string>
+	<string>Glimmer</string>
 	<key>CFBundleExecutable</key>
 	<string>MuseGlimmer</string>
 	<key>CFBundleIconFile</key>
@@ -13,13 +13,13 @@
 	<key>CFBundleIdentifier</key>
 	<string>org.museglimmer.mac</string>
 	<key>CFBundleName</key>
-	<string>Muse Glimmer</string>
+	<string>Glimmer</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.2.1</string>
+	<string>2.2.2</string>
 	<key>CFBundleVersion</key>
-	<string>22</string>
+	<string>23</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSHighResolutionCapable</key>

@@ -11,9 +11,21 @@ $compiler = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 & $compiler /Qp install.iss
 if ($LASTEXITCODE) { throw 'Installer build failed' }
 $installer = (Get-ChildItem out/release/*Setup.exe).FullName
-$dest = Join-Path $env:RUNNER_TEMP "Muse Glimmer Check"
+$dest = Join-Path $env:RUNNER_TEMP "Glimmer Check"
+$shell = New-Object -ComObject WScript.Shell
+$desktop = [Environment]::GetFolderPath('DesktopDirectory')
+$old = Join-Path $desktop 'Muse Glimmer.lnk'
+if ($env:GITHUB_ACTIONS -eq 'true' -and !(Test-Path $old)) {
+    $legacy = $shell.CreateShortcut($old)
+    $legacy.TargetPath = "$dest\MuseGlimmer.exe"
+    $legacy.Save()
+}
 $inst = Start-Process $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=""$dest""") -Wait -PassThru
 if ($inst.ExitCode) {throw "Installation failed: $($inst.ExitCode)"}
+$link = Join-Path $desktop 'Glimmer.lnk'
+if (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne "$dest\MuseGlimmer.exe") {throw 'Wrong desktop shortcut'}
+if ($legacy -and (Test-Path $old)) {throw 'Legacy shortcut still present'}
+if ((Get-Item "$dest/MuseGlimmer.exe").VersionInfo.ProductName -ne 'Glimmer') {throw 'Wrong product name'}
 foreach($name in @('MuseGlimmer.exe','glimmer-office.exe','Office-Licenses.txt','Guide.html','LICENSE','NOTICE.md')){
     if ((Get-FileHash "$dest/$name").Hash -ne (Get-FileHash "out/package/$name").Hash) { throw "Wrong payload: $name" }
 }
@@ -29,7 +41,7 @@ if ($render.ExitCode) {throw 'Installed client failed to open its UI'}
 $uninstall = Start-Process "$dest/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -PassThru -Wait
 if ($uninstall.ExitCode -or (Test-Path "$dest/MuseGlimmer.exe")) {throw 'Uninstall failed'}
 Write-Host 'PASS: installation, UI, local inference and uninstallation'
-Copy-Item package/Guide.html release/Muse-Glimmer-2.2.1-Windows-Guide.html
+Copy-Item package/Guide.html release/Glimmer-2.2.2-Windows-Guide.html
 Get-ChildItem release -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash.ToLower(),$_.Name } | Set-Content SHA256SUMS -Encoding ascii
 Move-Item SHA256SUMS release/
 Pop-Location

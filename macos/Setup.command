@@ -4,7 +4,7 @@ umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 dir="$HOME/Models/Muse-Glimmer-1.5-30B-GGUF"
 base=https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/916bf4e6737f6e99751310a7d4c569f21da516aa
-echo "Muse Glimmer 1.1 • 本地组件安装"
+echo "Glimmer • 本地组件安装"
 echo "将从 GitHub 和 Hugging Face 下载缺少的文件（最多约 19.3 GB），校验已有权重可能需要几分钟。"
 echo "$dir"
 echo "模型条款与使用政策 https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF"

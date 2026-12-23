@@ -12,10 +12,12 @@
 | --- | --- |
 | 名称 | glimmer |
 | 传输 | stdio |
-| Mac 程序 | /Applications/Muse Glimmer.app/Contents/MacOS/MuseGlimmer |
-| Windows 程序 | 在安装目录找到 MuseGlimmer.exe 并复制完整路径。默认位于本地应用数据的 Programs 下的 Muse Glimmer 文件夹 |
+| Mac 程序 | /Applications/Glimmer.app/Contents/MacOS/MuseGlimmer |
+| Windows 程序 | 在安装目录找到 MuseGlimmer.exe 并复制完整路径。默认位于本地应用数据的 Programs 下的 Glimmer 文件夹 |
 | 唯一参数 | --mcp |
 | 环境变量、密钥 | 留空 |
+
+旧版可能仍安装在 `Muse Glimmer.app` 或 Windows 的 `Programs\Muse Glimmer` 目录。更名后请核对连接器中的完整路径，保留程序文件名和参数。
 
 WorkBuddy 的 JSON 示例适用于安装到系统应用程序目录的 Mac。Windows 的路径分隔符在 JSON 中写成两个反斜杠。
 
@@ -24,7 +26,7 @@ WorkBuddy 的 JSON 示例适用于安装到系统应用程序目录的 Mac。Win
   "mcpServers": {
     "glimmer": {
       "type": "stdio",
-      "command": "/Applications/Muse Glimmer.app/Contents/MacOS/MuseGlimmer",
+      "command": "/Applications/Glimmer.app/Contents/MacOS/MuseGlimmer",
       "args": ["--mcp"]
     }
   }
