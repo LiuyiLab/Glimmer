@@ -78,7 +78,9 @@ sealed class StudyWindow:Window {
     internal static Uri Endpoint(string path,int start){
         if(start is <0 or >50000||!Regex.IsMatch(path,@"\A(?:collections|(?:collections/[A-Z0-9]{8}/)?items/top|items/[A-Z0-9]{8}/(?:children|fulltext))\z"))
             throw new InvalidDataException();
-        return new Uri($"http://127.0.0.1:23119/api/users/0/{path}?limit=100&start={start}");
+        var api=new Uri("http://127.0.0.1:23119/api/");
+        var personal=new Uri(api,"users/0/");
+        return new Uri(personal,$"{path}?limit=100&start={start}");
     }
     async void Receive(object? sender,CoreWebView2WebMessageReceivedEventArgs args){
         if(stop.IsCancellationRequested||args.Source!="about:blank")return;

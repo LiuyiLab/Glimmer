@@ -16,7 +16,11 @@ final class StudyLoopback:NSObject,URLSessionTaskDelegate {
     static func endpoint(_ path:String,_ start:Int)->URL?{
         guard (0...50000).contains(start),
           path.range(of:#"\A(?:collections|(?:collections/[A-Z0-9]{8}/)?items/top|items/[A-Z0-9]{8}/(?:children|fulltext))\z"#,options:.regularExpression) != nil else{return nil}
-        return URL(string:"http://127.0.0.1:23119/api/users/0/"+path+"?limit=100&start=\(start)")
+        let base=URL(string:"http://127.0.0.1:23119/api")!
+        let personal=base.appendingPathComponent("users").appendingPathComponent("0")
+        var url=URLComponents(url:personal.appendingPathComponent(path),resolvingAgainstBaseURL:false)
+        url?.queryItems=[URLQueryItem(name:"limit",value:"100"),URLQueryItem(name:"start",value:String(start))]
+        return url?.url
     }
     static func fetch(_ path:String,_ start:Int) async throws->Any{
         guard let url=endpoint(path,start) else{throw Problem("查询范围不支持")}
