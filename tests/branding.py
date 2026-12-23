@@ -39,8 +39,13 @@ for encoding in ['utf8','utf-16le']:
         assert marker in lower((item+'\0').encode(encoding))
 metadata=privacy['public_commit_metadata']
 system='committer GitHub <noreply'+'@github.com> 0 +0000'
-address='author '+owner+' <1+'+owner+'@users.noreply.github.com> 0 +0000'
-assert '@' not in metadata(system+'\n'+address)
-for line in (system.replace('noreply','private'),address.replace('users.noreply.',''),owner+' private',address+' extra'):
+# Only the verified GitHub account ID may match, even for the same public name.
+address='author '+owner+' <51122056+'+owner+'@users.noreply.github.com> 0 +0000'
+assert metadata(system+'\n'+address)=='committer GitHub 0 +0000\nauthor public-owner 0 +0000'
+assert metadata(address.replace('author ', 'committer '))=='committer public-owner 0 +0000'
+for line in (system.replace('noreply','private'), address.replace('users.noreply.',''),
+             address.replace('51122056+', '1+'), address.replace('51122056+', '51122057+'),
+             address.replace('+'+owner, '+Other'), owner+' private', address+' extra'):
     assert metadata(line)==line
+assert metadata(system+'\n\n'+address).endswith('\n\n'+address)
 print('PASS exact public URLs and GitHub attribution only')
