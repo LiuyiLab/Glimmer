@@ -1,9 +1,11 @@
 // Pure SVG with the same geometry for screen, export and offline PNG rendering.
-const plotNames={map:'机制线索',design:'研究设计图',outcomes:'结局比较图',matrix:'跨文献证据矩阵'};
+const plotNames={studio:'医学示意图',synthesis:'跨文献机制图',abstract:'图形摘要',flow:'技术路线图',map:'机制线索',design:'研究设计图',outcomes:'结局比较图',matrix:'跨文献证据矩阵'};
 function comparisonText(r){
  return [r.name,r.scope,r.time,r.dir,r.stat,locator(r)].join(' · ');
 }
 function researchFigure(d,mode=d.figure){
+ if(mode==='synthesis')return synthesis([...docs.values()]);
+ if(['studio','abstract','flow'].includes(mode))return plate(d,mode);
  if(mode==='matrix')return coverageFigure(Array.from(docs.values()));
  if(mode==='map')return mechanism(d);
  const ink='#142e46',gray='#486178',teal='#006c61',purple='#5148a5';

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       prepare_draft:
-        description: "Stage Windows files for the joint v2.3.1 release"
+        description: "Stage Windows files for the joint v2.4.0 release"
         required: false
         type: boolean
         default: false
@@ -85,10 +85,10 @@ jobs:
         shell: bash
         run: |
           set -eu
-          if gh release view v2.3.1 --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-status"; then
+          if gh release view v2.4.0 --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-status"; then
             test "$(cat "$RUNNER_TEMP/release-status")" = true
-            gh release upload v2.3.1 out/release/*.exe out/release/*.html --clobber
-            gh release edit v2.3.1 --draft --target "$GITHUB_SHA" --notes-file ../docs/release.md
+            gh release upload v2.4.0 out/release/*.exe out/release/*.html --clobber
+            gh release edit v2.4.0 --draft --target "$GITHUB_SHA" --notes-file ../docs/release.md
           else
-            gh release create v2.3.1 out/release/*.exe out/release/*.html --draft --target "$GITHUB_SHA" --title 'Glimmer 2.3.1 · macOS 和 Windows' --notes-file ../docs/release.md
+            gh release create v2.4.0 out/release/*.exe out/release/*.html --draft --target "$GITHUB_SHA" --title 'Glimmer 2.4.0 · macOS 和 Windows' --notes-file ../docs/release.md
           fi

@@ -37,7 +37,7 @@ async function pages(get,path){
 function zotMeta(row){
  const d=row.data;
  const creators=(d.creators||[]).map(a=>a.name||[a.firstName,a.lastName].filter(Boolean).join(' '));
- return {id:'z:'+row.key,key:row.key,title:d.title||'无标题',authors:creators.join(', '),year:d.date||'',journal:d.publicationTitle||d.bookTitle||'',doi:d.DOI||'',tags:(d.tags||[]).map(x=>x.tag).join(' · '),abstract:d.abstractNote||'',type:d.itemType,parts:[]};
+ return {id:'z:'+row.key,key:row.key,title:d.title||'无标题',authors:creators.join(', '),year:d.date||'',journal:d.publicationTitle||d.bookTitle||'',doi:d.DOI||'',tags:(d.tags||[]).map(x=>x.tag).join(' · '),abstract:d.abstractNote||'',type:d.itemType,related:[].concat(d.relations?.['dc:relation']||[]).map(x=>String(x).match(/^https?:\/\/(?:www\.)?zotero\.org\/users\/(?:local\/[A-Za-z0-9]+|[0-9]+)\/items\/([A-Z0-9]{8})$/)?.[1]).filter(Boolean),parts:[]};
 }
 async function readZot(get,meta){
  const doc={...meta,parts:[],issues:[]};

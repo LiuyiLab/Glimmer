@@ -52,7 +52,15 @@ sealed class StudyWindow:Window {
                         if(await core.ExecuteScriptAsync("document.getElementById('status')?.textContent.includes('已读取') && typeof researchFigure==='function' && typeof guidedReading==='function' && typeof workbook==='function'")=="true"){
                             const string smoke = @"(()=>{
                               const d=assemble({title:'Demo',parts:[{kind:'body',label:'1',text:'共纳入36名患者。第2周与对照组相比，步行功能差异不显著（P = 0.751）。因素甲促进因素乙。'}]});
-                              return d.observations.length===1 && d.links.length===1 &&
+                              const a=assemble({id:'alpha',title:'运动训练',parts:[{kind:'body',text:'脊髓损伤与神经元。'}]});
+                              const b=assemble({id:'beta',title:'步行训练',parts:[{kind:'body',text:'脊髓损伤与步态。'}]});
+                              docs.set(a.id,a);docs.set(b.id,b);active=a;tab='network';render();
+                              if(!document.querySelector('[data-edge]'))return false;
+                              document.querySelector('[data-node]').dispatchEvent(new MouseEvent('click'));
+                              if(!document.querySelector('[data-back]'))return false;
+                              active=a;tab='map';render();
+                              return document.querySelectorAll('[data-symbol]').length===13 && plate(a,'studio').includes('神经元') &&
+                                linkedReport([a,b],network([a,b]),0,0).includes('#r1') && d.observations.length===1 && d.links.length===1 &&
                                 researchFigure(d,'outcomes').includes('0.751') && researchFigure(d,'design').includes('36') &&
                                 researchFigure(d,'map').includes('因素乙') && coverageFigure([d]).includes('R001') &&
                                 workbook(evidence([d])).size>5000;
@@ -80,7 +88,7 @@ sealed class StudyWindow:Window {
             using var reader=new StreamReader(stream);
             return reader.ReadToEnd();
         }
-        return Resource("study.html").Replace("/*CORE*/",Resource("core.js")).Replace("/*RESEARCH*/",Resource("research.js")).Replace("/*FIGURES*/",Resource("figures.js")).Replace("/*APP*/",Resource("app.js"));
+        return Resource("study.html").Replace("/*CORE*/",Resource("core.js")).Replace("/*RESEARCH*/",Resource("research.js")).Replace("/*FIGURES*/",Resource("figures.js")).Replace("/*ATLAS*/",Resource("atlas.js")).Replace("/*NETWORK*/",Resource("network.js")).Replace("/*STUDIO*/",Resource("studio.js")).Replace("/*WORKSPACE*/",Resource("workspace.js")).Replace("/*APP*/",Resource("app.js"));
     }
     internal static Uri Endpoint(string path,int start){
         if(start is <0 or >50000||!Regex.IsMatch(path,@"\A(?:collections|(?:collections/[A-Z0-9]{8}/)?items/top|items/[A-Z0-9]{8}/(?:children|fulltext))\z"))
@@ -135,9 +143,9 @@ sealed class StudyWindow:Window {
             }
             case "save":{
                 var ext=Field("format");
-                if(ext is not ("xlsx" or "svg" or "png")||Field("data").Length>64000000)throw new InvalidDataException();
+                if(ext is not ("xlsx" or "svg" or "png" or "pdf" or "html")||Field("data").Length>64000000)throw new InvalidDataException();
                 var bytes=Convert.FromBase64String(Field("data"));
-                var dialog=new SaveFileDialog{Title="含原文或文献题名，请保存至私有目录",FileName=(ext=="xlsx"?"医学证据表":"机制图")+"."+ext,
+                var dialog=new SaveFileDialog{Title="含原文或文献题名，请保存至私有目录",FileName=(ext=="xlsx"?"医学证据表":(ext=="html" ? "文献关系网" : "科研图"))+"."+ext,
                     Filter=$"{ext} |*.{ext}",DefaultExt="."+ext,AddExtension=true};
                 if(dialog.ShowDialog(this)!=true)return false;
                 if(!Path.GetExtension(dialog.FileName).Equals("."+ext,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();

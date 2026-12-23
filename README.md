@@ -1,20 +1,20 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Glimmer"></p>
 <h1 align="center">Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 2.3.1</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 2.4.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.1/Glimmer-2.3.1-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.1/Glimmer-2.3.1-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.1/Glimmer-2.3.1-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.1/Glimmer-2.3.1-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.3.1)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.4.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
 
 > **更名说明**　桌面客户端已从 Muse Glimmer 更名为 Glimmer，图标不变。[旧版安装包](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.1)和演示仍使用旧名。已有模型、对话和知识库可以继续使用。Mac 用户升级后请核对 [MCP 程序路径](docs/mcp.md)。
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
 
-## 2.3.1　文献精读与科研作图
+## 2.4.0　科研绘图工作室与文献关系网
 
 Windows 需要 Microsoft Edge WebView2 运行时。
 
@@ -26,16 +26,28 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 **医学证据表**　每篇列出八个字段。点「导出 Excel」可得到医学证据、证据出处、机制关系、结局比较、分析人群与时点、精读选段六张表。打开过的文献也会加入，导出前检查篇数，可逐篇「移出本表」。结果字段仅展示一条摘录，请同时查看「结局比较」中的其他量表与随访时点。
 
-**科研作图**　选择文献，切到「科研作图」，用下拉菜单选图，导出 PNG 或 SVG。
+**科研绘图工作室**　点选一篇，再切到「科研绘图工作室」。默认按题名和原句选择最多四幅插图。展开「离线医学矢量图库」，可从 13 个原创素材中添加插图。拖动改变位置，修改名称、图题和主色，或切换英文图注。保留原文语言，不自动翻译证据，不需要生图模型。
 
-- **结局比较图** 将组内、组间和交互作用分开。遇到同一句里多个时间和指标难以配对的情况，显示待核提示。示例中的第 2 周和第 8 周结论不同。
+- **医学示意图** 的插图表示研究背景，下方单列原文关系。没有证据时不补画信号通路。选「机制线索」可编辑关系，手工编辑的关系在示意图上标星。
+- **图形摘要** 提取人群、干预、结果和局限。**技术路线图** 依次展示设计、人群、干预、对照、随访和指标。长句节选请回查原文。
+- **跨文献机制图** 汇总工作区内同名概念，按原文独立标出方向和出处。点连线核对原句。最多显示 24 条关系，超出时图内提示。图例中的虚线不代表已证实的因果关系。
+- 选择 SVG 保存矢量文件，PNG 用于演示，PDF 为单页位图。图库由项目原创绘制，示意结构不按真实比例。投稿前请核实图形、标注、原文证据及期刊要求。
+
+**文献关系网**　勾选两篇以上并点「批量提取」，再点「文献关系网」。点节点进入精读，点连线查看两端的匹配依据，点段号跳回原文。「双向链接」可以往返关联文章。超过 9 篇时，用下拉框切换中心文献，按页查看邻居。工作区最多 100 篇。
+
+- 共同主题来自中英文关键词匹配，可能只在正文提及。橙色表示在参考文献区匹配了另一篇的 DOI，点线可核对方向。紫色表示 Zotero 已有关联或手工双链。双向浏览不表示论文互相引用。
+- 在图下选文献并点「建立双链」，可随时解除手工关联。关闭或切换工作区后不保留手工关联。点「导出双链网页」在本机浏览器离线跳转，包含当前筛选的题录与原句，最多导出 800 对关联。SVG 仅保存当前图形。
+
+- **结局比较图** 将组内、组间和交互作用分开。遇到同一句里多个时间和指标难以配对的情况，显示待核提示。
 - **研究设计图** 展示研究设计、样本、干预、对照、随访和指标，并列出可定位的分析人数等补充原句。
 - **机制线索** 从正文识别明确关系及可能相关的概念，点击节点输入框可回查段落。同句出现和推测的关系用虚线标记，不足以确认因果。可编辑，最多八条。
 - **跨文献证据矩阵** 汇总本窗口所有文章，格内数字是来源段号。空缺表示未提取，不评价证据等级。
 
 **使用边界**　提取规则适用于部分中英文写法。扫描错误、跨页表格、缩写或复杂统计描述仍可能漏读、错配。不要依据自动图表作出诊疗决定。示例为虚构数据。
 
-![虚构研究的结局比较图](macos/docs/images/study.png)
+![虚构研究的医学示意图](macos/docs/images/study.png)
+
+![虚构研究的双向文献关系网](windows/docs/study.png)
 
 **关闭或切换前先导出。** 工作区不写回 Zotero，不复制附件，不向 MCP 共享工作区。Zotero 本机接口也允许其他本机程序访问，用后可关闭。导出的文件未加密，可能包含题名、原文和标识符，请保存在不自动同步的私有目录。
 

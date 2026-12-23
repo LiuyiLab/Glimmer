@@ -107,10 +107,10 @@ struct StudyView:NSViewRepresentable {
                 guard let text=b["text"] as? String,text.count<=5000 else{break}
                 return try await engine.studyAnswer(text)
             case "save":
-                guard let ext=b["format"] as? String,["svg","png","xlsx"].contains(ext),let type=UTType(filenameExtension:ext),
+                guard let ext=b["format"] as? String,["svg","png","pdf","html","xlsx"].contains(ext),let type=UTType(filenameExtension:ext),
                   let raw=b["data"] as? String,raw.utf8.count<=64000000,let bytes=Data(base64Encoded:raw) else{break}
                 let panel=NSSavePanel()
-                panel.allowedContentTypes=[type];panel.nameFieldStringValue=(ext=="xlsx" ? "医学证据表":"机制图")+"."+ext
+                panel.allowedContentTypes=[type];panel.nameFieldStringValue=(ext=="xlsx" ? "医学证据表":(ext=="html" ? "文献关系网" : "科研图"))+"."+ext
                 panel.message="导出含题名或原文。请确认保存位置不会自动同步到云端。"
                 guard panel.runModal() == .OK,let url=panel.url else{return false}
                 try bytes.write(to:url,options:.atomic)

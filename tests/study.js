@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const code=['core','research','figures'].map(n=>fs.readFileSync('study/'+n+'.js','utf8')).join('\n');
+const code=['core','research','figures','atlas','network','studio'].map(n=>fs.readFileSync('study/'+n+'.js','utf8')).join('\n');
 const {assemble,readZot,zotMeta,pages,workbook,mechanism,evidence,identity,promptFor}=vm.runInNewContext(code+'\n;({assemble,readZot,zotMeta,pages,workbook,mechanism,evidence,identity,promptFor})',{Blob,TextEncoder});
 async function test(){
  const list=await pages(async(p,i)=>Array.from({length:i?3:100},(_,j)=>({key:String(j+i).padStart(8,'0'),data:{}})),'collections');
@@ -70,3 +70,43 @@ function testExtraction(){
  console.log('PASS timing, null results, control vs baseline, sample denominator, references, evidence ID checks and four plots');
 }
 testExtraction();
+
+function testStudio(){
+ const api=vm.runInNewContext(code+'\n;({assemble,atlas,plate,synthesis,profile,network,graphSVG,linkedReport,toggleConnection,zotMeta,initialArt})',{Blob,TextEncoder});
+ const paper=(key,title,text,extra={})=>api.assemble({...api.zotMeta({key,data:{title,...extra}}),parts:[
+   {text,kind:'body',label:'正文'},{text:'secret_private_note + step + 牵伸 + BDNF',kind:'note',label:'NOTE'}]});
+ const a=paper('AAAA0001','脊髓损伤运动训练','大脑皮层兴奋性可能调节突触强度。\nReferences\n1. 牵伸 DOI:10.1234/TEST.\n',{DOI:'10.1234/TEST-A'});
+ const b=paper('BBBB0002','Recovery after spinal cord injury','BDNF activates NGF.',{DOI:'https://doi.org/10.1234/test'});
+ const c=paper('CCCC0003','<script>Bad()</script>','踝关节牵伸与肌力。',{relations:{'dc:relation':'http://zotero.org/users/1/items/BBBB0002'}});
+ const d=paper('DDDD0004','缺失','');
+ const papers=[a,b,c,d];
+ assert.equal(api.network(papers,'topic').length,1);
+ const refs=api.network(papers,'cite');
+ assert.equal(refs.length,1);assert.equal(refs[0].why[0].dir,1);
+ assert.equal(api.network([b,a],'cite')[0].why[0].dir,-1);
+ assert.equal(api.network(papers,'related').length,1);
+ api.toggleConnection(a,c);assert.equal(api.network([c,a],'related').length,1);
+ api.toggleConnection(c,a);assert.equal(api.network([a,c]).length,0);
+ const edges=api.network(papers);
+ assert.equal(edges.length,2);
+ assert(api.synthesis(papers).includes("R002"));
+ const page=api.linkedReport(papers,edges,0,0);
+ assert(!/secret_private_note|AAAA0001|<script>|href="(?!#)/i.test(page));
+ assert(page.includes('href="#r0"')&&page.includes('href="#e0"')&&page.includes('id="e0"'));
+ assert.equal(api.initialArt(d).length,0);
+ assert.equal(Object.keys(api.atlas).length,13);
+ for(const kind of ['studio','flow','abstract']){
+   for(const doc of papers){
+     const svg=api.plate(doc,kind);
+     assert(!/secret_private_note|AAAA0001|<script>|NaN|undefined|href=/i.test(svg));
+     assert(svg.startsWith('<svg')&&svg.endsWith('</svg>'));
+   }
+ }
+ const many=Array.from({length:100},(_,i)=>paper('X'+String(i).padStart(7,'0'),'步行训练','肌力'));
+ const dense=api.network(many);
+ assert.equal(dense.length,4950);
+ const slice=api.graphSVG(many,dense,0,12);
+ assert(slice.includes('R100')&&(slice.match(/data-node=/g)||[]).length===4);
+ console.log('PASS atlas, plates, 100-paper pagination, DOI direction, shared topics, reciprocal links, empty records and private note exclusion');
+}
+testStudio();

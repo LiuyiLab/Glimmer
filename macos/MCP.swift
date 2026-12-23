@@ -18,7 +18,7 @@ enum GlimmerMCP {
         case "initialize":
             ready=true
             let v=params["protocolVersion"] as? String ?? ""
-            return send(["protocolVersion":versions.contains(v) ? v:versions[0],"capabilities":["tools":Object()],"serverInfo":["name":"glimmer","version":"2.3.1"]])
+            return send(["protocolVersion":versions.contains(v) ? v:versions[0],"capabilities":["tools":Object()],"serverInfo":["name":"glimmer","version":"2.4.0"]])
         case "ping":return send([:])
         case "tools/list" where ready:
             let schema:Object=["type":"object","properties":["query":["type":"string","minLength":2,"maxLength":80] as Object],"required":["query"],"additionalProperties":false]

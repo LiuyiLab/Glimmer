@@ -51,11 +51,11 @@ function welcome(){
  $('work').innerHTML='<section class="card empty"><span class="tag">工作区不会写入原库</span><h2>从一篇文献开始</h2>'+
  '<div class="step"><h3>01　选择来源</h3><p>从左侧打开已有资料，或启动 Zotero 并允许本机应用访问，再点「连接 Zotero」选分类。只读个人库，不复制 PDF。</p></div>'+
  '<div class="step"><h3>02　核对证据</h3><p>选文献后按原文摘录研究设计、人群、干预、对照和结局。段号可回查。已连接本地模型时，还可以对选段做 AI 精读。</p></div>'+
- '<div class="step"><h3>03　科研作图</h3><p>切换研究设计图、结局比较图与机制线索。可手动补充路径，导出 SVG 矢量图或 PNG 图片。没有支持的因果证据时，请选「关联」。</p></div>'+
+ '<div class="step"><h3>03　科研绘图工作室与文献关系网</h3><p>批量提取后点文献关系网，点击连线核对两端的出处。绘图工作室可自动选取医学插图，绘制图形摘要和技术路线。可手动补充路径，导出 SVG 矢量图或 PNG 图片。没有支持的因果证据时，请选「关联」。</p></div>'+
  '<p class="warn">切换来源或分类、刷新列表会清空当前工作区。导出包含题名和原文，请保存到私有位置。</p></section>';
 }
 function reset(){
- docs.clear();checked.clear();list=[];active=null;$('filter').value='';limit=80;tab='read';render();
+ docs.clear();relationType="all";selectedEdge=-1;graphPage=0;checked.clear();list=[];active=null;$('filter').value='';limit=80;tab='read';render();
 }
 let lastCollection='';
 function change(next,refresh=false){
@@ -116,7 +116,7 @@ $('batch').onclick=()=>run('正在提取…',async()=>{
  }
  tab='table';render();msg('工作区 '+docs.size+' 篇，按条目或 DOI 去重 · 读取失败 '+failed+' 篇。请核实每篇来源。')
 });
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;selectedEdge=-1;graphPage=0;render()});
 function render(){
  results();$('work').scrollTop=0;
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -124,7 +124,7 @@ function render(){
  const d=active;
  $('work').innerHTML='<section class="card"><div class="row split"><span class="tag">'+(d.key?'Zotero':'本机知识库')+' · '+d.parts.length+' 段</span>'+(d.key?'<button id="jump" class="tiny">在 Zotero 中定位</button>':'')+'</div><h2>'+esc(d.title)+'</h2><small>'+esc([d.authors,d.journal,d.year,d.doi,d.tags].filter(Boolean).join('  /  '))+'</small><p class="warn">'+esc(d.issues?.join(' · '))+'</p></section><div id="content"></div>';
  if(d.key)$('jump').onclick=()=>jump(d.key,0,false);
- if(tab==='read')reading(d);else if(tab==='table')table(d);else drawing(d);
+ if(tab==='network')showNetwork(d);else if(tab==='read'){reading(d);backlinks(d)}else if(tab==='table')table(d);else drawing(d);
 }
 function jump(key,page,pdf=true){run('正在定位…',async()=>{await nativeRequest('jump',{key,page,pdf});msg('已请求 Zotero 定位原文')})}
 function reading(d){
@@ -180,12 +180,14 @@ function table(d){
  });
 }
 function drawing(d){
- $('content').innerHTML='<section class="card"><div class="row">'+chooser(d)+'<select id="plot" aria-label="图形类型"></select><button id="svg">导出 SVG</button><button id="png">导出 PNG</button></div><div id="art"></div><div id="editor"><input id="title" style="width:100%" maxlength="30" aria-label="图题"><p class="muted">自动线索逐句显示。手工关系可按相同节点连接。依次填写起点、作用、终点和原文段号。推测关系用「假设」，请核对方向和否定词。</p><div id="links"></div><div class="row"><button id="add">＋ 添加关系</button><span class="muted">最多 8 条 · 同句仅表示原句出现两个概念，不代表因果</span></div><div id="source" class="excerpt" hidden></div></div><small>矩阵包含工作区所有文献，导出前请核对范围。结局比较来自索引原句，不随手工改表而改变。</small></section>';
+ $('content').innerHTML='<section class="card"><div class="row">'+chooser(d)+'<select id="plot" aria-label="图形类型"></select><button id="svg">导出 SVG</button><button id="png">PNG</button><button id="pdf">PDF</button></div><div id="art"></div><div id="tools"></div><div id="editor"><input id="title" style="width:100%" maxlength="30" aria-label="图题"><p class="muted">自动线索逐句显示。手工关系可按相同节点连接。依次填写起点、作用、终点和原文段号。推测关系用「假设」，请核对方向和否定词。</p><div id="links"></div><div class="row"><button id="add">＋ 添加关系</button><span class="muted">最多 8 条 · 同句仅表示原句出现两个概念，不代表因果</span></div><div id="source" class="excerpt" hidden></div></div><small>跨文献机制图和矩阵包含工作区所有文献，点机制图连线跳转出处，导出前请核对范围。结局比较来自索引原句，不随手工改表而改变。</small></section>';
  choose();
  const redraw=()=>{
    $('editor').hidden=d.figure!=='map';
    $('art').innerHTML=researchFigure(d);
-   $('svg').disabled=$('png').disabled=d.figure==='map'?!d.links.some(l=>l.a&&l.b&&l.rel):d.figure==='outcomes'&&!d.observations.length;
+   studioControls(d);
+   if(d.figure==='synthesis')bindProof($('art'),[...docs.values()]);
+   $('svg').disabled=$('pdf').disabled=$('png').disabled=d.figure==='map'?!d.links.some(l=>l.a&&l.b&&l.rel):d.figure==='outcomes'&&!d.observations.length;
  };
  for(const [key,title] of Object.entries(plotNames))$('plot').add(new Option(title,key));
  $('plot').value=d.figure;$('plot').onchange=e=>{d.figure=e.target.value;redraw()};
@@ -215,13 +217,13 @@ function drawing(d){
  $('title').value=d.mapTitle;$('title').oninput=e=>{d.mapTitle=e.target.value;redraw()};
  $('add').onclick=()=>{d.links.push({a:'',b:'',rel:'关联',index:-1});edit()};
  $('svg').onclick=()=>save('svg',new Blob([researchFigure(d)],{type:'image/svg+xml'}));
- $('png').onclick=async()=>{
+ for(const fmt of ['png','pdf'])$(fmt).onclick=async()=>{
    const img=new Image(),url=URL.createObjectURL(new Blob([researchFigure(d)],{type:'image/svg+xml'}));
    try{
      img.src=url;await img.decode();
-     const c=document.createElement('canvas');const scale=Math.min(2,7000/img.height);c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-     save('png',await new Promise(resolve=>c.toBlob(resolve,'image/png')));
-   }catch{msg('无法生成 PNG，请导出 SVG')}finally{URL.revokeObjectURL(url)}
+     const c=document.createElement('canvas');const scale=Math.min(2,12000/img.height);c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+     save(fmt,fmt==='pdf'?imagePDF(c):await new Promise(resolve=>c.toBlob(resolve,'image/png')));
+   }catch{msg('无法生成图片，请导出 SVG')}finally{URL.revokeObjectURL(url)}
  };
  edit();
 }

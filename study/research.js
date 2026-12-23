@@ -253,7 +253,7 @@ function assemble(doc){
   doc.cells[6]={index:primary.index,end:primary.end,value:primary.text};
  }
  doc.population=doc.population.map(r=>({...r,text:r.text.replace(/ (?:[A-Z]\.|\(Fig\.)$/,'')}));
- doc.reviewed=false;doc.summary='';doc.mapTitle='机制线索';doc.figure=doc.links.length?'map':'design';
+ doc.reviewed=false;doc.summary='';doc.mapTitle='机制线索';doc.figure='studio';
  return doc;
 }
 function readingItems(d){
