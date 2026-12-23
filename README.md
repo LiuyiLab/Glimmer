@@ -8,7 +8,7 @@
 | **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Guide.html) |
 | **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.5.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.5.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/glimmer/#film)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
 
 > **更名说明**　桌面客户端已从 Muse Glimmer 更名为 Glimmer，图标不变。[旧版安装包](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.1)和演示仍使用旧名。已有模型、对话和知识库可以继续使用。Mac 用户升级后请核对 [MCP 程序路径](docs/mcp.md)。
 
@@ -203,11 +203,11 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 ## 康复医学备课演示
 
-[![点击播放康复医学备课演示](macos/docs/images/medical-demo.jpg)](https://liuyilab.github.io/Glimmer/?demo=1.6)
+[![点击播放康复医学备课演示](macos/docs/images/medical-demo.jpg)](https://liuyilab.github.io/glimmer/#film)
 
 用两份虚构记录和一张扫描计时卡，演示怎样从初评、复评数据回查资料，再整理讲稿和分镜。视频在 Mac 上录制，共 10 个章节，仅用于展示软件操作。
 
-[▶ 在线播放](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[高清 MP4](https://liuyilab.github.io/Glimmer/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Glimmer/medical.zh-Hans.srt)
+[▶ 在线播放](https://liuyilab.github.io/glimmer/#film)　·　[高清 MP4](https://liuyilab.github.io/Glimmer/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Glimmer/medical.zh-Hans.srt)
 
 ## 两个平台的区别
 

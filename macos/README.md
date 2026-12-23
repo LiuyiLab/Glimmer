@@ -10,9 +10,9 @@
 
 ## 康复医学备课演示
 
-[![观看 Glimmer 横版演示，六分钟步行试验初评 320 米、复评 380 米，点击查看如何核对原始记录](docs/images/medical-demo.jpg)](https://liuyilab.github.io/Glimmer/?demo=1.6)
+[![观看 Glimmer 横版演示，六分钟步行试验初评 320 米、复评 380 米，点击查看如何核对原始记录](docs/images/medical-demo.jpg)](https://liuyilab.github.io/glimmer/#film)
 
-**[▶ 在线播放 · 2 分 54 秒](https://liuyilab.github.io/Glimmer/?demo=1.6)**　·　[打开 MP4](https://liuyilab.github.io/Glimmer/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Glimmer/medical.zh-Hans.srt)
+**[▶ 在线播放 · 2 分 54 秒](https://liuyilab.github.io/glimmer/#film)**　·　[打开 MP4](https://liuyilab.github.io/Glimmer/medical.mp4)　·　[中文字幕](https://liuyilab.github.io/Glimmer/medical.zh-Hans.srt)
 
 两次六分钟步行试验相差 60 米，原始记录在哪一页？跟着一堂康复医学课，从两份 PDF 和一张扫描计时卡开始，跨文档提问、点击引用核对原页，再用图表和课堂动画整理讲稿与分镜。播放页有 10 个章节，可直接跳到想看的操作。
 

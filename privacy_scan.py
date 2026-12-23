@@ -59,6 +59,7 @@ def text(s, label):
     owner = (r'(?:(?<=https://github\.com/)|(?<=https://raw\.githubusercontent\.com/))'
              r'[L]iuyiLab(?=/'+project+r'(?:[/#")\s]|$))'
              r'|(?<=https://)[l]iuyilab(?=\.github\.io/'+project+r'/)'
+             r'|(?<=https://)[l]iuyilab(?=\.github\.io/glimmer/#film\))'
              r'|(?<=https://cdn\.jsdelivr\.net/gh/)[L]iuyiLab(?=/Muse-Glimmer-Mac@[a-f0-9]{40}/docs/images/)'
              r'|(?<=https://cdn\[\.\]jsdelivr\[\.\]net/gh/)[L]iuyiLab(?=/Muse-Glimmer-Mac@)'
              r'|(?m:^Copyright \(c\) 2026 [L]iuyiLab$)')
