@@ -51,7 +51,7 @@ function welcome(){
  $('work').innerHTML='<section class="card empty"><span class="tag">工作区不会写入原库</span><h2>从一篇文献开始</h2>'+
  '<div class="step"><h3>01　选择来源</h3><p>从左侧打开已有资料，或启动 Zotero 并允许本机应用访问，再点「连接 Zotero」选分类。只读个人库，不复制 PDF。</p></div>'+
  '<div class="step"><h3>02　核对证据</h3><p>选文献后按原文摘录研究设计、人群、干预、对照和结局。段号可回查。已连接本地模型时，还可以对选段做 AI 精读。</p></div>'+
- '<div class="step"><h3>03　绘制机制图</h3><p>逐条核对原文中的作用关系。可手动补充路径，导出 SVG 矢量图或 PNG 图片。没有支持的因果证据时，请选「关联」。</p></div>'+
+ '<div class="step"><h3>03　科研作图</h3><p>切换研究设计图、结局比较图与机制线索。可手动补充路径，导出 SVG 矢量图或 PNG 图片。没有支持的因果证据时，请选「关联」。</p></div>'+
  '<p class="warn">切换来源或分类、刷新列表会清空当前工作区。导出包含题名和原文，请保存到私有位置。</p></section>';
 }
 function reset(){
@@ -122,21 +122,25 @@ function render(){
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
  if(!active){welcome();return}
  const d=active;
- $('work').innerHTML='<section class="card"><div class="row split"><span class="tag">'+(d.key?'Zotero · '+d.key:'本机知识库')+' · '+d.parts.length+' 段</span>'+(d.key?'<button id="jump" class="tiny">在 Zotero 中定位</button>':'')+'</div><h2>'+esc(d.title)+'</h2><small>'+esc([d.authors,d.journal,d.year,d.doi,d.tags].filter(Boolean).join('  /  '))+'</small><p class="warn">'+esc(d.issues?.join(' · '))+'</p></section><div id="content"></div>';
+ $('work').innerHTML='<section class="card"><div class="row split"><span class="tag">'+(d.key?'Zotero':'本机知识库')+' · '+d.parts.length+' 段</span>'+(d.key?'<button id="jump" class="tiny">在 Zotero 中定位</button>':'')+'</div><h2>'+esc(d.title)+'</h2><small>'+esc([d.authors,d.journal,d.year,d.doi,d.tags].filter(Boolean).join('  /  '))+'</small><p class="warn">'+esc(d.issues?.join(' · '))+'</p></section><div id="content"></div>';
  if(d.key)$('jump').onclick=()=>jump(d.key,0,false);
  if(tab==='read')reading(d);else if(tab==='table')table(d);else drawing(d);
 }
 function jump(key,page,pdf=true){run('正在定位…',async()=>{await nativeRequest('jump',{key,page,pdf});msg('已请求 Zotero 定位原文')})}
 function reading(d){
- $('content').innerHTML='<section class="card"><div class="row split"><h3>研究要点</h3><button id="ai">本地 AI 精读选段</button></div><small>自动摘录 · 点击段号核对原文，笔记不作研究证据</small><p id="summary"></p><div id="quotes"></div></section>'+
+ $('content').innerHTML='<section class="card"><div class="row split"><h3>研究要点</h3><button id="ai">本地 AI 选读证据</button></div><small>模型选择重点原句，程序补充组间比较与分析人数。点击段号核对，笔记不作证据。</small><p id="summary"></p><div id="quotes"></div></section>'+
+ '<section class="card"><h3>分析人群与时点</h3><div id="population"></div><h3>结局比较</h3><div id="observations"></div></section>'+
  '<section class="card"><div class="row"><h3>原文与批注</h3><input class="grow" type="search" id="find" placeholder="查找文本或输入 [段号]"><select id="kind" style="width:96px"><option value="">全部</option><option value="note">笔记批注</option></select></div><div id="parts"></div></section>';
- $('summary').textContent=d.summary;
+ $('summary').textContent=d.summary||readingOverview(d);
+ $('population').innerHTML=d.population.map(r=>'<div class="extra"><button class="tiny" data-pos="'+r.index+'">'+locator(r)+'</button> '+esc(r.text)+'</div>').join('')||'<small>没有匹配的补充说明。</small>';
+ $('observations').innerHTML=d.observations.map(r=>'<div class="finding"><b>'+esc(r.scope)+'</b><span>'+esc([r.name,r.time,r.dir,r.stat].join(' · '))+'</span><button class="tiny" data-pos="'+r.index+'">'+locator(r)+'</button></div>').join('')||'<small>未提取到可定位的比较，建议回查全文。</small>';
  $('quotes').innerHTML=d.cells.map((c,i)=>c.value?'<div class="excerpt"><b>'+fields[i][0]+'</b> <button data-pos="'+c.index+'">['+(c.index+1)+']</button>'+esc(c.value)+'</div>':'').join('')||'<p>没有明确匹配的研究字段。可在证据表中手工填写。</p>';
  $('ai').disabled=!d.parts.some(p=>p.kind!=='note');
  $('ai').onclick=()=>run('仅在本机模型上精读选段，请稍候…',async()=>{
    const answer=await nativeRequest('analyze',{text:promptFor(d)});
-   d.summary='AI 选段解读 · 非全文结论，请核对段号\n'+answer;
-   $('summary').textContent=d.summary;msg('摘要不会自动写入证据表或原文')
+   d.summary=guidedReading(d,answer);
+   $('summary').textContent=d.summary;
+   msg('选读原句单独导出，不覆盖证据字段或原文。')
  });
  let max=50;
  function show(){
@@ -159,7 +163,7 @@ function choose(){
  $('pick').onchange=e=>{active=Array.from(docs.values())[+e.target.value];render()};
 }
 function table(d){
- $('content').innerHTML='<section class="card"><div class="row"><h3>工作区</h3>'+chooser(d)+'<button id="remove" class="tiny">移出本表</button></div><p class="muted">每篇一行导出，含证据出处和机制关系。空白表示未提取。右侧数字为出处段号。</p><div class="grid" id="fields"></div><label><input type="checkbox" id="review"> 我已核对本篇证据字段与出处</label></section>';
+ $('content').innerHTML='<section class="card"><div class="row"><h3>工作区</h3>'+chooser(d)+'<button id="remove" class="tiny">移出本表</button></div><p class="muted">每篇一行。更多时点、样本与原句见导出表。空白表示未提取。右侧数字为出处段号。</p><div class="grid" id="fields"></div><label><input type="checkbox" id="review"> 我已核对本篇证据字段与出处</label></section>';
  choose();
  $('remove').onclick=()=>{docs.delete(d.id);checked.delete(d.id);active=docs.values().next().value;render()};
  $('review').checked=d.reviewed;$('review').onchange=e=>d.reviewed=e.target.checked;
@@ -167,7 +171,7 @@ function table(d){
    const div=document.createElement('div');div.className='field';
    div.innerHTML='<div class="row"><b class="grow">'+fields[i][0]+'</b><input style="width:65px" class="tiny" type="number" min="1" placeholder="段号" max="'+d.parts.length+'"><button class="tiny">原文</button></div><textarea maxlength="1800" placeholder="未提取，可手动填写"></textarea>';
    const input=div.querySelector('textarea'),pos=div.querySelector('input'),open=div.querySelector('button');
-   function changed(){cell.edited=true;d.reviewed=false;$('review').checked=false}
+   function changed(){cell.edited=true;cell.end=undefined;d.summary='';d.reviewed=false;$('review').checked=false}
    input.value=cell.value;input.oninput=()=>{cell.value=input.value;changed()};
    pos.value=cell.index<0?'':cell.index+1;open.disabled=cell.index<0;
    pos.oninput=()=>{cell.index=pos.validity.valid&&pos.value?Number(pos.value)-1:-1;open.disabled=cell.index<0;changed()};
@@ -176,12 +180,15 @@ function table(d){
  });
 }
 function drawing(d){
- $('content').innerHTML='<section class="card"><div class="row">'+chooser(d)+'<button id="svg">导出 SVG</button><button id="png">导出 PNG</button></div><div id="art"></div><input id="title" style="width:100%" maxlength="30" aria-label="图题"><p class="muted">相同名称自动连接成两步通路。依次填写起点、作用、终点和原文段号。推测关系用「假设」，请核对方向和否定词。</p><div id="links"></div><div class="row"><button id="add">＋ 添加关系</button><span class="muted">最多 8 条 · 导出包含图题及 DOI 或文献题名</span></div><div id="source" class="excerpt" hidden></div></section>';
+ $('content').innerHTML='<section class="card"><div class="row">'+chooser(d)+'<select id="plot" aria-label="图形类型"></select><button id="svg">导出 SVG</button><button id="png">导出 PNG</button></div><div id="art"></div><div id="editor"><input id="title" style="width:100%" maxlength="30" aria-label="图题"><p class="muted">自动线索逐句显示。手工关系可按相同节点连接。依次填写起点、作用、终点和原文段号。推测关系用「假设」，请核对方向和否定词。</p><div id="links"></div><div class="row"><button id="add">＋ 添加关系</button><span class="muted">最多 8 条 · 同句仅表示原句出现两个概念，不代表因果</span></div><div id="source" class="excerpt" hidden></div></div><small>矩阵包含工作区所有文献，导出前请核对范围。结局比较来自索引原句，不随手工改表而改变。</small></section>';
  choose();
  const redraw=()=>{
-   $('art').innerHTML=mechanism(d);
-   $('svg').disabled=$('png').disabled=!d.links.some(l=>l.a&&l.b&&l.rel);
+   $('editor').hidden=d.figure!=='map';
+   $('art').innerHTML=researchFigure(d);
+   $('svg').disabled=$('png').disabled=d.figure==='map'?!d.links.some(l=>l.a&&l.b&&l.rel):d.figure==='outcomes'&&!d.observations.length;
  };
+ for(const [key,title] of Object.entries(plotNames))$('plot').add(new Option(title,key));
+ $('plot').value=d.figure;$('plot').onchange=e=>{d.figure=e.target.value;redraw()};
  function edit(){
    $('links').replaceChildren();
    $('add').disabled=d.links.length>=8;
@@ -193,11 +200,11 @@ function drawing(d){
        $('source').hidden=false;
        $('source').textContent=d.parts[l.index]?'['+(l.index+1)+'] '+d.parts[l.index].label+' · '+d.parts[l.index].text:'未绑定来源，输入原文段号可关联证据。';
      }
-     for(const label of new Set([l.rel,'关联','促进','抑制','激活','上调','下调','诱导','假设']))rel.add(new Option(label,label));
+     for(const label of new Set([l.rel,'同句','关联','促进','抑制','激活','上调','下调','诱导','假设']))rel.add(new Option(label,label));
      a.value=l.a;b.value=l.b;n.value=l.index<0?'':l.index+1;
      for(const input of [a,rel,b,n]){
        input.onfocus=source;input.oninput=()=>{
-         Object.assign(l,{a:a.value.trim(),rel:rel.value,b:b.value.trim(),index:n.validity.valid&&n.value?Number(n.value)-1:-1});
+         Object.assign(l,{text:'',end:undefined,a:a.value.trim(),rel:rel.value,b:b.value.trim(),index:n.validity.valid&&n.value?Number(n.value)-1:-1});
          source();redraw();
        };
      }
@@ -207,19 +214,19 @@ function drawing(d){
  }
  $('title').value=d.mapTitle;$('title').oninput=e=>{d.mapTitle=e.target.value;redraw()};
  $('add').onclick=()=>{d.links.push({a:'',b:'',rel:'关联',index:-1});edit()};
- $('svg').onclick=()=>save('svg',new Blob([mechanism(d)],{type:'image/svg+xml'}));
+ $('svg').onclick=()=>save('svg',new Blob([researchFigure(d)],{type:'image/svg+xml'}));
  $('png').onclick=async()=>{
-   const img=new Image(),url=URL.createObjectURL(new Blob([mechanism(d)],{type:'image/svg+xml'}));
+   const img=new Image(),url=URL.createObjectURL(new Blob([researchFigure(d)],{type:'image/svg+xml'}));
    try{
      img.src=url;await img.decode();
-     const c=document.createElement('canvas');c.width=img.width*2;c.height=img.height*2;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+     const c=document.createElement('canvas');const scale=Math.min(2,7000/img.height);c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
      save('png',await new Promise(resolve=>c.toBlob(resolve,'image/png')));
    }catch{msg('无法生成 PNG，请导出 SVG')}finally{URL.revokeObjectURL(url)}
  };
  edit();
 }
 function save(format,blob){
- return run('请选择保存位置。导出文件可能包含敏感信息。',async()=>{
+ return run('请选择保存位置。导出含原文，可能包含敏感信息。',async()=>{
    const data=await new Promise((resolve,reject)=>{
      const r=new FileReader();r.onerror=reject;r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(blob);
    });

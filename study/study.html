@@ -19,6 +19,7 @@ svg{display:block;width:100%;height:auto}.edit{display:grid;grid-template-column
 .empty{max-width:640px;margin:7vh auto}.step{padding:16px 0;border-bottom:1px solid #e4e9ef}.step h3{margin-bottom:4px}
 #work[data-loading]{opacity:.65;pointer-events:none}body[aria-busy=true] button,body[aria-busy=true] select{pointer-events:none}
 @media(max-width:930px){body{grid-template-columns:244px 1fr}header{padding:11px;flex-wrap:wrap}#work{padding:12px}.edit{grid-template-columns:1fr 82px 1fr 56px 32px}}
+#plot{width:auto}.finding{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #edf1f5}.finding span{flex:1}.finding b{color:#255a74}#art{margin:14px 0;border:1px solid #e5ebf4;border-radius:12px;overflow:hidden}.extra{padding:10px 0}#summary{max-height:360px;overflow:auto}.warn{overflow-wrap:anywhere}
 </style></head><body spellcheck="false">
 <aside>
 <div class="row split"><h1>文献研究</h1><span class="tag">仅本机</span></div>
@@ -31,8 +32,10 @@ svg{display:block;width:100%;height:auto}.edit{display:grid;grid-template-column
 <small>勾选后批量提取，单次最多 50 篇。只在本窗口处理，关闭前请导出。</small>
 </aside>
 <main>
-<header><button data-tab="read" class="on">文献精读</button><button data-tab="table">医学证据表</button><button data-tab="map">机制图</button><span class="grow"></span><button id="xlsx" class="primary">导出 Excel · 0</button></header>
+<header><button data-tab="read" class="on">文献精读</button><button data-tab="table">医学证据表</button><button data-tab="map">科研作图</button><span class="grow"></span><button id="xlsx" class="primary">导出 Excel · 0</button></header>
 <div id="work"></div><footer id="status" role="status"></footer>
 </main>
 <script>/*CORE*/</script>
+<script>/*RESEARCH*/</script>
+<script>/*FIGURES*/</script>
 <script>/*APP*/</script></body></html>

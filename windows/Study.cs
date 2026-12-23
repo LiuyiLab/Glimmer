@@ -49,8 +49,15 @@ sealed class StudyWindow:Window {
                 if(check){
                     for(int i=0;i<150&&!stop.IsCancellationRequested;i++){
                         await Task.Delay(100,stop.Token);
-                        if(await core.ExecuteScriptAsync("document.getElementById('status')?.textContent.includes('已读取') && typeof mechanism==='function' && typeof workbook==='function'")=="true"){
-                            Passed=true;break;
+                        if(await core.ExecuteScriptAsync("document.getElementById('status')?.textContent.includes('已读取') && typeof researchFigure==='function' && typeof guidedReading==='function' && typeof workbook==='function'")=="true"){
+                            const string smoke = @"(()=>{
+                              const d=assemble({title:'Demo',parts:[{kind:'body',label:'1',text:'共纳入36名患者。第2周与对照组相比，步行功能差异不显著（P = 0.751）。因素甲促进因素乙。'}]});
+                              return d.observations.length===1 && d.links.length===1 &&
+                                researchFigure(d,'outcomes').includes('0.751') && researchFigure(d,'design').includes('36') &&
+                                researchFigure(d,'map').includes('因素乙') && coverageFigure([d]).includes('R001') &&
+                                workbook(evidence([d])).size>5000;
+                            })()";
+                            Passed=await core.ExecuteScriptAsync(smoke)=="true";break;
                         }
                     }
                     Close();
@@ -73,7 +80,7 @@ sealed class StudyWindow:Window {
             using var reader=new StreamReader(stream);
             return reader.ReadToEnd();
         }
-        return Resource("study.html").Replace("/*CORE*/",Resource("core.js")).Replace("/*APP*/",Resource("app.js"));
+        return Resource("study.html").Replace("/*CORE*/",Resource("core.js")).Replace("/*RESEARCH*/",Resource("research.js")).Replace("/*FIGURES*/",Resource("figures.js")).Replace("/*APP*/",Resource("app.js"));
     }
     internal static Uri Endpoint(string path,int start){
         if(start is <0 or >50000||!Regex.IsMatch(path,@"\A(?:collections|(?:collections/[A-Z0-9]{8}/)?items/top|items/[A-Z0-9]{8}/(?:children|fulltext))\z"))

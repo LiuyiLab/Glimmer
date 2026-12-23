@@ -1,6 +1,6 @@
 # 手动下载与离线安装
 
-下面是客户端 2.3.0 校验过文件名与摘要的固定版本。请先阅读 [Qwen 模型卡和许可](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF)、[Muse 模型卡和许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) 和 [llama.cpp 引擎说明](https://github.com/ggml-org/llama.cpp/releases/tag/b13526)。按使用的版本遵守上游条款。直接下载会连接上游网站，可在另一台电脑完成。
+下面是客户端 2.3.1 校验过文件名与摘要的固定版本。请先阅读 [Qwen 模型卡和许可](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF)、[Muse 模型卡和许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) 和 [llama.cpp 引擎说明](https://github.com/ggml-org/llama.cpp/releases/tag/b13526)。按使用的版本遵守上游条款。直接下载会连接上游网站，可在另一台电脑完成。
 
 | 选择一个模型 | 主文件 | 视觉组件（必需） | 可选 |
 | --- | --- | --- | --- |

@@ -38,7 +38,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   2.3.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   2.3.1" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>

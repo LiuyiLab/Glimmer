@@ -3,10 +3,10 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Glimmer 应用图标"></p>
 <h1 align="center">Glimmer for Mac</h1>
 <p align="center">让知识库跟着文件夹更新，点击回答中的出处直达原文</p>
-<p align="center"><b>中文版 2.3.0</b> · Apple 芯片 · macOS 14+</p>
+<p align="center"><b>中文版 2.3.1</b> · Apple 芯片 · macOS 14+</p>
 
-<p align="center"><a href="https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.0/Glimmer-2.3.0-arm64.dmg"><b>下载 Mac 2.3.0 · DMG ↓</b></a></p>
-<p align="center"><a href="https://github.com/LiuyiLab/Glimmer/releases/tag/v2.3.0">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Glimmer/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.1/Glimmer-2.3.1-arm64.dmg"><b>下载 Mac 2.3.1 · DMG ↓</b></a></p>
+<p align="center"><a href="https://github.com/LiuyiLab/Glimmer/releases/tag/v2.3.1">版本说明</a> · <a href="docs/setup.md">安装排障</a> · <a href="https://github.com/LiuyiLab/Glimmer/issues">反馈问题</a></p>
 
 ## 康复医学备课演示
 
@@ -22,9 +22,9 @@
 
 ![Glimmer 主窗口，左侧为历史对话，中间为润色文稿、拆分镜头、分析图片三个入口](docs/images/home.jpg)
 
-Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B** 或 **Qwen3.5-27B**，无需填写云端 API 密钥。**客户端 2.3.0 默认从已同步的本地资料中检索**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
+Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机运行 **Muse Glimmer 1.5 30B** 或 **Qwen3.5-27B**，无需填写云端 API 密钥。**客户端 2.3.1 默认从已同步的本地资料中检索**。可跨文档比较资料，再回到对应 PDF 页或文字段落。沿用已有 GGUF 模型，无需重新下载。
 
-[下载 2.3.0 离线图文指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.0/Glimmer-2.3.0-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
+[下载 2.3.1 离线图文指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.1/Glimmer-2.3.1-Guide.html) · 下载后用浏览器打开，图片已嵌入文件。
 
 > **下载前请确认**　DMG 包含客户端、安装工具和图文说明。首次安装 GGUF 标准版约需 17.4 GB，加速版约需 19.3 GB。建议准备 32 GB 以上统一内存，并留出 23 GB 磁盘空间。当前版本未经 Apple 公证。
 
@@ -70,19 +70,26 @@ Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机�
 
 **让 Codex 或 WorkBuddy 检索**　按 [MCP 接入说明](https://github.com/LiuyiLab/Glimmer/blob/main/docs/mcp.md) 添加本机连接器。先在 Glimmer 切换到所需知识库，等索引完成。对助手说「请用 glimmer_search 搜索，关键词为本机输入」，在 Glimmer 弹窗中填写真正的关键词。默认只在本机预览，不向助手返回命中、标题、路径或正文。如需分享，选中不超过 360 字，核对并删去敏感信息后再发送。助手可能把你的提问和发送的摘录上传云端。请勿直接在助手中填写敏感词，也不要授予它资料目录、应用数据或屏幕读取权限。
 
-## 2.3　从本机文献到机制图
+## 2.3.1　文献精读与科研作图
 
 打开侧栏 **文献研究 · Zotero**，从 **当前知识库** 点一篇文章，或勾选多篇后点 **批量提取**（每批最多 50 篇）。直接读已保存的文本，无需再导入。
 
 **连接 Zotero**　可选。启动 Zotero 桌面版，在「设置 → 高级」中允许本机其他应用访问 Zotero，再点「连接 Zotero」并选择个人库中的分类。可按题名、作者、标签或 DOI 查找。子分类需单独选择。未建立全文索引时只能查看可用的摘要、笔记等内容。点击「在 Zotero 中定位」核实原文。
 
-**文献精读**　点击研究要点旁的段号查看上下文。连接本机模型后可点「本地 AI 精读选段」。仅解读选段，笔记和批注不参与自动摘录，AI 解读不会自动写入证据表。
+**文献精读**　先看组间比较，再按段号核对各组人数、退出和测量时点。点「本地 AI 选读证据」让已连接的本机模型挑选重点原句。软件只接受候选编号，模型没有给出有效编号时退回自动摘录。英文原句保留英文。
 
-**医学证据表**　核对研究设计、样本量、组别、结局和随访等字段，修改摘录和来源段号。空白表示未提取。点「导出 Excel」保存医学证据、证据出处和机制关系三张工作表。打开过的文献也会加入导出，先检查篇数，可逐篇「移出本表」。
+**医学证据表**　每篇列出八个字段。点「导出 Excel」可得到医学证据、证据出处、机制关系、结局比较、分析人群与时点、精读选段六张表。打开过的文献也会加入，导出前检查篇数，可逐篇「移出本表」。结果字段仅展示一条摘录，请同时查看「结局比较」中的其他量表与随访时点。
 
-**机制图**　在自动草图上修订起点、作用、终点和段号，或手动添加关系。用「关联」或「假设」表示尚不能确认因果的关系。最多 8 条，可导出 SVG 矢量图或 PNG。下图为虚构教学样例。
+**科研作图**　选择文献，切到「科研作图」，用下拉菜单选图，导出 PNG 或 SVG。
 
-![从模拟研究生成可编辑的机制图](docs/images/study.png)
+- **结局比较图** 将组内、组间和交互作用分开。遇到同一句里多个时间和指标难以配对的情况，显示待核提示。示例中的第 2 周和第 8 周结论不同。
+- **研究设计图** 展示研究设计、样本、干预、对照、随访和指标，并列出可定位的分析人数等补充原句。
+- **机制线索** 从正文识别明确关系及可能相关的概念，点击节点输入框可回查段落。同句出现和推测的关系用虚线标记，不足以确认因果。可编辑，最多八条。
+- **跨文献证据矩阵** 汇总本窗口所有文章，格内数字是来源段号。空缺表示未提取，不评价证据等级。
+
+**使用边界**　提取规则适用于部分中英文写法。扫描错误、跨页表格、缩写或复杂统计描述仍可能漏读、错配。不要依据自动图表作出诊疗决定。示例为虚构数据。
+
+![虚构研究的结局比较图](docs/images/study.png)
 
 **关闭或切换前先导出。** 工作区不写回 Zotero，不复制附件，不向 MCP 共享工作区。Zotero 本机接口也允许其他本机程序访问，用后可关闭。导出的文件未加密，可能包含题名、原文和标识符，请保存在不自动同步的私有目录。
 
@@ -98,7 +105,7 @@ Glimmer for Mac 是一款非官方桌面客户端。它用 llama.cpp 在本机�
 
 ## 这台 Mac 能运行吗？
 
-| 项目 | 2.3.0 的要求与限制 |
+| 项目 | 2.3.1 的要求与限制 |
 | --- | --- |
 | 芯片和系统 | Apple 芯片、Metal、macOS 14 或更新版本。没有 Intel 版 |
 | 统一内存 | 低于 20 GB 时向导阻止自动加载。20 至 31 GB 可能吃紧，建议 32 GB 以上 |

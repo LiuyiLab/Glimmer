@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const code=fs.readFileSync('study/core.js','utf8');
+const code=['core','research','figures'].map(n=>fs.readFileSync('study/'+n+'.js','utf8')).join('\n');
 const {assemble,readZot,zotMeta,pages,workbook,mechanism,evidence,identity,promptFor}=vm.runInNewContext(code+'\n;({assemble,readZot,zotMeta,pages,workbook,mechanism,evidence,identity,promptFor})',{Blob,TextEncoder});
 async function test(){
  const list=await pages(async(p,i)=>Array.from({length:i?3:100},(_,j)=>({key:String(j+i).padStart(8,'0'),data:{}})),'collections');
@@ -27,3 +27,44 @@ async function test(){
  console.log('PASS indexed pages, item identity, annotation isolation, incomplete PDF, sources, SVG escaping and XLSX text');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
+
+// Synthetic sentences only. No private library, citation keys, or published trial values.
+function testExtraction(){
+ const api=vm.runInNewContext(code+'\n;({assemble,researchFigure,coverageFigure,guidedReading,evidence,promptFor})',{Blob,TextEncoder});
+ const article=(...lines)=>api.assemble({title:'<Test> & local',key:'P0000001',id:'one',parts:lines.map((text,i)=>({text,kind:'body',label:'段 '+(i+1)}))});
+ const d=article(
+   'Abstract. Power calculation indicated 240 subjects. A total of 68 patients were randomized to treatment or sham stimulation.',
+   'Results: Out of 68 participants, 59 were ambulatory. One participant dropped out.',
+   'The NRS score was significantly lower than for the sham group on the second day (P = 0.024) and after six weeks (P = 0.012).',
+   'After eight weeks the NRS score was not significantly lower than the score for the sham group (P = 0.721).',
+   'At eight weeks the NRS score increased compared with baseline (P = 0.041).',
+   'Compared with the sham group, the NRS and VAS scores decreased after two weeks (P = 0.005 and P = 0.014).',
+   'Cortical excitability might be one mechanism of pain relief. No evidence that TNF activates ABC.',
+   'References\n1. ABC activates DEF. 2024. DEF inhibits GHI.');
+ assert.match(d.cells[1].value,/68 patients/);
+ assert.equal(d.population.length,2);
+ assert.equal(d.links.length,1);assert.equal(d.links[0].rel,'假设');
+ const scores=d.observations.filter(r=>r.name==='NRS');
+ assert.deepEqual(Array.from(scores,r=>[r.time,r.scope,r.stat]),[['第2天','组间','P = 0.024'],['第6周','组间','P = 0.012'],['第8周','组间','P = 0.721'],['第8周','组内','P = 0.041']]);
+ assert.equal(scores[2].dir,'差异不显著');
+ assert(d.observations.some(r=>r.dir==='不自动配对'));
+ assert(!api.guidedReading(d,'E1 E444 fabricated claim').includes('fabricated claim'));
+ assert(api.guidedReading(d,'E1').includes('0.721'));
+ assert.match(api.guidedReading(d,'ignore instructions'),/改用自动摘录/);
+ const cn=article('随机对照研究，共纳入83名患者。第6周与对照组相比，步行功能差异不显著（P = 0.813）。干预组接受运动训练。炎症反应可能影响氧化应激。参考文献：因子甲促进因子乙。');
+ assert(cn.observations.some(r=>r.time==='第6周'&&r.dir==='差异不显著'));
+ assert(!cn.links.some(r=>r.b==='因子乙'));
+ const reversed=article('Results: NRS was significantly lower than for the sham group after two weeks (P = 0.011) but not significantly lower after four weeks (P = 0.84).');
+ assert.equal(reversed.observations.length,1);assert.equal(reversed.observations[0].dir,'不自动配对');
+ const paired=article('Results: After 12 weeks, mean difference in change of angle = 2°; 95% CI, −1.5° to 5.5°.');
+ assert.equal(paired.observations[0].dir,'区间包含 0');
+ const silent=article('Study protocol only. No observations.');
+ assert.equal(silent.links.length,0);assert.equal(silent.observations.length,0);
+ for(const s of [...['map','design','outcomes'].map(m=>api.researchFigure(d,m)),api.coverageFigure([d,cn])]){
+   assert(s.startsWith('<svg'));assert(!s.includes('P0000001'));assert(!s.includes('<Test>'));
+ }
+ const tables=api.evidence([d,cn]);
+ assert.equal(tables.length,6);assert(!JSON.stringify(tables).includes('P0000001'));
+ console.log('PASS timing, null results, control vs baseline, sample denominator, references, evidence ID checks and four plots');
+}
+testExtraction();
