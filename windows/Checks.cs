@@ -267,6 +267,15 @@ static class Checks
             await CheckImport(temp,pdf);
             var longBook=new Book(pdf,"","abc","hash",[new(1,new string('a',10000)+" code 5100")]);
             Assert(Library.Search([longBook],"5100").First().Text.Contains("5100"),"long material tail retrieval");
+            var prefs=new LibraryMode{Address="http://192.168.4.2/v1/chat/completions",RemoteModel="demo"};
+            Assert(!prefs.Allowed()&&!prefs.Mcp,"default offline");
+            prefs.Policy="lan";Assert(prefs.Allowed(),"private model server");
+            try{using var denied=prefs.Request("sample","test");throw new Exception("plaintext secret");}catch(InvalidDataException){}
+            prefs.Address="http://192.168.4.2"+"@outside.invalid/v1/chat/completions";Assert(!prefs.Allowed(),"ambiguous host");
+            prefs.Address="https://api.example.invalid/v1/chat/completions";Assert(!prefs.Allowed(),"public rejected for LAN");
+            prefs.Policy="cloud";using var preview=prefs.Request("sample","test");
+            Assert(preview.Headers.Authorization?.Scheme=="Bearer","HTTPS opt-in");
+            Assert(Asset.Select("q4",true,false).Length==2&&Asset.Select("q9",true,true).Length==2,"compact weight plus runtime");
             using var engine=new Engine();
             var exe=Directory.GetFiles("runtime","llama-server.exe",SearchOption.AllDirectories).Single();
             using var limit=new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -276,6 +285,12 @@ static class Checks
             await engine.Launch(Path.GetFullPath(exe),["-m",Path.GetFullPath("sample.gguf"),"-c","512","-np","1","-ngl","0","--reasoning","off","--image-min-tokens","1024"],limit.Token,Engine.Qwen);
             var qAnswer=await engine.Ask([new {role="user",content="Once upon a time"}],_=>{},limit.Token,22);
             Assert(engine.Active==Engine.Qwen && qAnswer.Length>0,"switch alias and stream through second local process using small fixture");
+            engine.InStudy=true;
+            Assert(!engine.ReleaseIdle(1,DateTime.UtcNow.AddMinutes(2)),"reading retained");
+            engine.InStudy=false;
+            Assert(engine.ReleaseIdle(1,DateTime.UtcNow.AddMinutes(2))&&!engine.Ready,"idle release");
+            await engine.Launch(Path.GetFullPath(exe),["-m",Path.GetFullPath("sample.gguf"),"-c","512","-np","1","-ngl","0","--reasoning","off"],limit.Token,Engine.Small);
+            Assert((await engine.Ask([new {role="user",content="Once upon a time"}],_=>{},limit.Token,22)).Length>0,"compact text process after idle");
             engine.Stop();Assert(!engine.Ready,"shutdown");
         }finally{if(Directory.Exists(temp))Directory.Delete(temp,true);}
     }

@@ -1,20 +1,38 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Glimmer"></p>
 <h1 align="center">Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 2.4.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 2.5.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.4.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.5.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
 
 > **更名说明**　桌面客户端已从 Muse Glimmer 更名为 Glimmer，图标不变。[旧版安装包](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.1)和演示仍使用旧名。已有模型、对话和知识库可以继续使用。Mac 用户升级后请核对 [MCP 程序路径](docs/mcp.md)。
 
-> **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
+> **下载前确认**　安装包不含模型。只整理资料、检索和浏览图谱时无需下载模型。文字问答可选 4B 或 9B。建议 32 GB 内存针对 27B 和 30B 大模型。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
 
-## 2.4.0　科研绘图工作室与文献关系网
+## 2.5.0　轻量运行、按库授权与全库图谱
+
+**按需运行**　打开侧栏「轻量与隐私」。只想查资料时选「无模型」，在知识库中直接检索。要边工作边问答，可选 Qwen3.5-4B 或 9B，再点「从文件夹安装」或「联网下载所选小模型」。先阅读 [4B 许可与模型卡](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) 和 [9B 许可与模型卡](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF)。离线安装请按 [下载清单](https://github.com/LiuyiLab/Glimmer/blob/main/docs/models.md) 准备原名权重与对应引擎压缩包。小模型只支持文字，不需要视觉组件。权重约 2.74 GB 和 5.68 GB，运行还需要额外内存。
+
+点「保存本库设置」，首次提问时才启动模型。空闲 1、5、15 或 30 分钟后释放，默认 5 分钟。也可点「立即释放模型」，权重仍留在磁盘。需要图片或视频时切回「自动」。小模型缺失时不会自动加载大模型。
+
+![轻量运行与每库隐私设置，示例库](macos/docs/images/privacy.png)
+
+**外发默认关闭**　每个库单独设置。主聊天和 AI 选读使用本机模型。只在确需外发时选择局域网或云端，填入兼容 Chat Completions 的完整地址（以 /v1/chat/completions 结尾）和模型名，保存后在下方「单次问答」输入问题。可从当前精读手动追加一段。遮盖功能仅处理部分号码和邮箱，发送前请逐字核对。每次发送都要确认，密钥只用于当次 HTTPS 请求。不会自动附带文件、聊天记录或全库检索结果。
+
+局域网仅支持私有 IPv4 地址或 127.0.0.1。HTTP 是明文，不允许携带密钥。云端仅支持 HTTPS 域名。服务方可能转发或保存文字，患者资料请保持「仅本机」。点「恢复仅本机」可撤回后续发送权限。MCP 文字共享还需在云端权限下单独勾选并逐次确认。更新后请断开再连接旧的 MCP 进程。
+
+**全库知识图谱**　打开侧栏「全库知识图谱」，在左侧或图上方查找文档。使用当前库已有题名、分类和首段最多 240 字生成候选关联。外圈节点可换中心，点线看依据，点中心打开精读。按页显示邻居，减少绘制开销。匹配仅供查找线索，不能证明互引或因果。
+
+在图下搜索另一份资料，点「建立双链」。切到「手工双链」可从任一端回访或解除。链接按库保存在本机，不修改原件。图谱使用当前知识库的已收录资料，Zotero 选读仍用「文献关系网」。
+
+![全库图谱与双向跳转，示例库](macos/docs/images/all-graph.png)
+
+## 科研绘图工作室与文献关系网
 
 Windows 需要 Microsoft Edge WebView2 运行时。
 
@@ -36,7 +54,7 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 **文献关系网**　勾选两篇以上并点「批量提取」，再点「文献关系网」。点节点进入精读，点连线查看两端的匹配依据，点段号跳回原文。「双向链接」可以往返关联文章。超过 9 篇时，用下拉框切换中心文献，按页查看邻居。工作区最多 100 篇。
 
 - 共同主题来自中英文关键词匹配，可能只在正文提及。橙色表示在参考文献区匹配了另一篇的 DOI，点线可核对方向。紫色表示 Zotero 已有关联或手工双链。双向浏览不表示论文互相引用。
-- 在图下选文献并点「建立双链」，可随时解除手工关联。关闭或切换工作区后不保留手工关联。点「导出双链网页」在本机浏览器离线跳转，包含当前筛选的题录与原句，最多导出 800 对关联。SVG 仅保存当前图形。
+- 在图下选文献并点「建立双链」，可随时解除手工关联。手工关联保存在本机，重新打开两篇即可查看。点「导出双链网页」在本机浏览器离线跳转，包含当前筛选的题录与原句，最多导出 800 对关联。SVG 仅保存当前图形。
 
 - **结局比较图** 将组内、组间和交互作用分开。遇到同一句里多个时间和指标难以配对的情况，显示待核提示。
 - **研究设计图** 展示研究设计、样本、干预、对照、随访和指标，并列出可定位的分析人数等补充原句。

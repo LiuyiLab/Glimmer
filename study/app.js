@@ -33,7 +33,7 @@ function results(){
  for(const d of visible.slice(0,limit)){
    const el=document.createElement('div');el.className='entry'+(d.id===active?.id?' active':'');
    el.innerHTML='<input type="checkbox" aria-label="勾选文献" '+(checked.has(d.id)?'checked':'')+'><button><span>'+esc(d.title)+'</span><small>'+esc([docs.has(d.id)?'已提取':'',d.year,d.authors||d.category].filter(Boolean).join(' · ')||'已收录')+'</small></button>';
-   el.querySelector('button').onclick=()=>run('正在读取文献…',async()=>{active=await read(d);tab='read';render();msg('自动摘录仅供核对。请核实研究对象、分母及统计口径。')});
+   el.querySelector('button').onclick=()=>run('正在读取文献…',async()=>{if(tab==='library'&&mode==='local'){centerId=d.id;pageNo=0;libraryGraph();msg('已切换中心文档');return}active=await read(d);tab='read';render();msg('自动摘录仅供核对。请核实研究对象、分母及统计口径。')});
    el.querySelector('input').onchange=e=>{
      if(e.target.checked&&checked.size>=50){e.target.checked=false;msg('每次最多选择 50 篇');return}
      if(e.target.checked)checked.add(d.id);else checked.delete(d.id);counts();
@@ -48,14 +48,14 @@ function counts(){
  $('batch').disabled=!checked.size;
 }
 function welcome(){
- $('work').innerHTML='<section class="card empty"><span class="tag">工作区不会写入原库</span><h2>从一篇文献开始</h2>'+
+ $('work').innerHTML='<section class="card empty"><span class="tag">只读原文 · 手工双链另存本机</span><h2>从一篇文献开始</h2>'+
  '<div class="step"><h3>01　选择来源</h3><p>从左侧打开已有资料，或启动 Zotero 并允许本机应用访问，再点「连接 Zotero」选分类。只读个人库，不复制 PDF。</p></div>'+
- '<div class="step"><h3>02　核对证据</h3><p>选文献后按原文摘录研究设计、人群、干预、对照和结局。段号可回查。已连接本地模型时，还可以对选段做 AI 精读。</p></div>'+
+ '<div class="step"><h3>02　核对证据</h3><p>选文献后按原文摘录研究设计、人群、干预、对照和结局。段号可回查。已配置本地模型时，还可以对选段做 AI 精读。</p></div>'+
  '<div class="step"><h3>03　科研绘图工作室与文献关系网</h3><p>批量提取后点文献关系网，点击连线核对两端的出处。绘图工作室可自动选取医学插图，绘制图形摘要和技术路线。可手动补充路径，导出 SVG 矢量图或 PNG 图片。没有支持的因果证据时，请选「关联」。</p></div>'+
  '<p class="warn">切换来源或分类、刷新列表会清空当前工作区。导出包含题名和原文，请保存到私有位置。</p></section>';
 }
 function reset(){
- docs.clear();relationType="all";selectedEdge=-1;graphPage=0;checked.clear();list=[];active=null;$('filter').value='';limit=80;tab='read';render();
+ directory=null;centerId='';pageNo=0;graphFilter='all';docs.clear();relationType="all";selectedEdge=-1;graphPage=0;checked.clear();list=[];active=null;$('filter').value='';limit=80;tab='read';render();
 }
 let lastCollection='';
 function change(next,refresh=false){
@@ -72,7 +72,7 @@ function change(next,refresh=false){
    mode=next;reset();
    $('local').classList.toggle('on',mode==='local');$('zot').classList.toggle('on',mode==='zot');
    $('collection').hidden=next==='local';
-   if(mode==='local'){list=await nativeRequest('list');lastCollection=''}
+   if(mode==='local'){list=await nativeRequest('list');lastCollection='';const prefs=await nativeRequest('modes');if(Array.isArray(prefs?.links))config=prefs;scopeTagLabel();if(['library','modes'].includes(initial)){tab=initial;initial='';render()}}
    else if(refresh){
      const el=$('collection');el.replaceChildren(new Option('选择分类后读取题录',''));
      lastCollection='';
@@ -116,11 +116,11 @@ $('batch').onclick=()=>run('正在提取…',async()=>{
  }
  tab='table';render();msg('工作区 '+docs.size+' 篇，按条目或 DOI 去重 · 读取失败 '+failed+' 篇。请核实每篇来源。')
 });
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;selectedEdge=-1;graphPage=0;render()});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(working)return;tab=b.dataset.tab;if(tab==='library'){centerId=active?.id||centerId;pageNo=0;}selectedEdge=-1;graphPage=0;render()});
 function render(){
  results();$('work').scrollTop=0;
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
- if(!active){welcome();return}
+ if(tab==='modes'){modePanel();return} if(tab==='library'){libraryGraph();return} if(!active){welcome();return}
  const d=active;
  $('work').innerHTML='<section class="card"><div class="row split"><span class="tag">'+(d.key?'Zotero':'本机知识库')+' · '+d.parts.length+' 段</span>'+(d.key?'<button id="jump" class="tiny">在 Zotero 中定位</button>':'')+'</div><h2>'+esc(d.title)+'</h2><small>'+esc([d.authors,d.journal,d.year,d.doi,d.tags].filter(Boolean).join('  /  '))+'</small><p class="warn">'+esc(d.issues?.join(' · '))+'</p></section><div id="content"></div>';
  if(d.key)$('jump').onclick=()=>jump(d.key,0,false);

@@ -1,8 +1,8 @@
 ﻿[Setup]
 AppId=MuseGlimmer.Windows
 AppName=Glimmer
-AppVersion=2.4.0
-AppVerName=Glimmer 2.4.0
+AppVersion=2.5.0
+AppVerName=Glimmer 2.5.0
 AppPublisher=Glimmer Contributors
 AppPublisherURL=https://github.com/LiuyiLab/Glimmer
 DefaultDirName={localappdata}\Programs\Glimmer
@@ -15,7 +15,7 @@ MinVersion=10.0.19041
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=out\release
-OutputBaseFilename=Glimmer-2.4.0-Windows-x64-Setup
+OutputBaseFilename=Glimmer-2.5.0-Windows-x64-Setup
 SetupIconFile=app.ico
 UninstallDisplayIcon={app}\MuseGlimmer.exe
 Compression=lzma2/fast

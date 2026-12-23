@@ -12,7 +12,7 @@ header{letter-spacing:2px;color:#4458c8;font-size:13px;font-weight:bold}h1,h2{li
 h2{margin-top:48px;padding-top:25px;border-top:1px solid #dbe2f0;font-size:22px}
 img{width:100%;display:block;border-radius:13px;box-shadow:0 8px 22px #1d346313;margin:18px 0}
 a{color:#394fcc}b{color:#1d388b}
-</style><header>WINDOWS  /  2.4.0　 ·　 离线图文指南</header>''']
+</style><header>WINDOWS  /  2.5.0　 ·　 离线图文指南</header>''']
 section=0
 for line in source.splitlines():
     if not line:continue
@@ -32,6 +32,6 @@ for line in source.splitlines():
         html.append('<nav>'+''.join(f'<a href="#step{i}">{name}</a>' for i,name in enumerate(links,1))+'</nav>')
 assert section==len(links)
 html.append('<footer><a href="https://github.com/LiuyiLab/Glimmer">项目首页 ↗</a></footer>')
-assert sum(v.startswith('<img') for v in html)==8
+assert sum(v.startswith('<img') for v in html)==10
 Path('out/package').mkdir(parents=True,exist_ok=True)
 Path('out/package/Guide.html').write_text('\n'.join(html)+'\n</html>',encoding='utf-8')

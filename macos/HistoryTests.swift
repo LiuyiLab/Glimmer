@@ -10,6 +10,26 @@ import PDFKit
     print("PASS Zotero local read boundaries")
     let p=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer {try? FileManager.default.removeItem(at:p)}
+    let privacyDir=p.appendingPathComponent("modes")
+    var policy=LibraryMode.read(privacyDir)
+    precondition(policy.policy=="local" && !policy.mcp && policy.idle==5)
+    let lan="http://192.168.5.3:8000/v1/chat/completions"
+    let remote="https://api.example.invalid/v1/chat/completions"
+    precondition(LibraryMode.allowed("cloud",remote,"demo") != nil)
+    precondition(LibraryMode.allowed("lan",lan,"demo") != nil)
+    for invalid in [remote,"http://192.168.2.8"+"@evil.invalid/v1/chat/completions","http://192.168.2.300/v1/chat/completions",lan+"?file=1",lan+"/..","http://172.32.1.1/v1/chat/completions"]{
+        precondition(LibraryMode.allowed("lan",invalid,"demo")==nil)
+    }
+    policy.address=lan;policy.remoteModel="demo"
+    precondition((try? policy.request("x",""))==nil)
+    policy.policy="lan"
+    precondition((try? policy.request("x","secret"))==nil)
+    let req=try policy.request("synthetic","")
+    precondition(req.httpMethod=="POST" && req.value(forHTTPHeaderField:"Authorization")==nil)
+    try policy.write(privacyDir)
+    precondition(LibraryMode.read(privacyDir).policy=="lan" && LibraryMode.read(p).policy=="local")
+    for m in [LocalModel.q4,.q9] {precondition(m.arguments.contains("--offline") && !m.arguments.contains("--mmproj") && m.arguments.contains(m.light!.name))}
+    print("PASS default offline, private address validation, no cleartext credential, library isolation and compact model plans")
     precondition(LocalModel.prefer("查日期",visual:false,review:false) == .qwen)
     precondition(LocalModel.prefer("精读文献",visual:false,review:false) == .muse)
     precondition(LocalModel.prefer("描述",visual:true,review:false) == .muse)

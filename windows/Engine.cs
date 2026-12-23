@@ -18,7 +18,7 @@ record Asset(string Kind, string Name, long Bytes, string Digest, string Url)
         }).ToArray();
     }
     public static Asset[] Select(string group,bool fast,bool gpu) => All.Where(a =>
-        (group is "gguf" or "qwen") ? (a.Kind==group && (fast || !a.Name.StartsWith("dflash-"))) ||
+        (group is "gguf" or "qwen" or "q4" or "q9") ? (a.Kind==group && (fast || !a.Name.StartsWith("dflash-"))) ||
         a.Kind==(gpu?"vulkan":"cpu") : a.Kind==group).OrderBy(x=>x.Kind is "cpu" or "vulkan").ToArray();
     public string Target(string folder) => Path.Combine(Kind switch {
         "cpu" or "vulkan" => Path.Combine(Store.Home,"engine"),
@@ -122,9 +122,21 @@ sealed class Engine : IDisposable
         visual || review || Regex.IsMatch(question,"精读|看图|图片|图表|扫描|影像|逐页|文献|论文|研究方法|样本量|临床试验|系统评价|循证|交叉核对|跨文档|全文") ? Model : Qwen;
     public static string Choose(string requested,bool muse,bool qwen)=>
         requested==Qwen && !qwen && muse ? Model:requested==Model && !muse && qwen ? Qwen:requested;
+    public const string Small="Qwen3.5-4B", Medium="Qwen3.5-9B";
+    public static string CompactName(string key)=>key=="q4"?Small:Medium;
+    DateTime lastUse=DateTime.UtcNow;
+    public bool InStudy {get;set;}
+    public void Touch()=>lastUse=DateTime.UtcNow;
+    public bool ReleaseIdle(int minutes,DateTime now){
+        if(!Ready||InStudy||now-lastUse<TimeSpan.FromMinutes(minutes))return false;
+        Stop();return true;
+    }
     public Task Route(Store db,string desired,Action<string> status,CancellationToken ct){
         ct.ThrowIfCancellationRequested();
         var selected=Choose(desired,Installed("gguf",db.Folder,db.Fast,db.Gpu),Installed("qwen",db.Folder,false,db.Gpu));
+        var preference=LibraryMode.Load(db.ActiveId);
+        if(preference.Choice=="off")throw new IOException("本库为无模型模式。请在轻量与隐私选择模型。");
+        if(preference.Compact)selected=CompactName(preference.Choice);
         if(Ready && Active==selected)return Task.CompletedTask;
         return Start(db.Folder,db.Fast,db.Gpu,status,ct,selected);
     }
@@ -149,8 +161,8 @@ sealed class Engine : IDisposable
     {
         Stop();
         Active=selected;
-        if(Active==Qwen)fast=false;
-        var assets=Asset.Select(Active==Qwen?"qwen":"gguf",fast,gpu);
+        if(Active!=Model)fast=false;
+        var assets=Asset.Select(Active switch {Small=>"q4",Medium=>"q9",Qwen=>"qwen",_=>"gguf"},fast,gpu);
         foreach(var a in assets){
             status("核验文件 · "+a.Name);
             if(!File.Exists(a.Target(folder)) || !await a.Valid(a.Target(folder),ct))
@@ -161,9 +173,9 @@ sealed class Engine : IDisposable
         session=dir;
         ZipFile.ExtractToDirectory(zip,dir);
         string exe=Directory.EnumerateFiles(dir,"llama-server.exe",SearchOption.AllDirectories).Single();
-        var args=new List<string>{"-m",assets[0].Target(folder),"--mmproj",assets[1].Target(folder),"--image-max-tokens","4096","-ngl",gpu?"999":"0","-c","8192","-np","1"};
+        var args=Active is Small or Medium ? new List<string>{"-m",assets[0].Target(folder),"-ngl",gpu?"999":"0","-c","8192","-np","1","--reasoning","off"}:new List<string>{"-m",assets[0].Target(folder),"--mmproj",assets[1].Target(folder),"--image-max-tokens","4096","-ngl",gpu?"999":"0","-c","8192","-np","1"};
         if(Active==Qwen) args.AddRange(["--reasoning","off","--image-min-tokens","1024"]);
-        else args.AddRange(["--chat-template-kwargs","{\"reasoning_effort\":\"low\"}"]);
+        else if(Active==Model) args.AddRange(["--chat-template-kwargs","{\"reasoning_effort\":\"low\"}"]);
         if(fast) args.AddRange(["--model-draft",assets[2].Target(folder),"--spec-type","draft-dflash","--spec-draft-n-max","15","-ngld",gpu?"999":"0"]);
         status("正在加载 "+Active+"…");
         await Launch(exe,args,ct,selected);
@@ -192,7 +204,7 @@ sealed class Engine : IDisposable
                     using var resp=await http.GetAsync(host+"/health",ct);
                     if(resp.IsSuccessStatusCode){
                         var models=await http.GetStringAsync(host+"/v1/models",ct);
-                        if(models.Contains(Active)){ready=true;return;}
+                        if(models.Contains(Active)){ready=true;Touch();return;}
                     }
                 }catch(HttpRequestException){}
                 await Task.Delay(500,ct);
@@ -204,7 +216,7 @@ sealed class Engine : IDisposable
     public async Task<string> Ask(IEnumerable<object> messages,Action<string> delta,CancellationToken ct,int budget=1800)
     {
         if(!Ready) throw new InvalidOperationException("请先连接模型。");
-        var json=JsonSerializer.Serialize(new {model=Active,messages,stream=true,temperature=0.25,max_tokens=budget,chat_template_kwargs=Active==Qwen ? (object)new {enable_thinking=false}:new {reasoning_effort="low"}});
+        var json=JsonSerializer.Serialize(new {model=Active,messages,stream=true,temperature=0.25,max_tokens=budget,chat_template_kwargs=Active!=Model ? (object)new {enable_thinking=false}:new {reasoning_effort="low"}});
         using var req=new HttpRequestMessage(HttpMethod.Post,host+"/v1/chat/completions"){Content=new StringContent(json,Encoding.UTF8,"application/json")};
         using var res=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
         if(!res.IsSuccessStatusCode) throw new IOException($"本机引擎返回 {(int)res.StatusCode}，请缩短对话或减少图片后重试。");
@@ -222,6 +234,6 @@ sealed class Engine : IDisposable
             }
         }
         if(answer.Length==0) throw new IOException("模型没有返回正文，请重试。");
-        return answer.ToString();
+        Touch();return answer.ToString();
     }
 }

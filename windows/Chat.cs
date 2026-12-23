@@ -166,7 +166,9 @@ public partial class Shell
                 if(Prompt.Text.Trim()==original)Prompt.Clear();
                 Detach(s,e);UpdateHistory();db.Save();RenderChat();return;
             }
-            if(!Supported)throw new IOException(Advice.Text);
+            var preference=LibraryMode.Load(db.ActiveId);
+            if(preference.Compact && visual)throw new IOException("小模型仅支持文字，图片和视频请切回自动模式。");
+            if(preference.Compact?!CpuSupported:!Supported)throw new IOException(Advice.Text);
             var desired=Engine.Prefer(original,visual,plan.Review || original.Length>2600);
             if(question.Length>2600){
                 await engine.Route(db,desired,Note,ct);

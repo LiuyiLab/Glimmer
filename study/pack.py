@@ -3,7 +3,7 @@ import sys
 base=Path(__file__).parent
 def render():
     html=(base/'study.html').read_text(encoding='utf8')
-    for stem in ['core','research','figures','atlas','network','studio','workspace','app']:
+    for stem in ['core','research','figures','atlas','network','studio','workspace','library','app']:
         text=(base/(stem+'.js')).read_text(encoding='utf8')
         assert '</script' not in text.lower()
         html=html.replace('/*'+stem.upper()+'*/',text)

@@ -1,6 +1,8 @@
-# Glimmer 2.4.0 安装与排障手册
+# Glimmer 2.5.0 安装与排障手册
 
-[返回项目首页](../README.md) · [下载 v2.4.0](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.4.0)
+只整理资料、检索和浏览图谱时无需下载模型。文字问答可选 4B 或 9B。建议 32 GB 内存针对 27B 和 30B 大模型。打开「轻量与隐私」设置本库的模型、空闲释放时间和外发权限，默认仅本机。点「全库知识图谱」查看相邻文档或建立双链。
+
+[返回项目首页](../README.md) · [下载 v2.5.0](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.5.0)
 
 ## 下载和校验
 

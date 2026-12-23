@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const code=['core','research','figures','atlas','network','studio'].map(n=>fs.readFileSync('study/'+n+'.js','utf8')).join('\n');
+const code=['core','research','figures','atlas','network','studio','library'].map(n=>fs.readFileSync('study/'+n+'.js','utf8')).join('\n');
 const {assemble,readZot,zotMeta,pages,workbook,mechanism,evidence,identity,promptFor}=vm.runInNewContext(code+'\n;({assemble,readZot,zotMeta,pages,workbook,mechanism,evidence,identity,promptFor})',{Blob,TextEncoder});
 async function test(){
  const list=await pages(async(p,i)=>Array.from({length:i?3:100},(_,j)=>({key:String(j+i).padStart(8,'0'),data:{}})),'collections');
@@ -110,3 +110,16 @@ function testStudio(){
  console.log('PASS atlas, plates, 100-paper pagination, DOI direction, shared topics, reciprocal links, empty records and private note exclusion');
 }
 testStudio();
+
+{
+ const {directoryIndex}=vm.runInNewContext(code+'\n;({directoryIndex})',{Blob,TextEncoder});
+ const rows=Array.from({length:7200},(_,i)=>({id:String(i),title:'样例 '+i,category:'分组'+(i%12),sample:i<2?'脊髓损伤':''}));
+ const lib=directoryIndex(rows),pairs=[['0','7199'],['0','missing']];
+ assert.equal(lib.byId.size,7200);
+ assert.equal(lib.adjacent('0',pairs,'all')[0].doc.id,'7199');
+ assert.equal(lib.adjacent('7199',pairs,'manual')[0].doc.id,'0');
+ assert.equal(lib.adjacent('0',pairs,'manual').length,1);
+ assert.equal(lib.adjacent('0',[],'manual').length,0);
+ assert.equal(lib.adjacent('0',pairs,'topic')[0].doc.id,'1');
+ console.log('Whole library: 7200, reversible links, indexed topics, missing IDs OK');
+}

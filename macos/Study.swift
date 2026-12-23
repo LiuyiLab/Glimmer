@@ -36,6 +36,7 @@ final class StudyLoopback:NSObject,URLSessionTaskDelegate {
 
 struct StudyPanel:View {
     let engine:Engine
+    var initialTab="read"
     @Environment(\.dismiss) var dismiss
     var body:some View{
         VStack(spacing:0){
@@ -46,13 +47,14 @@ struct StudyPanel:View {
                 Button("完成"){dismiss()}
             }.padding(12)
             Divider()
-            StudyView(engine:engine)
+            StudyView(engine:engine,initialTab:initialTab)
         }.frame(minWidth:850,idealWidth:1080,maxWidth:1280,minHeight:520,idealHeight:720,maxHeight:880)
         .interactiveDismissDisabled()
     }
 }
 struct StudyView:NSViewRepresentable {
     let engine:Engine
+    var initialTab="read"
     func makeCoordinator()->Bridge{Bridge(engine)}
     func makeNSView(context:Context)->WKWebView{
         let c=WKWebViewConfiguration()
@@ -61,7 +63,7 @@ struct StudyView:NSViewRepresentable {
         let v=WKWebView(frame:.zero,configuration:c)
         v.navigationDelegate=context.coordinator
         let html=Bundle.main.url(forResource:"Study",withExtension:"html").flatMap{try? String(contentsOf:$0,encoding:.utf8)}
-        v.loadHTMLString(html ?? "文献工作区未安装，请重新安装应用。",baseURL:nil)
+        v.loadHTMLString((html ?? "文献工作区未安装，请重新安装应用。").replacingOccurrences(of:"__INITIAL_TAB__",with:initialTab),baseURL:nil)
         return v
     }
     func updateNSView(_ v:WKWebView,context:Context){}
@@ -93,8 +95,9 @@ struct StudyView:NSViewRepresentable {
             guard !ended,scope==engine.libraries.selected else{throw Problem("已切换知识库，请重新打开工作区。")}
             let key=b["key"] as? String ?? ""
             switch b["op"] as? String{
+            case "modes","preferences","release","remote","pair","compact":return try await modeAction(b["op"] as! String,b)
             case "list":
-                return engine.books.map{["id":$0.id.uuidString,"title":($0.title as NSString).lastPathComponent,"category":engine.categories.name($0)]}
+                return engine.books.map{["id":$0.id.uuidString,"title":($0.title as NSString).lastPathComponent,"category":engine.categories.name($0),"sample":String(($0.parts.first?.text ?? "").prefix(240))]}
             case "read":
                 guard let id=UUID(uuidString:key),let doc=engine.books.first(where:{$0.id==id}) else{throw Problem("来源已变动，请刷新。")}
                 return doc.parts.map{["text":$0.text,"label":$0.label,"kind":"body"]}

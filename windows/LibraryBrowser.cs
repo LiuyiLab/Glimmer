@@ -54,7 +54,7 @@ public partial class Shell {
             var state=new Store{Roots=value.Roots,Excluded=value.Excluded,Confirmed=value.Confirmed};
             await Task.Run(()=>next.Restore(state),ct);
             ct.ThrowIfCancellationRequested();
-            db.Choose(value);
+            engine.Stop();db.Choose(value);
             lib=next;reviewSnapshot=[];displayedBooks=[];queue=[];ReviewCategory.Text="";AllView.IsChecked=true;
             QuickFind.Clear();Mode.SelectedIndex=0;Scope.SelectedIndex=0;
             if(current.Lines.Count!=0||current.Draft.Length!=0){current=new();db.Chats.Insert(0,current);}

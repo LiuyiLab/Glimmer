@@ -1,4 +1,4 @@
-// All UI state, including manually paired articles, lives only in the study window.
+// Manual links are kept separately from the ephemeral evidence workspace.
 let relationType='all',graphPage=0,selectedEdge=-1;
 function inspectPaper(d,pos=-1){
  active=d;graphPage=0;selectedEdge=-1;
@@ -13,6 +13,11 @@ function backlinks(d){
    return '<button class="tiny" data-back="'+j+'" title="'+esc(papers[j].title)+'">'+refNo(j)+' · '+esc(clip(papers[j].title,32))+'　'+esc(r.why[0].label)+'</button>';
  }).join('')+'</div>';
  $('content').prepend(section);
+ if(!d.key){
+   const go=document.createElement('button');go.className='tiny';go.textContent='查看全库关联';
+   go.onclick=()=>{centerId=d.id;pageNo=0;graphFilter='all';tab='library';render()};
+   section.querySelector('.row').append(go);
+ }
  $('toGraph').onclick=()=>{tab='network';relationType='all';graphPage=0;selectedEdge=-1;render()};
  section.querySelectorAll('[data-back]').forEach(el=>el.onclick=()=>inspectPaper(papers[+el.dataset.back]));
 }
@@ -34,7 +39,7 @@ function showNetwork(d){
    const j=l.i===center?l.j:l.i;
    return '<button data-pair="'+links.indexOf(l)+'">'+refNo(j)+'　'+esc(clip(papers[j].title,52))+' · '+esc(l.why[0].label)+'</button>';
  }).join('')+'</div></details>'+
- '<div class="row"><select class="grow" aria-label="手工关联文献" id="linkTarget">'+papers.map((p,i)=>i===center?'':'<option value="'+i+'">'+refNo(i)+' · '+esc(p.title)+'</option>').join('')+'</select><button id="pairToggle">建立双链</button></div><small>仅本窗口内生效，切换来源或关闭后清空。双链网页包含原文片段与题录，请在私有目录保存。SVG 为静态快照，只显示当前图中的节点。文献超过 9 篇时按中心文献分页浏览。</small></section>';
+ '<div class="row"><select class="grow" aria-label="手工关联文献" id="linkTarget">'+papers.map((p,i)=>i===center?'':'<option value="'+i+'">'+refNo(i)+' · '+esc(p.title)+'</option>').join('')+'</select><button id="pairToggle">建立双链</button></div><small>手工双链保存在本机当前库，重新选读两篇即可查看。双链网页包含原文片段与题录，请在私有目录保存。SVG 为静态快照，只显示当前图中的节点。文献超过 9 篇时按中心文献分页浏览。</small></section>';
  $('pick').onchange=()=>{active=papers[+$('pick').value];graphPage=0;selectedEdge=-1;render()};
  $('openCenter').onclick=()=>inspectPaper(d);
  $('relation').value=relationType;
@@ -54,9 +59,9 @@ function showNetwork(d){
  $('netSVG').onclick=()=>save('svg',new Blob([svg],{type:'image/svg+xml'}));
  const target=()=>papers[+$('linkTarget').value];
  $('pairToggle').disabled=papers.length<2;
- $('linkTarget').onchange=()=>{$('pairToggle').textContent=manual.get(d)?.has(target())?'解除手工双链':'建立双链'};
+ $('linkTarget').onchange=()=>{$('pairToggle').textContent=related(d,target())?'解除手工双链':'建立双链'};
  $('linkTarget').onchange();
- $('pairToggle').onclick=()=>{toggleConnection(d,target());relationType='all';graphPage=0;selectedEdge=-1;showNetwork(d)};
+ $('pairToggle').onclick=()=>run('正在保存…',async()=>{await persistPair(d,target());relationType='all';graphPage=0;selectedEdge=-1;showNetwork(d)});
  function reveal(k,jump=true){
    const edge=links[k];if(!edge)return;
    selectedEdge=k;

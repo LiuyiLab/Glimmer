@@ -18,7 +18,7 @@ enum GlimmerMCP {
         case "initialize":
             ready=true
             let v=params["protocolVersion"] as? String ?? ""
-            return send(["protocolVersion":versions.contains(v) ? v:versions[0],"capabilities":["tools":Object()],"serverInfo":["name":"glimmer","version":"2.4.0"]])
+            return send(["protocolVersion":versions.contains(v) ? v:versions[0],"capabilities":["tools":Object()],"serverInfo":["name":"glimmer","version":"2.5.0"]])
         case "ping":return send([:])
         case "tools/list" where ready:
             let schema:Object=["type":"object","properties":["query":["type":"string","minLength":2,"maxLength":80] as Object],"required":["query"],"additionalProperties":false]
@@ -94,7 +94,13 @@ enum GlimmerMCP {
         scroll.hasVerticalScroller=true;scroll.documentView=view
         preview.accessoryView=scroll
         preview.addButton(withTitle:"关闭，不共享")
-        if rows?.isEmpty==false {preview.addButton(withTitle:"核对选中文字…")}
+        func sharing()->Bool{
+            guard let active=try? LibraryCatalog.load(base),active.selected==catalog.selected else{return false}
+            let opts=LibraryMode.read(active.dir(base))
+            return opts.policy=="cloud" && opts.mcp
+        }
+        if !sharing(){preview.informativeText="本库未开放 MCP 共享，只能在本机查看。"}
+        if sharing() && rows?.isEmpty==false {preview.addButton(withTitle:"核对选中文字…")}
         guard preview.runModal() == .alertSecondButtonReturn else{return nil}
         let selected=view.selectedRange()
         guard selected.length>0,selected.length<=720 else{return nil}
@@ -108,7 +114,7 @@ enum GlimmerMCP {
         confirm.accessoryView=edit
         confirm.addButton(withTitle:"取消")
         confirm.addButton(withTitle:"发送这段文字")
-        return confirm.runModal() == .alertSecondButtonReturn ? edit.string:nil
+        return confirm.runModal() == .alertSecondButtonReturn && sharing() ? edit.string:nil
     }
     @MainActor static func serve() {
         _=NSApplication.shared

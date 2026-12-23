@@ -62,7 +62,7 @@ function network(papers,filter='all'){
    if(cited(x,b))add('cite',refNo(i)+' → '+refNo(j)+' · 参考文献 DOI',cited(x,b),meta,1);
    if(cited(y,a))add('cite',refNo(j)+' → '+refNo(i)+' · 参考文献 DOI',meta,cited(y,a),-1);
    if((b.key&&a.related?.includes(b.key))||(a.key&&b.related?.includes(a.key)))add('related','Zotero 关联',meta,meta);
-   if(manual.get(a)?.has(b))add('related','手工双链',meta,meta);
+   if(manual.get(a)?.has(b)||(typeof related==='function'&&related(a,b)))add('related','手工双链',meta,meta);
    for(const [label,row] of x.terms)if(y.terms.has(label))add('topic',label,row,y.terms.get(label));
    if(why.length)links.push({i,j,why:why.sort((a,b)=>rank(a)-rank(b))});
  }

@@ -497,6 +497,7 @@ struct LibraryCatalog: Codable {
     }.value
     try Task.checkCancellation()
     guard !syncing,!busy else{throw Problem("请等待当前操作完成。")}
+    try releaseModel()
     try JSONEncoder().encode(next).write(to:LibraryCatalog.file(archive.dir),options:.atomic)
     indexTask?.cancel()
     libraries=next

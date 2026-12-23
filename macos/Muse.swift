@@ -268,16 +268,41 @@ struct Archive {
         }catch{saveError="未能移至废纸篓。"+error.localizedDescription}
     }
     private var process:Process?
+    private var activity=Date()
+    private var idleTask:Task<Void,Never>?
+    private var studyActive=false
+    func releaseModel()throws{
+        guard !busy,!loading,!studyActive else{throw Problem("模型正在处理任务，请稍候。")}
+        if let p=process,p.isRunning {p.terminate()}
+        idleTask?.cancel();idleTask=nil;ready=false;external=false;state="按需加载 · 已释放"
+    }
+    func idleCheck(_ now:Date=Date()){
+        guard !loading,!busy,!studyActive,ready,!external else{return}
+        if now.timeIntervalSince(activity)>=Double(LibraryMode.read(libraryDir).idle)*60 {try? releaseModel()}
+    }
+    func usedModel(){
+        activity=Date()
+        guard idleTask==nil else{return}
+        idleTask=Task{ [weak self] in
+            while !Task.isCancelled {
+                do {try await Task.sleep(nanoseconds:10_000_000_000)}catch{return}
+                self?.idleCheck()
+            }
+        }
+    }
     private(set) var activeModel=LocalModel.muse
     private var task:Task<Void,Never>?
     private var generation=UUID()
     private var loading=false
-    private let session:URLSession = {
+    private let localKey=UUID().uuidString
+    private lazy var session:URLSession = {
+        let localKey=self.localKey
         let c=URLSessionConfiguration.ephemeral
         c.connectionProxyDictionary=[:]
+        c.httpAdditionalHeaders=["Authorization":"Bearer "+localKey]
         c.timeoutIntervalForRequest=180
         c.timeoutIntervalForResource=1200
-        return URLSession(configuration:c)
+        return URLSession(configuration:c,delegate:StudyLoopback.shared,delegateQueue:nil)
     }()
     func check() async throws -> Bool {
         let u=URLRequest(url:URL(string:endpoint+"/v1/models")!,timeoutInterval:3)
@@ -288,11 +313,13 @@ struct Archive {
         return true
     }
     func connect(_ target:LocalModel = .muse) async {
-        guard !loading else{return}
-        loading=true;defer{loading=false}
+        guard !loading,!studyActive else{return}
+        let preference=LibraryMode.read(libraryDir).choice
+        guard preference != "off", preference=="auto" || target.rawValue==preference else{warning="请先在轻量与隐私切换当前库的模型选择。";return}
+        loading=true;defer{loading=false;if ready{usedModel()}}
         warning="";ready=false;state="正在连接"
         do {
-            if activeModel != target,let old=process,old.isRunning {
+            if activeModel != target || idleTask==nil,let old=process,old.isRunning {
                 state="正在释放 "+activeModel.label
                 old.terminate()
                 for _ in 0..<300 where old.isRunning {try await Task.sleep(nanoseconds:100_000_000)}
@@ -302,7 +329,7 @@ struct Archive {
             activeModel=target
             do {
                 if try await check() {
-                    external=process?.isRunning != true;ready=true;state=target.label+(external ? " · 外部服务":" · 就绪");return
+                    guard process?.isRunning==true else{throw Problem("端口正在使用。不会将内容交给其他服务。")};external=false;ready=true;state=target.label+" · 就绪";return
                 }
                 guard process?.isRunning==true else {throw Problem("已有服务正在使用本机端口，未接管该服务。")}
             } catch let e as URLError where e.code == .cannotConnectToHost {
@@ -312,7 +339,7 @@ struct Archive {
                     let p=Process()
                     p.currentDirectoryURL=target.root
                     p.executableURL=target.runtime.appendingPathComponent("llama-b13526/llama-server")
-                    p.arguments=target.arguments
+                    p.arguments=target.arguments+["--api-key",localKey]
                     p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice;p.standardInput=FileHandle.nullDevice
                     try p.run();process=p
                 }
@@ -333,7 +360,10 @@ struct Archive {
     }
     func route(_ desired:LocalModel) async throws {
         try Task.checkCancellation()
-        let selected=external && ready ? activeModel:desired.installedChoice
+        let mode=LibraryMode.read(libraryDir)
+        guard mode.choice != "off" else{throw Problem("本库为无模型模式。请打开「轻量与隐私」选择本地模型。")}
+        let selected=LocalModel(rawValue:mode.choice) ?? desired.installedChoice
+        if selected.light != nil && !selected.available{throw Problem("请先在轻量与隐私中安装所选小模型。未改用大模型。")}
         progress="正在准备 "+selected.label
         await connect(selected)
         try Task.checkCancellation()
@@ -341,18 +371,20 @@ struct Archive {
     }
     func studyAnswer(_ prompt:String) async throws -> String {
         guard !busy,!loading else {throw Problem("模型正忙，请稍后再试。")}
-        guard ready,!external,process?.isRunning==true else{throw Problem("请先在模型向导连接由 Glimmer 启动的本机模型，再使用 AI 精读。")}
+        try await route(.muse)
+        guard ready,!external,process?.isRunning==true else{throw Problem("本机模型不可用。")}
+        studyActive=true;defer{studyActive=false;usedModel()}
         let body:[String:Any]=["model":activeModel.alias,"messages":[["role":"user","content":prompt]],"temperature":0.1,"stream":false,"max_tokens":1400,"chat_template_kwargs":activeModel.options]
         var request=URLRequest(url:URL(string:endpoint+"/v1/chat/completions")!)
         request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
         request.httpBody=try JSONSerialization.data(withJSONObject:body)
-        let (data,response)=try await StudyLoopback.session.data(for:request)
+        let (data,response)=try await session.data(for:request)
         guard (response as? HTTPURLResponse)?.statusCode==200,let obj=try JSONSerialization.jsonObject(with:data) as? [String:Any],
           let choices=obj["choices"] as? [[String:Any]],let answer=choices.first?["message"] as? [String:Any],
           let text=answer["content"] as? String,!text.isEmpty else{throw Problem("本机模型未完成解读。请检查上下文和内存。")}
         return text
     }
-    func shutdown(){indexTask?.cancel();syncTask?.cancel();syncTask=nil;flush();task?.cancel();if let p=process,p.isRunning{p.terminate()}}
+    func shutdown(){idleTask?.cancel();indexTask?.cancel();syncTask?.cancel();syncTask=nil;flush();task?.cancel();if let p=process,p.isRunning{p.terminate()}}
     func stop(){
         task?.cancel();generation=UUID();busy=false;progress=""
         if lines.last?.user==false && lines.last?.text=="" {lines.removeLast()};flush()
@@ -452,7 +484,7 @@ struct Archive {
         let photo=picture
         task=Task {
             guard key==generation else{return}
-            defer{if key==generation{busy=false;progress="";flush()}}
+            defer{if ready{usedModel()};if key==generation{busy=false;progress="";flush()}}
             var submitted=false
             do {
                 var context="",label=""
@@ -460,6 +492,7 @@ struct Archive {
                 var refs=[Reference]()
                 let calc=photo==nil && Compute.schedule(originalQuestion)
                 let arithmetic=photo==nil && doc==nil ? Compute.numbers(originalQuestion):nil
+                if photo != nil && ["q4","q9"].contains(LibraryMode.read(libraryDir).choice){throw Problem("小模型仅支持文字。图片或视频请先切换至自动模式。")}
                 let desired=LocalModel.prefer(question,visual:photo != nil || (lines.dropLast().last?.photo != nil && !all && doc==nil),review:whole || search.review || doc?.parts.first?.label.contains("OCR")==true)
                 var direct=arithmetic
                 if let name=Compute.column(originalQuestion),photo==nil {
@@ -586,7 +619,7 @@ struct Archive {
                             left-=item.text.utf8.count+64
                             if left<0 {break}
                             if item.photo != nil {
-                                if messages.count==1 && question.utf8.count<800 && left>2300 {messages.insert(item.body,at:0)}
+                                if activeModel.light==nil && messages.count==1 && question.utf8.count<800 && left>2300 {messages.insert(item.body,at:0)}
                                 break
                             }
                             messages.insert(item.body,at:0)
@@ -650,6 +683,7 @@ struct Chat:View {
     @State private var opened:Reference?
     @State private var guide=false
     @State private var study=false
+    @State private var initialTab="read"
     @State private var library:LibraryEntry?
     @FocusState private var focused:Bool
     @State private var copied:UUID?
@@ -662,7 +696,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("Glimmer 2.4.0 (26)    ·    自动选择模型    ·    本机运行").foregroundStyle(.secondary)
+            Text("Glimmer 2.5.0 (27)    ·    自动选择模型    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -766,7 +800,9 @@ struct Chat:View {
                     Button("自动分类"){library = .organize}.disabled(e.books.isEmpty)
                 }.controlSize(.small)
             }.disabled(e.busy)
-            Button{study=true}label:{Label("文献研究 · Zotero",systemImage:"text.book.closed")}.buttonStyle(.plain).disabled(e.busy)
+            Button{initialTab="modes";study=true}label:{Label("轻量与隐私",systemImage:"lock.shield")}.buttonStyle(.plain).disabled(e.busy)
+            Button{initialTab="library";study=true}label:{Label("全库知识图谱",systemImage:"point.3.connected.trianglepath.dotted")}.buttonStyle(.plain).disabled(e.busy)
+            Button{initialTab="read";study=true}label:{Label("文献研究 · Zotero",systemImage:"text.book.closed")}.buttonStyle(.plain).disabled(e.busy)
             Button{guide=true}label:{Label("环境检测与使用向导",systemImage:"questionmark.circle")}.buttonStyle(.plain).disabled(e.busy)
             Button{NSWorkspace.shared.open(e.archive.dir)}label:{Label("本机记录文件夹",systemImage:"folder")}.buttonStyle(.plain).foregroundStyle(.secondary)
         }.padding(14).navigationSplitViewColumnWidth(min:205,ideal:238,max:340)
@@ -784,13 +820,13 @@ struct Chat:View {
         NavigationSplitView{sidebar}detail:{detail}
             .frame(minWidth:860,minHeight:530)
             .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.sourceFor(ref)).tint(accent)}
-            .sheet(isPresented:$study){StudyPanel(engine:e)}
+            .sheet(isPresented:$study){StudyPanel(engine:e,initialTab:initialTab)}
             .sheet(item:$library){entry in LibraryPanel(e:e,entry:entry).tint(accent)}
             .sheet(isPresented:$guide){Guide(engine:e)}
             .task{
                 focused=true
                 if !seen {seen=true;guide=true}
-                else {e.state="按需加载 · 自动切换";if !LocalModel.qwen.available && !LocalModel.muse.available {guide=true}}
+                else {e.state="本机 · 按需加载"}
             }
     }
     var detail:some View{

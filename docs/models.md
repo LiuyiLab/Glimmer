@@ -1,6 +1,15 @@
 # 手动下载与离线安装
 
-下面是客户端 2.4.0 校验过文件名与摘要的固定版本。请先阅读 [Qwen 模型卡和许可](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF)、[Muse 模型卡和许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) 和 [llama.cpp 引擎说明](https://github.com/ggml-org/llama.cpp/releases/tag/b13526)。按使用的版本遵守上游条款。直接下载会连接上游网站，可在另一台电脑完成。
+下面是客户端 2.5.0 校验过文件名与摘要的固定版本。请先阅读 [Qwen 模型卡和许可](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF)、[Muse 模型卡和许可](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) 和 [llama.cpp 引擎说明](https://github.com/ggml-org/llama.cpp/releases/tag/b13526)。按使用的版本遵守上游条款。直接下载会连接上游网站，可在另一台电脑完成。
+
+## 轻量文字版
+
+在「轻量与隐私」选择小模型。离线安装时将主文件与下方的对应引擎压缩包放进同一文件夹，点击「从文件夹安装」。先查阅 [4B 模型卡](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) 或 [9B 模型卡](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF)。
+
+- [Qwen3.5-4B Q4_K_M · 2.74 GB](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf)　SHA-256 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`
+- [Qwen3.5-9B Q4_K_M · 5.68 GB](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf)　SHA-256 `03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8`
+
+## 大模型
 
 | 选择一个模型 | 主文件 | 视觉组件（必需） | 可选 |
 | --- | --- | --- | --- |

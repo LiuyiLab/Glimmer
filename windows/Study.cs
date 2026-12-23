@@ -7,11 +7,13 @@ namespace Muse;
 public partial class Shell {
     void StudyClick(object sender,RoutedEventArgs args){
         if(task!=null||selecting){Warn("请等待当前操作结束。");return;}
-        new StudyWindow(lib,engine){Owner=this}.ShowDialog();
+        string tab=(sender as FrameworkElement)?.Tag as string??"read";
+        new StudyWindow(lib,engine,false,db,tab){Owner=this}.ShowDialog();
+        Inspect();
     }
 }
 
-sealed class StudyWindow:Window {
+sealed partial class StudyWindow:Window {
     static readonly HttpClient Local=new(new HttpClientHandler{UseProxy=false,UseCookies=false,AllowAutoRedirect=false}){
         Timeout=TimeSpan.FromSeconds(15),MaxResponseContentBufferSize=24000000
     };
@@ -23,7 +25,8 @@ sealed class StudyWindow:Window {
     readonly string profile=Path.Combine(Path.GetTempPath(),"GlimmerStudy-"+Guid.NewGuid().ToString("N"));
     readonly bool check;
     public bool Passed;
-    public StudyWindow(Library library,Engine model,bool test=false){
+    public StudyWindow(Library library,Engine model,bool test=false,Store? store=null,string tab="read"){
+        state=store??new Store();scopeId=state.ActiveId;
         lib=library;engine=model;check=test;
         Title="Glimmer  /  文献研究    ·    关闭后清空工作区，请先导出";
         Width=1110;Height=780;MinWidth=850;MinHeight=530;
@@ -45,7 +48,7 @@ sealed class StudyWindow:Window {
                 core.DownloadStarting+=(_,a)=>a.Cancel=true;
                 core.PermissionRequested+=(_,a)=>a.State=CoreWebView2PermissionState.Deny;
                 core.WebMessageReceived+=Receive;
-                view.NavigateToString(Html());
+                view.NavigateToString(Html().Replace("__INITIAL_TAB__",tab));
                 if(check){
                     for(int i=0;i<150&&!stop.IsCancellationRequested;i++){
                         await Task.Delay(100,stop.Token);
@@ -54,6 +57,10 @@ sealed class StudyWindow:Window {
                               const d=assemble({title:'Demo',parts:[{kind:'body',label:'1',text:'共纳入36名患者。第2周与对照组相比，步行功能差异不显著（P = 0.751）。因素甲促进因素乙。'}]});
                               const a=assemble({id:'alpha',title:'运动训练',parts:[{kind:'body',text:'脊髓损伤与神经元。'}]});
                               const b=assemble({id:'beta',title:'步行训练',parts:[{kind:'body',text:'脊髓损伤与步态。'}]});
+                              list=[a,b];tab='modes';render();
+                              if(!document.getElementById('remoteBox').hidden || document.getElementById('policy').value!=='local')return false;
+                              tab='library';render();
+                              if(directory.byId.size!==2 || !document.querySelector('[data-link]'))return false;
                               docs.set(a.id,a);docs.set(b.id,b);active=a;tab='network';render();
                               if(!document.querySelector('[data-edge]'))return false;
                               document.querySelector('[data-node]').dispatchEvent(new MouseEvent('click'));
@@ -88,7 +95,7 @@ sealed class StudyWindow:Window {
             using var reader=new StreamReader(stream);
             return reader.ReadToEnd();
         }
-        return Resource("study.html").Replace("/*CORE*/",Resource("core.js")).Replace("/*RESEARCH*/",Resource("research.js")).Replace("/*FIGURES*/",Resource("figures.js")).Replace("/*ATLAS*/",Resource("atlas.js")).Replace("/*NETWORK*/",Resource("network.js")).Replace("/*STUDIO*/",Resource("studio.js")).Replace("/*WORKSPACE*/",Resource("workspace.js")).Replace("/*APP*/",Resource("app.js"));
+        return Resource("study.html").Replace("/*CORE*/",Resource("core.js")).Replace("/*RESEARCH*/",Resource("research.js")).Replace("/*FIGURES*/",Resource("figures.js")).Replace("/*ATLAS*/",Resource("atlas.js")).Replace("/*NETWORK*/",Resource("network.js")).Replace("/*STUDIO*/",Resource("studio.js")).Replace("/*WORKSPACE*/",Resource("workspace.js")).Replace("/*LIBRARY*/",Resource("library.js")).Replace("/*APP*/",Resource("app.js"));
     }
     internal static Uri Endpoint(string path,int start){
         if(start is <0 or >50000||!Regex.IsMatch(path,@"\A(?:collections|(?:collections/[A-Z0-9]{8}/)?items/top|items/[A-Z0-9]{8}/(?:children|fulltext))\z"))
@@ -106,17 +113,23 @@ sealed class StudyWindow:Window {
             var request=msg.RootElement;id=request.GetProperty("id").GetInt32();
             reply=new {id,value=await Handle(request)};
         }catch(OperationCanceledException){reply=new {id,error="请求超时或已取消"};}
-        catch(Exception){reply=new {id,error="操作失败，请检查 Zotero 本机访问权限、附件索引、本机模型或保存位置。"};}
+        catch(Exception){reply=new {id,error="操作未完成，请检查本库授权、接口、模型或保存位置。不会自动切换到其他服务。"};}
         if(!stop.IsCancellationRequested)view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(reply));
     }
     async Task<object> Handle(JsonElement req){
         string Field(string name)=>req.GetProperty(name).GetString()!;
         var ct=stop.Token;
+        if(state.ActiveId!=scopeId)throw new InvalidDataException();
         switch(Field("op")){
+            case "modes":case "preferences":case "remote":case "pair":case "compact":case "release":
+                return await ModeAction(Field("op"),req);
             case "list":
                 records.Clear();
-                foreach(var b in lib.Books.Values)records.Add(Guid.NewGuid().ToString("N"),b);
-                return records.Select(k=>new {id=k.Key,title=k.Value.Title,category=k.Value.Category}).ToArray();
+                foreach(var b in lib.Books.Values)records.Add(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(b.File.ToUpperInvariant()))),b);
+                return records.Select(k=>{
+                    string text=k.Value.Pages.FirstOrDefault()?.Text??"";
+                    return new {id=k.Key,title=k.Value.Title,category=k.Value.Category,sample=text[..Math.Min(240,text.Length)]};
+                }).ToArray();
             case "read":{
                 var b=records[Field("key")];
                 if(!lib.Books.TryGetValue(b.File,out var current)||current.Digest!=b.Digest)throw new InvalidDataException();
@@ -138,8 +151,12 @@ sealed class StudyWindow:Window {
             }
             case "analyze":{
                 string prompt=Field("text");
-                if(!engine.Ready||prompt.Length>10000)throw new InvalidOperationException();
-                return await engine.Ask([new {role="user",content=prompt}],_=>{},ct,1400);
+                if(engine.InStudy||prompt.Length>10000)throw new InvalidOperationException();
+                engine.InStudy=true;
+                try{
+                    await engine.Route(state,Engine.Model,_=>{},ct);
+                    return await engine.Ask([new {role="user",content=prompt}],_=>{},ct,1400);
+                }finally{engine.Touch();engine.InStudy=false;}
             }
             case "save":{
                 var ext=Field("format");

@@ -1,6 +1,6 @@
-## Glimmer 2.4.0 · macOS 和 Windows
+## Glimmer 2.5.0 · macOS 和 Windows
 
-新增科研绘图工作室和双向文献关系网。内置 13 个离线医学矢量素材，可导出医学示意图、图形摘要、技术路线图、跨文献机制图和可点击的双链网页。无需生图模型。升级沿用原有模型、聊天记录和资料库，无需重复导入。[上一版 2.3.1](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.3.1) 仍可下载。
+新增按库设置、无模型模式、4B 和 9B 文字模型、空闲释放、可选局域网或云端单次问答、全库知识图谱与持久双链。默认仅本机。内置 13 个离线医学矢量素材，可导出医学示意图、图形摘要、技术路线图、跨文献机制图和可点击的双链网页。无需生图模型。升级沿用原有模型、聊天记录和资料库，无需重复导入。[上一版 2.4.0](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.4.0) 仍可下载。
 
 - **Mac 升级**　先退出旧版并备份记录，在原位置替换 Glimmer.app。已接入 Codex 或 WorkBuddy 时，请按 [接入说明](https://github.com/LiuyiLab/Glimmer/blob/main/docs/mcp.md) 核对连接器的程序路径。
 - **Windows 升级**　退出旧版后运行安装程序，原安装目录可继续使用，桌面和开始菜单显示 Glimmer。
@@ -9,12 +9,30 @@
 
 | 电脑 | 安装程序 | 图文说明 |
 | --- | --- | --- |
-| Apple 芯片 Mac · macOS 14+ | **[下载 Mac 版 DMG](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-arm64.dmg)** | [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Guide.html) |
-| Windows 10 2004+ · x64、AVX2 | **[下载 Windows 预览版 EXE](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Windows-x64-Setup.exe)** | [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/Glimmer-2.4.0-Windows-Guide.html) |
+| Apple 芯片 Mac · macOS 14+ | **[下载 Mac 版 DMG](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-arm64.dmg)** | [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Guide.html) |
+| Windows 10 2004+ · x64、AVX2 | **[下载 Windows 预览版 EXE](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Windows-x64-Setup.exe)** | [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/Glimmer-2.5.0-Windows-Guide.html) |
 
-建议 32 GB 以上内存，只安装 Muse 时模型盘留出 23 GB。标准 GGUF 模型和组件约 17.4 GB，客户端安装后按需下载。[查看校验文件](https://github.com/LiuyiLab/Glimmer/releases/download/v2.4.0/SHA256SUMS)
+只整理资料、检索和浏览图谱时无需下载模型。文字问答可选 4B 或 9B。建议 32 GB 内存针对 27B 和 30B 大模型。标准 GGUF 模型和组件约 17.4 GB，客户端安装后按需下载。[查看校验文件](https://github.com/LiuyiLab/Glimmer/releases/download/v2.5.0/SHA256SUMS)
 
-## 2.4.0　科研绘图工作室与文献关系网
+## 2.5.0　轻量运行、按库授权与全库图谱
+
+**按需运行**　打开侧栏「轻量与隐私」。只想查资料时选「无模型」，在知识库中直接检索。要边工作边问答，可选 Qwen3.5-4B 或 9B，再点「从文件夹安装」或「联网下载所选小模型」。先阅读 [4B 许可与模型卡](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) 和 [9B 许可与模型卡](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF)。离线安装请按 [下载清单](https://github.com/LiuyiLab/Glimmer/blob/main/docs/models.md) 准备原名权重与对应引擎压缩包。小模型只支持文字，不需要视觉组件。权重约 2.74 GB 和 5.68 GB，运行还需要额外内存。
+
+点「保存本库设置」，首次提问时才启动模型。空闲 1、5、15 或 30 分钟后释放，默认 5 分钟。也可点「立即释放模型」，权重仍留在磁盘。需要图片或视频时切回「自动」。小模型缺失时不会自动加载大模型。
+
+![轻量运行与每库隐私设置，示例库](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/privacy.png)
+
+**外发默认关闭**　每个库单独设置。主聊天和 AI 选读使用本机模型。只在确需外发时选择局域网或云端，填入兼容 Chat Completions 的完整地址（以 /v1/chat/completions 结尾）和模型名，保存后在下方「单次问答」输入问题。可从当前精读手动追加一段。遮盖功能仅处理部分号码和邮箱，发送前请逐字核对。每次发送都要确认，密钥只用于当次 HTTPS 请求。不会自动附带文件、聊天记录或全库检索结果。
+
+局域网仅支持私有 IPv4 地址或 127.0.0.1。HTTP 是明文，不允许携带密钥。云端仅支持 HTTPS 域名。服务方可能转发或保存文字，患者资料请保持「仅本机」。点「恢复仅本机」可撤回后续发送权限。MCP 文字共享还需在云端权限下单独勾选并逐次确认。更新后请断开再连接旧的 MCP 进程。
+
+**全库知识图谱**　打开侧栏「全库知识图谱」，在左侧或图上方查找文档。使用当前库已有题名、分类和首段最多 240 字生成候选关联。外圈节点可换中心，点线看依据，点中心打开精读。按页显示邻居，减少绘制开销。匹配仅供查找线索，不能证明互引或因果。
+
+在图下搜索另一份资料，点「建立双链」。切到「手工双链」可从任一端回访或解除。链接按库保存在本机，不修改原件。图谱使用当前知识库的已收录资料，Zotero 选读仍用「文献关系网」。
+
+![全库图谱与双向跳转，示例库](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/all-graph.png)
+
+## 科研绘图工作室与文献关系网
 
 Windows 需要 Microsoft Edge WebView2 运行时。
 
@@ -36,7 +54,7 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 **文献关系网**　勾选两篇以上并点「批量提取」，再点「文献关系网」。点节点进入精读，点连线查看两端的匹配依据，点段号跳回原文。「双向链接」可以往返关联文章。超过 9 篇时，用下拉框切换中心文献，按页查看邻居。工作区最多 100 篇。
 
 - 共同主题来自中英文关键词匹配，可能只在正文提及。橙色表示在参考文献区匹配了另一篇的 DOI，点线可核对方向。紫色表示 Zotero 已有关联或手工双链。双向浏览不表示论文互相引用。
-- 在图下选文献并点「建立双链」，可随时解除手工关联。关闭或切换工作区后不保留手工关联。点「导出双链网页」在本机浏览器离线跳转，包含当前筛选的题录与原句，最多导出 800 对关联。SVG 仅保存当前图形。
+- 在图下选文献并点「建立双链」，可随时解除手工关联。手工关联保存在本机，重新打开两篇即可查看。点「导出双链网页」在本机浏览器离线跳转，包含当前筛选的题录与原句，最多导出 800 对关联。SVG 仅保存当前图形。
 
 - **结局比较图** 将组内、组间和交互作用分开。遇到同一句里多个时间和指标难以配对的情况，显示待核提示。
 - **研究设计图** 展示研究设计、样本、干预、对照、随访和指标，并列出可定位的分析人数等补充原句。
@@ -45,9 +63,9 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 **使用边界**　提取规则适用于部分中英文写法。扫描错误、跨页表格、缩写或复杂统计描述仍可能漏读、错配。不要依据自动图表作出诊疗决定。示例为虚构数据。
 
-![虚构研究的双向文献关系网](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/windows/docs/study.png)
+![虚构研究的双向文献关系网](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/windows/docs/study.png)
 
-![虚构研究的医学示意图](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/macos/docs/images/study.png)
+![虚构研究的医学示意图](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/study.png)
 
 **关闭或切换前先导出。** 工作区不写回 Zotero，不复制附件，不向 MCP 共享工作区。Zotero 本机接口也允许其他本机程序访问，用后可关闭。导出的文件未加密，可能包含题名、原文和标识符，请保存在不自动同步的私有目录。
 
@@ -80,7 +98,7 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 在启用同步的文件夹里修复原件后，软件会自动重试。成功后按已指定的分类建立索引。「未分类」只统计有可用正文、尚未归类的资料。「重复文件」单列，副本不重复计入全部资料。
 
-![Mac 无法读取列表，使用虚构资料](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/macos/docs/images/review.png)
+![Mac 无法读取列表，使用虚构资料](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/review.png)
 
 ## 2.1　让本机模型学习你的分类方式
 
@@ -91,7 +109,7 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 分类模型在本机内存中建立，按目录、标题和正文分别计算 TF-IDF 相似度，综合最相近的 7 份样本投票。正文摘要从开头、中段和结尾摘取。文种规则另行核对标题、目录和正文。已有标签可能有误，请在应用前复核。
 
-![Mac 自动分类与目录归组，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/macos/docs/images/organize.png)
+![Mac 自动分类与目录归组，使用演示资料](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/organize.png)
 
 ## 边导入，边查资料
 
@@ -101,11 +119,11 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 **Mac**　单击选中文件，按空格快速查看。双击文件或点右侧箭头打开原件，点文件夹图标在访达中选中它。
 
-![Mac 知识库和文件操作](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/macos/docs/images/libraries.png)
+![Mac 知识库和文件操作](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/libraries.png)
 
 **Windows**　选中文件后按空格预览已提取的文字，再按空格关闭。双击文件或点「打开原件」，点「所在文件夹」在资源管理器中选中原件。导入期间可搜索列表，完成后再进行模型问答。
 
-![Windows 资料列表与预览](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/windows/docs/library.png)
+![Windows 资料列表与预览](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/windows/docs/library.png)
 
 ### 从文件名查到正文
 
@@ -127,13 +145,13 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 输入「查找星云课表，第 3 行的教室编号和座位数分别是什么？」。输入框右侧显示全文索引和语义向量的进度，全文索引就绪即可查找。
 
-![Mac 智能混合检索从 Excel 和课程说明找到教室、座位数和出处](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/macos/docs/images/search.png)
+![Mac 智能混合检索从 Excel 和课程说明找到教室、座位数和出处](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/search.png)
 
 ### Windows · 比较两份资料
 
 输入「对比活动安排和志愿者指南，大家分别几点到场？」。输入框下方可选模式和分类。Windows 使用本地关键词索引和常用同义词，最多选取 9 个片段。
 
-![Windows 智能混合检索对比两份演示资料，点击编号查看出处](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/windows/docs/answer.png)
+![Windows 智能混合检索对比两份演示资料，点击编号查看出处](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/windows/docs/answer.png)
 
 **审阅试卷和论文**　写明课程、年份、卷别或文件名，例如「逐题检查秋季天文学试卷 A 卷，和答案对照」。一次最多审阅四份匹配文档，长文会分段汇总，关键结论仍需核对原件。
 
@@ -143,15 +161,15 @@ Windows 需要 Microsoft Edge WebView2 运行时。
 
 ### 在 Mac 上安装
 
-打开 DMG，将 Glimmer 拖进「应用程序」。双击磁盘中的「使用说明.html」查看离线指南。启动后打开「模型与下载」，选 GGUF 4bit，阅读并同意许可后开始下载。完成后点击「连接模型」。本版未经 Apple 公证。[Mac 分步图解](https://github.com/LiuyiLab/Glimmer/blob/v2.4.0/macos/README.md)
+打开 DMG，将 Glimmer 拖进「应用程序」。双击磁盘中的「使用说明.html」查看离线指南。启动后打开「模型与下载」，选 GGUF 4bit，阅读并同意许可后开始下载。完成后点击「连接模型」。本版未经 Apple 公证。[Mac 分步图解](https://github.com/LiuyiLab/Glimmer/blob/v2.5.0/macos/README.md)
 
-<img src="https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/macos/docs/images/first-run.png" width="530" alt="Mac 模型下载向导">
+<img src="https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/macos/docs/images/first-run.png" width="530" alt="Mac 模型下载向导">
 
 ### 在 Windows 上安装
 
-双击 Setup.exe，点击「安装」，在完成页勾选「查看离线图文指南」后点「完成」。在「模型与环境」选 GGUF，建议首次使用 CPU。已有权重可选择原目录，下载补齐后连接模型。安装程序未经商业代码签名。[Windows 分步图解](https://github.com/LiuyiLab/Glimmer/blob/v2.4.0/windows/docs/guide.md)
+双击 Setup.exe，点击「安装」，在完成页勾选「查看离线图文指南」后点「完成」。在「模型与环境」选 GGUF，建议首次使用 CPU。已有权重可选择原目录，下载补齐后连接模型。安装程序未经商业代码签名。[Windows 分步图解](https://github.com/LiuyiLab/Glimmer/blob/v2.5.0/windows/docs/guide.md)
 
-![Windows 模型下载向导](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.4.0/windows/docs/setup.png)
+![Windows 模型下载向导](https://raw.githubusercontent.com/LiuyiLab/Glimmer/v2.5.0/windows/docs/setup.png)
 
 ## 测试范围
 

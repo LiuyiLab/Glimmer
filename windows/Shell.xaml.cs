@@ -48,6 +48,7 @@ public partial class Shell : Window
         initialized=true;UpdateHistory();RenderChat();RenderLibrary();Inspect();Navigate(Setup);
         if(preview)return;
         timer.Tick+=async (_,_)=>{
+            if(task==null && engine.Ready && engine.ReleaseIdle(LibraryMode.Load(db.ActiveId).Idle,DateTime.UtcNow))Inspect();
             if(task!=null||Paused||selecting||db.Roots.Count==0)return;
             if(Interlocked.Exchange(ref dirty,0)==0 && DateTime.UtcNow<checkDue)return;
             checkDue=DateTime.UtcNow.AddMinutes(watchers.Count==db.Roots.Count?5:1);
@@ -109,7 +110,8 @@ public partial class Shell : Window
             if(closing) Close();
         }
     }
-    bool Supported=>OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)&&RuntimeInformation.OSArchitecture==Architecture.X64 && System.Runtime.Intrinsics.X86.Avx2.IsSupported && ram>=20;
+    bool Supported=>CpuSupported && ram>=20;
+    bool CpuSupported=>OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)&&RuntimeInformation.OSArchitecture==Architecture.X64 && System.Runtime.Intrinsics.X86.Avx2.IsSupported;
     bool Complete=>Engine.Installed(Group,db.Folder,db.Fast,db.Gpu);
     void Inspect(){
         if(!initialized)return;
@@ -119,7 +121,7 @@ public partial class Shell : Window
         try{storage=GB(new DriveInfo(Path.GetPathRoot(db.Folder)!).AvailableFreeSpace)+" 可用";}catch{}
         Machine.Text=preview?"Windows x64    ·    设备与空间检测示例":$"Windows {RuntimeInformation.OSArchitecture}    ·    {ram} GB 内存    ·    {storage}";
         Advice.Text=preview?"推荐 GGUF 4bit，先用 CPU 连接。首次完整下载建议预留 23 GB。":
-            !Supported?"需要 Windows 10 2004 或更新版、x64、AVX2、至少 20 GB 内存。当前配置不支持直接加载。":
+            !Supported?"需要 Windows 10 2004 或更新版、x64、AVX2、至少 20 GB 内存。此限制针对大模型。轻量与隐私可用小模型或无模型。":
             ram<32?"内存偏紧。推荐 GGUF 标准版，关闭 DFlash，先退出其他大型应用。":"推荐 GGUF 4bit，先用 CPU 连接。独立显卡可尝试 Vulkan，速度取决于驱动和显存。";
         Location.Text=preview?"模型文件夹  /  Muse-Glimmer-1.5-30B-GGUF":db.Folder;
         Options.Visibility=Runnable?Visibility.Visible:Visibility.Collapsed;
@@ -127,7 +129,7 @@ public partial class Shell : Window
         Download.Content=left==0?"校验文件":left<total?"继续下载":"开始下载";
         Download.IsEnabled=Consent.IsChecked==true;
         LoadModel.IsEnabled=Runnable&&Complete&&Supported&&!engine.Ready;
-        Status.Text=engine.Ready?engine.Active==Engine.Qwen?"Qwen 27B":"Muse 就绪":Complete?"组件已找到":"等待配置";
+        Status.Text=engine.Ready?engine.Active==Engine.Model?"Muse 就绪":engine.Active:Complete?"组件已找到":"等待配置";
         Light.Fill=ColorOf(engine.Ready?"#18A77A":"#E1A054");
         Connection.Content=engine.Ready?"断开连接":"连接模型";
         GPU.IsEnabled=!engine.Ready; Fast.IsEnabled=!engine.Ready && Group=="gguf";
@@ -201,6 +203,7 @@ public partial class Shell : Window
         StartModel(s,e);
     }
     async void StartModel(object s,RoutedEventArgs e){
+        if(LibraryMode.Load(db.ActiveId).Choice!="auto"){Warn("本库选择了轻量或无模型模式，请在「轻量与隐私」中切回自动后再手动加载大模型。");return;}
         if(!Runnable||!Supported||!Complete||engine.Ready)return;
         db.Save();
         await Run("检查本地组件…",async ct=>{
