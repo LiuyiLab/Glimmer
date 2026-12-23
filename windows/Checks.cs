@@ -144,6 +144,10 @@ static class Checks
             var db=Store.Load();
             db.Chats[0].Draft="abc";db.Save();
             Assert(Store.Load().Chats[0].Draft=="abc","save and reload");
+            Assert(StudyWindow.Endpoint("items/ABCD1234/fulltext",0).IsLoopback,"local Zotero endpoint");
+            foreach(var path in new[]{"../items","http://example.invalid","items/ABCD1234/file","items/top?q=x","items/top\n"}){
+                try{StudyWindow.Endpoint(path,0);throw new Exception("unsafe endpoint");}catch(InvalidDataException){}
+            }
             var token=CancellationToken.None;
             var mock=new Mock();
             using var client=new HttpClient(mock);

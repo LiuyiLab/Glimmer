@@ -11,6 +11,13 @@ class Program
             try{Checks.Run().GetAwaiter().GetResult();return 0;}
             catch(Exception e){File.AppendAllText("checks.txt",e.ToString());return 1;}
         }
+        if(args is ["--check-study"]){
+            var app=new Application();
+            using var engine=new Engine();
+            var window=new StudyWindow(new Library(),engine,true);
+            app.Run(window);
+            return window.Passed?0:1;
+        }
         using var mutex=new Mutex(true,@"Local\MuseGlimmer.Windows.16",out var first);
         if(!first){MessageBox.Show("Glimmer 已在运行，请切回已打开的窗口。");return 0;}
         try{

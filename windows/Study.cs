@@ -1,0 +1,143 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using Microsoft.Win32;
+using System.Reflection;
+namespace Muse;
+
+public partial class Shell {
+    void StudyClick(object sender,RoutedEventArgs args){
+        if(task!=null||selecting){Warn("请等待当前操作结束。");return;}
+        new StudyWindow(lib,engine){Owner=this}.ShowDialog();
+    }
+}
+
+sealed class StudyWindow:Window {
+    static readonly HttpClient Local=new(new HttpClientHandler{UseProxy=false,UseCookies=false,AllowAutoRedirect=false}){
+        Timeout=TimeSpan.FromSeconds(15),MaxResponseContentBufferSize=24000000
+    };
+    readonly WebView2 view=new();
+    readonly Library lib;
+    readonly Engine engine;
+    readonly Dictionary<string,Book> records=new();
+    readonly CancellationTokenSource stop=new();
+    readonly string profile=Path.Combine(Path.GetTempPath(),"GlimmerStudy-"+Guid.NewGuid().ToString("N"));
+    readonly bool check;
+    public bool Passed;
+    public StudyWindow(Library library,Engine model,bool test=false){
+        lib=library;engine=model;check=test;
+        Title="Glimmer  /  文献研究    ·    关闭后清空工作区，请先导出";
+        Width=1110;Height=780;MinWidth=850;MinHeight=530;
+        WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Content=view;
+        Loaded+=async (_,_)=>{
+            try{
+                view.CreationProperties=new CoreWebView2CreationProperties{UserDataFolder=profile,IsInPrivateModeEnabled=true};
+                await view.EnsureCoreWebView2Async();
+                var core=view.CoreWebView2;
+                core.Settings.AreDevToolsEnabled=false;
+                core.Settings.AreDefaultContextMenusEnabled=false;
+                core.Settings.AreHostObjectsAllowed=false;
+                core.Settings.IsPasswordAutosaveEnabled=false;
+                core.Settings.IsGeneralAutofillEnabled=false;
+                core.Settings.AreBrowserAcceleratorKeysEnabled=false;
+                core.NavigationStarting+=(_,a)=>a.Cancel=a.Uri!="about:blank"&&!a.Uri.StartsWith("data:text/html",StringComparison.OrdinalIgnoreCase);
+                core.NewWindowRequested+=(_,a)=>a.Handled=true;
+                core.DownloadStarting+=(_,a)=>a.Cancel=true;
+                core.PermissionRequested+=(_,a)=>a.State=CoreWebView2PermissionState.Deny;
+                core.WebMessageReceived+=Receive;
+                view.NavigateToString(Html());
+                if(check){
+                    for(int i=0;i<150&&!stop.IsCancellationRequested;i++){
+                        await Task.Delay(100,stop.Token);
+                        if(await core.ExecuteScriptAsync("document.getElementById('status')?.textContent.includes('已读取') && typeof mechanism==='function' && typeof workbook==='function'")=="true"){
+                            Passed=true;break;
+                        }
+                    }
+                    Close();
+                }
+            }catch(Exception e){
+                if(stop.IsCancellationRequested)return;
+                if(check)File.WriteAllText("study-error.txt",e.GetType().Name);
+                else MessageBox.Show("无法加载离线工作区。请检查 Microsoft Edge WebView2 运行时。","Glimmer");
+                Close();
+            }
+        };
+        Closed+=(_,_)=>{
+            stop.Cancel();view.Dispose();
+            try{Directory.Delete(profile,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+        };
+    }
+    static string Html(){
+        string Resource(string name){
+            using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Study."+name)!;
+            using var reader=new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        return Resource("study.html").Replace("/*CORE*/",Resource("core.js")).Replace("/*APP*/",Resource("app.js"));
+    }
+    internal static Uri Endpoint(string path,int start){
+        if(start is <0 or >50000||!Regex.IsMatch(path,@"\A(?:collections|(?:collections/[A-Z0-9]{8}/)?items/top|items/[A-Z0-9]{8}/(?:children|fulltext))\z"))
+            throw new InvalidDataException();
+        return new Uri($"http://127.0.0.1:23119/api/users/0/{path}?limit=100&start={start}");
+    }
+    async void Receive(object? sender,CoreWebView2WebMessageReceivedEventArgs args){
+        if(stop.IsCancellationRequested||args.Source!="about:blank")return;
+        int id=0;
+        object reply;
+        try{
+            using var msg=JsonDocument.Parse(args.WebMessageAsJson);
+            var request=msg.RootElement;id=request.GetProperty("id").GetInt32();
+            reply=new {id,value=await Handle(request)};
+        }catch(OperationCanceledException){reply=new {id,error="请求超时或已取消"};}
+        catch(Exception){reply=new {id,error="操作失败，请检查 Zotero 本机访问权限、附件索引、本机模型或保存位置。"};}
+        if(!stop.IsCancellationRequested)view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(reply));
+    }
+    async Task<object> Handle(JsonElement req){
+        string Field(string name)=>req.GetProperty(name).GetString()!;
+        var ct=stop.Token;
+        switch(Field("op")){
+            case "list":
+                records.Clear();
+                foreach(var b in lib.Books.Values)records.Add(Guid.NewGuid().ToString("N"),b);
+                return records.Select(k=>new {id=k.Key,title=k.Value.Title,category=k.Value.Category}).ToArray();
+            case "read":{
+                var b=records[Field("key")];
+                if(!lib.Books.TryGetValue(b.File,out var current)||current.Digest!=b.Digest)throw new InvalidDataException();
+                return Library.Pieces(b).Select(p=>new {text=p.Text,label=$"第 {p.Page} 页",kind="body"}).ToArray();
+            }
+            case "zot":{
+                using var get=new HttpRequestMessage(HttpMethod.Get,Endpoint(Field("path"),req.GetProperty("start").GetInt32()));
+                get.Headers.Add("Zotero-API-Version","3");
+                using var response=await Local.SendAsync(get,ct);
+                response.EnsureSuccessStatusCode();
+                return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsByteArrayAsync(ct));
+            }
+            case "jump":{
+                string key=Field("key");int page=req.GetProperty("page").GetInt32();
+                if(!Regex.IsMatch(key,@"\A[A-Z0-9]{8}\z")||page is <0 or >1000000)throw new InvalidDataException();
+                string mode=req.GetProperty("pdf").GetBoolean()?"open-pdf":"select";
+                Process.Start(new ProcessStartInfo($"zotero://{mode}/library/items/{key}"+(page>0?"?page="+page:"")){UseShellExecute=true});
+                return true;
+            }
+            case "analyze":{
+                string prompt=Field("text");
+                if(!engine.Ready||prompt.Length>10000)throw new InvalidOperationException();
+                return await engine.Ask([new {role="user",content=prompt}],_=>{},ct,1400);
+            }
+            case "save":{
+                var ext=Field("format");
+                if(ext is not ("xlsx" or "svg" or "png")||Field("data").Length>64000000)throw new InvalidDataException();
+                var bytes=Convert.FromBase64String(Field("data"));
+                var dialog=new SaveFileDialog{Title="含原文或文献题名，请保存至私有目录",FileName=(ext=="xlsx"?"医学证据表":"机制图")+"."+ext,
+                    Filter=$"{ext} |*.{ext}",DefaultExt="."+ext,AddExtension=true};
+                if(dialog.ShowDialog(this)!=true)return false;
+                if(!Path.GetExtension(dialog.FileName).Equals("."+ext,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();
+                string tmp=dialog.FileName+"."+Guid.NewGuid().ToString("N")+".tmp";
+                try{await File.WriteAllBytesAsync(tmp,bytes,ct);File.Move(tmp,dialog.FileName,true);}
+                finally{File.Delete(tmp);}
+                return true;
+            }
+            default:throw new InvalidDataException();
+        }
+    }
+}

@@ -3,6 +3,11 @@ import PDFKit
 @main struct Tests {
  @MainActor static func main() async throws {
     ImportReader.runWorkerIfNeeded()
+    precondition(StudyLoopback.endpoint("items/ABCD1234/fulltext",0)?.host=="127.0.0.1")
+    for path in ["../items","items/top?q=x","items/ABCD1234/file","items/top\n","http://example.invalid"]{
+        precondition(StudyLoopback.endpoint(path,0)==nil)
+    }
+    print("PASS Zotero local read boundaries")
     let p=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer {try? FileManager.default.removeItem(at:p)}
     precondition(LocalModel.prefer("查日期",visual:false,review:false) == .qwen)

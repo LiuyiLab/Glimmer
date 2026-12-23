@@ -32,12 +32,13 @@
     <Button Content="＋   新建对话" Style="{StaticResource Go}" Click="NewChat" Margin="0,0,0,12"/>
     <Button Content="对话工作区" x:Name="ChatNav" Style="{StaticResource Nav}" Click="ChatView"/>
     <Button Content="个人知识库" x:Name="LibNav" Style="{StaticResource Nav}" Click="LibView"/>
+    <Button Content="文献研究 · Zotero" Style="{StaticResource Nav}" Click="StudyClick"/>
     <Button Content="模型与环境" x:Name="SetupNav" Style="{StaticResource Nav}" Click="SetupView"/>
     <TextBlock Text="最近对话" Style="{StaticResource Muted}" Margin="12,24,0,7"/>
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   2.2.2" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   2.3.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>

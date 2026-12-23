@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#192e47;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;display:grid;grid-template-columns:295px 1fr;height:100vh}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid #d9e1ec;background:white;border-radius:8px;padding:6px 10px;min-width:0}
+button,select{cursor:pointer}button:hover{border-color:#5863cb;color:#3344b5}button:disabled{opacity:.48;cursor:default}
+button.on,.primary{background:#4454c8;border-color:#4454c8;color:white}.primary:hover{background:#3746b8;color:white}
+main,aside{display:flex;flex-direction:column;min-height:0;min-width:0}aside{padding:20px 14px 12px;border-right:1px solid #dbe3ee;background:#fff;gap:10px}
+h1,h2,h3,p{margin:0}h1{font-size:21px;letter-spacing:.5px}h2{font-size:19px;line-height:1.45;margin:4px 0}h3{font-size:15px}p{white-space:pre-wrap;overflow-wrap:anywhere}
+small,.muted{color:#586a82;font-size:12px}.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.grow{flex:1;min-width:0}.split{justify-content:space-between}input[type=checkbox]{accent-color:#4659cb;width:16px;height:16px;flex:none}input[type=search],select{width:100%}
+#list,#work{overflow:auto;flex:1;min-height:0}#list{border-top:1px solid #e4e9ef}.entry{display:flex;gap:7px;padding:9px 5px;border-bottom:1px solid #e4e9ef}.entry.active{background:#edf1ff;border-radius:8px}.entry button{border:0;background:transparent;padding:0;flex:1;text-align:left}.entry span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.entry small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header{display:flex;align-items:center;gap:6px;padding:15px 20px;border-bottom:1px solid #dfe6f1;background:white}
+#work{padding:18px 22px}footer{padding:9px 20px;border-top:1px solid #dfe6f1;font-size:12px;color:#285777;background:white}
+.card{background:white;border:1px solid #dee5ee;border-radius:13px;padding:16px;margin-bottom:13px;overflow-wrap:anywhere}.card:last-child{margin-bottom:0}
+.tag{display:inline-block;background:#e8f5f1;color:#126754;font-size:12px;padding:3px 8px;border-radius:5px}.warn{color:#935910;font-size:13px;margin-top:6px}.excerpt{margin:9px 0;padding:10px 12px;border-left:3px solid #6479ce;background:#f4f6fc;white-space:pre-wrap;overflow-wrap:anywhere}.excerpt button{font-size:12px;padding:3px 7px;margin-right:6px}
+#parts{max-height:345px;overflow:auto}.line{padding:9px 0;border-bottom:1px solid #e4e9ef}.line b{font-size:13px;color:#395b9e}
+.grid{margin:16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px}.field textarea{width:100%;resize:vertical;min-height:90px;display:block;margin-top:5px}.tiny{font-size:12px;padding:3px 7px}
+svg{display:block;width:100%;height:auto}.edit{display:grid;grid-template-columns:1fr 112px 1fr 68px 34px;gap:5px;margin:9px 0}.edit>*{padding:5px}.edit button{color:#9b3849}a{color:inherit}
+.empty{max-width:640px;margin:7vh auto}.step{padding:16px 0;border-bottom:1px solid #e4e9ef}.step h3{margin-bottom:4px}
+#work[data-loading]{opacity:.65;pointer-events:none}body[aria-busy=true] button,body[aria-busy=true] select{pointer-events:none}
+@media(max-width:930px){body{grid-template-columns:244px 1fr}header{padding:11px;flex-wrap:wrap}#work{padding:12px}.edit{grid-template-columns:1fr 82px 1fr 56px 32px}}
+</style></head><body spellcheck="false">
+<aside>
+<div class="row split"><h1>文献研究</h1><span class="tag">仅本机</span></div>
+<div class="row"><button id="local" class="grow on">当前知识库</button><button id="zot" class="grow">连接 Zotero</button></div>
+<select id="collection" hidden aria-label="选择 Zotero 分类"></select>
+<input type="search" id="filter" placeholder="检索题名、作者、标签、DOI" aria-label="检索文献">
+<div class="row split"><small id="count"></small><button id="next" class="tiny">更多</button><button id="refresh" class="tiny">刷新列表</button></div>
+<div id="list"></div>
+<div class="row"><button id="batch" class="primary grow">批量提取</button><button id="clear">清空勾选</button></div>
+<small>勾选后批量提取，单次最多 50 篇。只在本窗口处理，关闭前请导出。</small>
+</aside>
+<main>
+<header><button data-tab="read" class="on">文献精读</button><button data-tab="table">医学证据表</button><button data-tab="map">机制图</button><span class="grow"></span><button id="xlsx" class="primary">导出 Excel · 0</button></header>
+<div id="work"></div><footer id="status" role="status"></footer>
+</main>
+<script>/*CORE*/</script>
+<script>/*APP*/</script></body></html>

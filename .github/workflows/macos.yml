@@ -7,6 +7,7 @@ on:
       - 'office/**'
       - 'privacy*'
       - 'tests/**'
+      - 'study/**'
       - '.github/workflows/prune-recovered.yml'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
@@ -26,6 +27,7 @@ jobs:
           python3 privacy_scan.py --history
           python3 tests/mac_recovery.py
           python3 tests/branding.py
+          node tests/study.js
       - name: Prepare the offline documentation tool
         run: command -v pandoc || brew install pandoc
         env:

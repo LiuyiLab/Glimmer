@@ -7,7 +7,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>2.2.2</Version>
+    <Version>2.3.0</Version>
     <AssemblyName>MuseGlimmer</AssemblyName>
     <Product>Glimmer</Product>
     <AssemblyTitle>Glimmer</AssemblyTitle>
@@ -16,6 +16,10 @@
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <EmbeddedResource Include="../study/study.html;../study/core.js;../study/app.js">
+      <LogicalName>Study.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <PackageReference Include="PdfPig" Version="0.1.11" />
     <Resource Include="icon.png" />
     <EmbeddedResource Include="models.tsv" />

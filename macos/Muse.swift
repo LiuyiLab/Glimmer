@@ -339,6 +339,19 @@ struct Archive {
         try Task.checkCancellation()
         guard ready,activeModel==selected else{throw Problem(warning.isEmpty ? "模型仍在连接，请稍后重试。":warning)}
     }
+    func studyAnswer(_ prompt:String) async throws -> String {
+        guard !busy,!loading else {throw Problem("模型正忙，请稍后再试。")}
+        guard ready,!external,process?.isRunning==true else{throw Problem("请先在模型向导连接由 Glimmer 启动的本机模型，再使用 AI 精读。")}
+        let body:[String:Any]=["model":activeModel.alias,"messages":[["role":"user","content":prompt]],"temperature":0.1,"stream":false,"max_tokens":1400,"chat_template_kwargs":activeModel.options]
+        var request=URLRequest(url:URL(string:endpoint+"/v1/chat/completions")!)
+        request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        request.httpBody=try JSONSerialization.data(withJSONObject:body)
+        let (data,response)=try await StudyLoopback.session.data(for:request)
+        guard (response as? HTTPURLResponse)?.statusCode==200,let obj=try JSONSerialization.jsonObject(with:data) as? [String:Any],
+          let choices=obj["choices"] as? [[String:Any]],let answer=choices.first?["message"] as? [String:Any],
+          let text=answer["content"] as? String,!text.isEmpty else{throw Problem("本机模型未完成解读。请检查上下文和内存。")}
+        return text
+    }
     func shutdown(){indexTask?.cancel();syncTask?.cancel();syncTask=nil;flush();task?.cancel();if let p=process,p.isRunning{p.terminate()}}
     func stop(){
         task?.cancel();generation=UUID();busy=false;progress=""
@@ -636,6 +649,7 @@ struct Chat:View {
     @AppStorage("guide13Seen") private var seen=false
     @State private var opened:Reference?
     @State private var guide=false
+    @State private var study=false
     @State private var library:LibraryEntry?
     @FocusState private var focused:Bool
     @State private var copied:UUID?
@@ -648,7 +662,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("Glimmer 2.2.2 (23)    ·    自动选择模型    ·    本机运行").foregroundStyle(.secondary)
+            Text("Glimmer 2.3.0 (24)    ·    自动选择模型    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -752,6 +766,7 @@ struct Chat:View {
                     Button("自动分类"){library = .organize}.disabled(e.books.isEmpty)
                 }.controlSize(.small)
             }.disabled(e.busy)
+            Button{study=true}label:{Label("文献研究 · Zotero",systemImage:"text.book.closed")}.buttonStyle(.plain).disabled(e.busy)
             Button{guide=true}label:{Label("环境检测与使用向导",systemImage:"questionmark.circle")}.buttonStyle(.plain).disabled(e.busy)
             Button{NSWorkspace.shared.open(e.archive.dir)}label:{Label("本机记录文件夹",systemImage:"folder")}.buttonStyle(.plain).foregroundStyle(.secondary)
         }.padding(14).navigationSplitViewColumnWidth(min:205,ideal:238,max:340)
@@ -769,6 +784,7 @@ struct Chat:View {
         NavigationSplitView{sidebar}detail:{detail}
             .frame(minWidth:860,minHeight:530)
             .sheet(item:$opened){ref in OriginalSheet(ref:ref,doc:e.sourceFor(ref)).tint(accent)}
+            .sheet(isPresented:$study){StudyPanel(engine:e)}
             .sheet(item:$library){entry in LibraryPanel(e:e,entry:entry).tint(accent)}
             .sheet(isPresented:$guide){Guide(engine:e)}
             .task{
