@@ -1,6 +1,7 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Glimmer"></p>
-<h1 align="center">Glimmer</h1>
-<p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
+<h1 align="center">Glimmer · 本地 AI 知识库</h1>
+<p align="center">把医学文献、科研资料和教学文件放进同一个知识库。同步本地文件夹，检索全文，向多份文档和图片提问，点击回答中的出处回到原文。</p>
+<p align="center"><i>A local AI knowledge base for macOS and Windows. Search research papers, compare documents and images, and follow citations back to the source.</i></p>
 <p align="center"><b>中文桌面客户端 2.5.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
@@ -13,6 +14,12 @@
 > **更名说明**　桌面客户端已从 Muse Glimmer 更名为 Glimmer，图标不变。[旧版安装包](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.1)和演示仍使用旧名。已有模型、对话和知识库可以继续使用。Mac 用户升级后请核对 [MCP 程序路径](docs/mcp.md)。
 
 > **下载前确认**　安装包不含模型。只整理资料、检索和浏览图谱时无需下载模型。文字问答可选 4B 或 9B。建议 32 GB 内存针对 27B 和 30B 大模型。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
+
+## 从哪里开始
+
+- **整理资料**　[同步文件夹并自动分类](#文件夹同步和本地自动分类)，也可以[不加载模型直接检索](#手动安装与本机检索)。
+- **核对回答**　[对比多份文件并查看出处](#比较多份资料核对原文)，或看[康复医学备课演示](#康复医学备课演示)。
+- **阅读论文**　[从 Zotero 选读到医学证据表和科研绘图](#科研绘图工作室与文献关系网)。
 
 ## 2.5.0　轻量运行、按库授权与全库图谱
 
