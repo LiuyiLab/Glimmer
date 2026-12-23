@@ -7,8 +7,8 @@ async function test(){
  const meta=zotMeta({key:'A1234567',data:{itemType:'journalArticle',DOI:'10.test/example',title:'=1+1',abstractNote:'一项随机对照研究。',creators:[{name:'研究组甲'}]}});
  let requests=[];
  const rows={
-  'items/A1234567/children':[{key:'B1234567',data:{itemType:'attachment',contentType:'application/pdf'}},{key:'C1234567',data:{itemType:'note',note:'<i>共999名</i>潜在对象'}}],
-  'items/B1234567/children':[{key:'D1234567',data:{itemType:'annotation',annotationPageLabel:'iv',annotationPosition:'{"pageIndex":3}',annotationText:'高亮文字'}}],
+  'items/A1234567/children':[{key:'F1234567',data:{parentItem:'X1234567',itemType:'attachment',contentType:'application/pdf'}},{key:'B1234567',data:{parentItem:'A1234567',itemType:'attachment',contentType:'application/pdf'}},{key:'C1234567',data:{parentItem:'A1234567',itemType:'note',note:'<i>共999名</i>潜在对象'}}],
+  'items/B1234567/children':[{key:'D1234567',data:{parentItem:'B1234567',itemType:'annotation',annotationPageLabel:'iv',annotationPosition:'{"pageIndex":3}',annotationText:'高亮文字'}}],
   'items/B1234567/fulltext':{indexedPages:2,totalPages:3,content:'共纳入120名志愿者。干预组进行步行训练，对照组接受常规教育。随访12周。\f主要结局为活动时间。变量甲促进指标乙。指标乙抑制指标丙。未证实因素A抑制因素B。'}
  };
  const doc=await readZot(async p=>{requests.push(p);return rows[p]},meta);

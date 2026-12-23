@@ -1,6 +1,6 @@
-# Glimmer 2.2.2 安装与排障手册
+# Glimmer 2.3.0 安装与排障手册
 
-[返回项目首页](../README.md) · [下载 v2.2.2](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.2)
+[返回项目首页](../README.md) · [下载 v2.3.0](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.3.0)
 
 ## 下载和校验
 

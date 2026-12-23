@@ -78,7 +78,7 @@ function zotMeta(row){
 async function readZot(get,meta){
  const doc={...meta,parts:[],issues:[]};
  if(doc.abstract)doc.parts.push(...partsFor(doc.abstract,'摘要','abstract'));
- const children=key=>pages(get,'items/'+key+'/children');
+ const children=async key=>(await pages(get,'items/'+key+'/children')).filter(row=>row.data.parentItem===key);
  const items=doc.type==='attachment'?[{key:doc.key,data:{itemType:'attachment',contentType:'application/pdf'}}]:await children(doc.key);
  for(const row of items){
    const d=row.data;

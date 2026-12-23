@@ -1,18 +1,36 @@
 <p align="center"><img src="windows/icon.png" width="84" alt="Glimmer"></p>
 <h1 align="center">Glimmer</h1>
 <p align="center">在电脑上读文档、看图片、对比多份资料，点击回答中的出处回到原文。</p>
-<p align="center"><b>中文桌面客户端 2.2.2</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
+<p align="center"><b>中文桌面客户端 2.3.0</b>　·　macOS 和 Windows　·　本地推理　·　MIT 开源</p>
 
 | 选择你的电脑 | 下载安装包 | 第一次使用 |
 | :--- | :--- | :--- |
-| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.2.2/Glimmer-2.2.2-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.2.2/Glimmer-2.2.2-Guide.html) |
-| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.2.2/Glimmer-2.2.2-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.2.2/Glimmer-2.2.2-Windows-Guide.html) |
+| **Mac** · Apple 芯片，macOS 14 或以上 | **[下载 DMG ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.0/Glimmer-2.3.0-arm64.dmg)** | [图文安装](macos/README.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.0/Glimmer-2.3.0-Guide.html) |
+| **Windows 预览版** · Windows 10 2004 或以上，x64、AVX2 | **[下载 EXE ↓](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.0/Glimmer-2.3.0-Windows-x64-Setup.exe)** | [图文安装](windows/docs/guide.md) · [离线指南](https://github.com/LiuyiLab/Glimmer/releases/download/v2.3.0/Glimmer-2.3.0-Windows-Guide.html) |
 
-[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.2)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
+[发布说明与校验文件](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.3.0)　·　[观看 2 分 54 秒演示](https://liuyilab.github.io/Glimmer/?demo=1.6)　·　[反馈问题](https://github.com/LiuyiLab/Glimmer/issues)
 
 > **更名说明**　桌面客户端已从 Muse Glimmer 更名为 Glimmer，图标不变。[旧版安装包](https://github.com/LiuyiLab/Glimmer/releases/tag/v2.2.1)和演示仍使用旧名。已有模型、对话和知识库可以继续使用。Mac 用户升级后请核对 [MCP 程序路径](docs/mcp.md)。
 
 > **下载前确认**　安装包不含模型。建议至少 32 GB 内存，模型盘预留 23 GB。默认 GGUF 4bit 含视觉组件，首次下载约 17.4 GB。已有模型可直接沿用。
+
+## 2.3　精读文献、整理证据与绘制机制图
+
+Windows 需要 Microsoft Edge WebView2 运行时。
+
+打开侧栏 **文献研究 · Zotero**，从 **当前知识库** 点一篇文章，或勾选多篇后点 **批量提取**（每批最多 50 篇）。直接读已保存的文本，无需再导入。
+
+**连接 Zotero**　可选。启动 Zotero 桌面版，在「设置 → 高级」中允许本机其他应用访问 Zotero，再点「连接 Zotero」并选择个人库中的分类。可按题名、作者、标签或 DOI 查找。子分类需单独选择。未建立全文索引时只能查看可用的摘要、笔记等内容。点击「在 Zotero 中定位」核实原文。
+
+**文献精读**　点击研究要点旁的段号查看上下文。连接本机模型后可点「本地 AI 精读选段」。仅解读选段，笔记和批注不参与自动摘录，AI 解读不会自动写入证据表。
+
+**医学证据表**　核对研究设计、样本量、组别、结局和随访等字段，修改摘录和来源段号。空白表示未提取。点「导出 Excel」保存医学证据、证据出处和机制关系三张工作表。打开过的文献也会加入导出，先检查篇数，可逐篇「移出本表」。
+
+**机制图**　在自动草图上修订起点、作用、终点和段号，或手动添加关系。用「关联」或「假设」表示尚不能确认因果的关系。最多 8 条，可导出 SVG 矢量图或 PNG。下图为虚构教学样例。
+
+![从模拟研究生成可编辑的机制图](macos/docs/images/study.png)
+
+**关闭或切换前先导出。** 工作区不写回 Zotero，不复制附件，不向 MCP 共享工作区。Zotero 本机接口也允许其他本机程序访问，用后可关闭。导出的文件未加密，可能包含题名、原文和标识符，请保存在不自动同步的私有目录。
 
 ## 手动安装与本机检索
 

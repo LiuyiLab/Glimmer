@@ -28,10 +28,10 @@ for line in source.splitlines():
     anchor=f' id="step{section}"' if tag=='h2' else ''
     html.append(f'<{tag}{anchor}>{text}</{tag}>')
     if tag=='h1':
-        links=['安装应用','模型与环境','首次对话','个人知识库','导入与移除','智能混合检索','常见问题']
+        links=['安装应用','模型与环境','首次对话','个人知识库','导入与移除','智能混合检索','文献研究','常见问题']
         html.append('<nav>'+''.join(f'<a href="#step{i}">{name}</a>' for i,name in enumerate(links,1))+'</nav>')
 assert section==len(links)
 html.append('<footer><a href="https://github.com/LiuyiLab/Glimmer">项目首页 ↗</a></footer>')
-assert sum(v.startswith('<img') for v in html)==7
+assert sum(v.startswith('<img') for v in html)==8
 Path('out/package').mkdir(parents=True,exist_ok=True)
 Path('out/package/Guide.html').write_text('\n'.join(html)+'\n</html>',encoding='utf-8')
