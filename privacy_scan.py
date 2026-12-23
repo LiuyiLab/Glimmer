@@ -28,12 +28,15 @@ def fail(label, reason):
     failures.add((label, reason))
 
 def public_commit_metadata(s):
-    # Only exact public attribution lines. Never normalize an arbitrary address,
-    # free-form author, path, or blob just because it contains a public handle.
+    # Recognize only GitHub's exact public identity lines in commit headers.
+    header, sep, message = s.partition('\n\n')
     owner = r'[L]iuyiLab'
-    s = re.sub(r'(?m)^committer GitHub <noreply@github\.com> (\d+ [+-]\d{4})$',r'committer GitHub \1',s)
-    s = re.sub(r'(?m)^author '+owner+r' <\d+\+'+owner+r'@users\.noreply\.github\.com> (\d+ [+-]\d{4})$',r'author public-owner \1',s)
-    return re.sub(r'(?m)^Update public links for '+owner+r'$', 'Update public links for public-owner', s)
+    stamp = r' (\d+ [+-]\d{4})$'
+    header = re.sub(r'(?m)^committer GitHub <noreply@github\.com>'+stamp, r'committer GitHub \1', header)
+    line = r'(?m)^(author|committer) (?:'+owner+r'|Project Contributors) <51122056\+'+owner+r'@users\.noreply\.github\.com>'+stamp
+    header = re.sub(line, r'\1 public-owner \2', header)
+    message = re.sub(r'(?m)^(?:    )?Update public links for '+owner+r'$', 'Update public links for public-owner', message)
+    return header + sep + message
 
 def package_lower(data):
     # Normalize the two fixed public guide links only. Also scan for home
@@ -50,12 +53,16 @@ def text(s, label):
     for value in images.findall(s):
         approve(base64.b64decode(value,validate=True),label)
     s = images.sub('',s)
-    # Only mask the public owner within the three official Glimmer URL
-    # prefixes for the local word check. Keep paths and other scans intact.
-    public_owner = (r'(?:(?<=https://github\.com/)|(?<=https://raw\.githubusercontent\.com/))'
-                    r'[L]iuyiLab(?=/Glimmer(?:[/#"\s]|$))'
-                    r'|(?<=https://)[l]iuyilab(?=\.github\.io/Glimmer(?:[/#"\s]|$))')
-    low = re.sub(public_owner, '<public-owner>', s).casefold()
+    # Only the public project namespace is exempt from the local word
+    # match. Retain URL suffixes, file paths and all other privacy checks.
+    project = r'(?:Glimmer|Muse-Glimmer(?:-Mac|-Windows)?)'
+    owner = (r'(?:(?<=https://github\.com/)|(?<=https://raw\.githubusercontent\.com/))'
+             r'[L]iuyiLab(?=/'+project+r'(?:[/#")\s]|$))'
+             r'|(?<=https://)[l]iuyilab(?=\.github\.io/'+project+r'/)'
+             r'|(?<=https://cdn\.jsdelivr\.net/gh/)[L]iuyiLab(?=/Muse-Glimmer-Mac@[a-f0-9]{40}/docs/images/)'
+             r'|(?<=https://cdn\[\.\]jsdelivr\[\.\]net/gh/)[L]iuyiLab(?=/Muse-Glimmer-Mac@)'
+             r'|(?m:^Copyright \(c\) 2026 [L]iuyiLab$)')
+    low = re.sub(owner, '<public-owner>', s).casefold()
     if any(w in low for w in words):
         fail(label,'local denylist')
     for name, pat in rules.items():
@@ -154,7 +161,7 @@ def main():
         for name in git('ls-files','-z').decode().split('\0'):
             if name:
                 scan(name,Path(name).read_bytes(),'tracked '+str(count+1))
-        text(git('log','-1','--format=raw').decode(),'HEAD')
+        text(public_commit_metadata(git('log','-1','--format=raw').decode()),'HEAD')
     for label,reason in sorted(failures):
         print('BLOCK',label,reason,file=sys.stderr)
     print('Privacy checks:',count,'files,',len(failures),'findings')
