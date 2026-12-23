@@ -34,6 +34,21 @@ import PDFKit
     precondition(Edition.bf16.assets(fast:false).filter{$0.name.hasSuffix(".safetensors")}.count==12)
     precondition(Edition.int4.assets(fast:false).filter{$0.name.hasSuffix(".safetensors")}.count==4)
     let sample=Asset(.gguf,"sample",3,"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","https://example.invalid")
+    let src=p.appendingPathComponent("manual"), dest=p.appendingPathComponent("manual-installed")
+    try FileManager.default.createDirectory(at:src,withIntermediateDirectories:true)
+    let item=src.appendingPathComponent(sample.name)
+    for bad in [nil,"bad"] as [String?] {
+        if let bad {try Data(bad.utf8).write(to:item)}
+        do{try await transfer([sample],to:dest,limit:1,offline:src);fatalError()}catch is Problem{}
+        precondition(!FileManager.default.fileExists(atPath:dest.appendingPathComponent(sample.name).path))
+    }
+    try Data("abc".utf8).write(to:item)
+    try await transfer([sample],to:dest,limit:1,offline:src)
+    try Data("bad".utf8).write(to:item)
+    try await transfer([sample],to:dest,limit:1,offline:src)
+    let validCopy=try sample.valid(dest.appendingPathComponent(sample.name))
+    precondition(validCopy)
+    print("PASS offline model install, bad hash, missing file and no overwrite")
     let partial=p.appendingPathComponent("sample.part")
     try Data("ab".utf8).write(to:partial)
     precondition(sample.available(p)==2)
@@ -379,6 +394,25 @@ import PDFKit
     try e.addBook(doc)
     let added=try await e.lookup("396841",category:nil,semantic:false)
     precondition(added.hits.first?.document==doc.id)
+    let matches=try GlimmerMCP.hits("396841",dir:store.dir)
+    precondition(matches.first?.contains("396841")==true)
+    let removed=try GlimmerMCP.hits("736209",dir:store.dir)
+    precondition(removed.isEmpty)
+    var ready=false
+    func ask(_ method:String,_ params:String="{}",_ answer:String?=nil)->String {
+        let message=#"{"jsonrpc":"2.0","id":1,"method":"\#(method)","params":\#(params)}"#
+        let data=GlimmerMCP.reply(message,ready:&ready){q in precondition(q=="396841");return answer}
+        return String(data:data!,encoding:.utf8)!
+    }
+    let request=#"{"name":"glimmer_search","arguments":{"query":"396841"}}"#
+    precondition(ask("tools/call",request).contains("-32601"))
+    precondition(ask("initialize").contains("protocolVersion"))
+    precondition(ask("tools/list").contains("glimmer_search"))
+    precondition(ask("tools/call",request).contains(GlimmerMCP.withheld))
+    precondition(ask("tools/call",request,"approved").contains("approved"))
+    precondition(ask("tools/call",request,String(repeating:"a",count:361)).contains(GlimmerMCP.withheld))
+    precondition(ask("tools/call",#"{"name":"glimmer_search","arguments":{"query":"test","path":".."}}"#).contains("-32602"))
+    print("PASS MCP consent, scoped read-only index, stale rows, size limit and path rejection")
     let reopened=Engine(archive:store)
     let persisted=try await reopened.lookup("396841",category:nil,semantic:false)
     precondition(persisted.hits.first?.document==doc.id)

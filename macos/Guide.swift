@@ -75,6 +75,15 @@ struct Guide:View {
             NSWorkspace.shared.open(edition.directory)
         } catch {download.status=error.localizedDescription}
     }
+    func manual(){
+        let picker=NSOpenPanel()
+        picker.canChooseFiles=false;picker.canChooseDirectories=true
+        picker.prompt="校验并安装"
+        picker.message="选择已下载的模型与视觉组件所在文件夹。首次安装需同时放入 Mac 引擎压缩包。只在本机复制，不覆盖已有文件。"
+        if picker.runModal() == .OK,let src=picker.url {
+            download.start(files,dir:edition.directory,limit:1,offline:src){refresh()}
+        }
+    }
     var choices:some View {
         VStack(alignment:.leading,spacing:10){
             ForEach(Edition.allCases,id:\.self){ item in
@@ -107,6 +116,11 @@ struct Guide:View {
             HStack{
                 Label("模型与下载",systemImage:"sparkles").font(.title.bold()).foregroundStyle(accent)
                 Spacer()
+                Menu("手动安装"){
+                    Link("下载清单与安装说明",destination:URL(string:"https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/models.md")!)
+                    Button("从文件夹安装…"){manual()}.disabled(!accepted || download.active || engine.busy)
+                    if !accepted {Text("请先勾选同意模型许可")}
+                }
                 Button("模型目录"){reveal()}
                 Button("重新检测"){refresh()}.disabled(download.active)
             }

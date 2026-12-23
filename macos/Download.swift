@@ -60,11 +60,24 @@ struct Asset {
         try Task.checkCancellation()
         return p.terminationStatus
     }
-    func install(in dir:URL)async throws {
+    func install(in dir:URL,from offline:URL?=nil)async throws {
         let fm=FileManager.default
         let dest=dir.appendingPathComponent(name),part=dest.appendingPathExtension("part")
         if engine && fm.isExecutableFile(atPath:dir.appendingPathComponent("llama-b13526/llama-server").path){return}
-        if fm.fileExists(atPath:dest.path) {
+        if let offline,!fm.fileExists(atPath:dest.path) {
+            let input=offline.appendingPathComponent(engine ? "llama-b13526-bin-macos-arm64.tar.gz":name)
+            let src=engine && !fm.fileExists(atPath:input.path) ? offline.appendingPathComponent(name):input
+            guard let info=try? src.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey]),
+                  info.isRegularFile==true,info.isSymbolicLink==false,length(src)==size else {
+                throw Problem("缺少文件或大小不符 · "+input.lastPathComponent)
+            }
+            let stage=dir.appendingPathComponent(".manual-"+UUID().uuidString)
+            defer{try? fm.removeItem(at:stage)}
+            try fm.copyItem(at:src,to:stage)
+            guard try valid(stage) else{throw Problem("手动文件校验失败 · "+name)}
+            try Task.checkCancellation()
+            try fm.moveItem(at:stage,to:dest)
+        } else if fm.fileExists(atPath:dest.path) {
             guard try valid(dest) else{throw Problem("已有文件校验失败，请移走后重试 · "+name)}
         } else {
             guard (try? fm.destinationOfSymbolicLink(atPath:part.path)) == nil else{throw Problem("请移走链接 "+part.lastPathComponent)}
@@ -96,7 +109,7 @@ struct Asset {
     }
 }
 
-func transfer(_ files:[Asset],to dir:URL,limit:Int)async throws {
+func transfer(_ files:[Asset],to dir:URL,limit:Int,offline:URL?=nil)async throws {
     let fm=FileManager.default
     try fm.createDirectory(at:dir,withIntermediateDirectories:true)
     let lock=dir.appendingPathComponent(".download.lock")
@@ -110,7 +123,7 @@ func transfer(_ files:[Asset],to dir:URL,limit:Int)async throws {
             try Task.checkCancellation()
             if i>=limit {try await group.next()}
             let f=files[i];i+=1
-            group.addTask{try await f.install(in:dir)}
+            group.addTask{try await f.install(in:dir,from:offline)}
         }
         while try await group.next() != nil {}
     }
@@ -125,9 +138,9 @@ func transfer(_ files:[Asset],to dir:URL,limit:Int)async throws {
     private var task:Task<Void,Never>?
     func pause(){status="正在暂停…";task?.cancel()}
     func pauseForQuit() async {pause();await task?.value}
-    func start(_ files:[Asset],dir:URL,limit:Int,finish:@escaping ()->Void){
+    func start(_ files:[Asset],dir:URL,limit:Int,offline:URL?=nil,finish:@escaping ()->Void){
         guard !active else{return}
-        active=true;status="准备下载";rate=""
+        active=true;status=offline == nil ? "准备下载":"正在本机安装";rate=""
         let total=files.reduce(Int64(0)){$0+$1.size}
         func current()->Int64 {files.reduce(Int64(0)){$0+$1.available(dir)}}
         done=current()
@@ -142,13 +155,13 @@ func transfer(_ files:[Asset],to dir:URL,limit:Int)async throws {
                         rate=speed>0 ? String(format:"%.2f MB/s",speed/1e6):""
                         last=done;stamp=Date()
                     }
-                    status=done>=total ? "正在校验文件与准备组件…":"正在下载 · 最多 \(limit) 路"
+                    status=offline != nil ? "正在本机复制与校验，请稍候…":done>=total ? "正在校验文件与准备组件…":"正在下载 · 最多 \(limit) 路"
                     try? await Task.sleep(nanoseconds:400_000_000)
                 }
             }
             defer{timer.cancel();active=false;task=nil;rate="";finish()}
             do{
-                try await transfer(files,to:dir,limit:limit)
+                try await transfer(files,to:dir,limit:limit,offline:offline)
                 done=total;status="校验完成 · 文件已就绪"
             }catch{status=Task.isCancelled ? "已暂停，保留下载进度":error.localizedDescription}
         }

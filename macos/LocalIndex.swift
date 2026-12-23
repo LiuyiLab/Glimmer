@@ -183,7 +183,7 @@ actor LocalIndex {
     flush()
     return out
   }
-  private func revision(_ d:SourceDoc)->String{
+  static func revision(_ d:SourceDoc)->String{
     (d.tracking?.contentStamp ?? d.original?.contentStamp ?? "saved")+":"+d.title+":"+String(d.parts.count)
   }
   @discardableResult func update(_ docs:[SourceDoc],generation:Int,partial:Bool=false,progress:@Sendable (Int,Int)->Void={_,_ in}) throws->Int{
@@ -199,7 +199,7 @@ actor LocalIndex {
       }
     }
     let removed=partial ? [] : keys.keys.filter{!live.contains($0)}
-    let changed=docs.filter{revision($0) != revisions[$0.id]}
+    let changed=docs.filter{Self.revision($0) != revisions[$0.id]}
     if changed.isEmpty && removed.isEmpty{if !partial{lastGeneration=generation};return 0}
     let insert=try Stmt(db,"INSERT INTO terms(rowid,title,body) VALUES(?,?,?)")
     let register=try Stmt(db,"INSERT INTO docs(uid,rev) VALUES(?,?)")
@@ -217,7 +217,7 @@ actor LocalIndex {
       for (i,doc) in changed.enumerated(){
         try Task.checkCancellation()
         try remove(doc.id)
-        let rev=revision(doc)
+        let rev=Self.revision(doc)
         register.bind(1,doc.id.uuidString);register.bind(2,rev);try register.finish()
         let key=sqlite3_last_insert_rowid(db)
         let title=Self.tokens((doc.title as NSString).deletingPathExtension)

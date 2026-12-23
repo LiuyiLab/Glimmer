@@ -3,6 +3,7 @@ class Program
 {
     [STAThread]
     public static int Main(string[] args){
+        if(args is ["--mcp"])return GlimmerMcp.Serve();
         if(args is ["--library-reader"]){
             try{return ImportWorker.Serve().GetAwaiter().GetResult();}catch{return 2;}
         }

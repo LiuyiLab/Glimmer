@@ -57,6 +57,8 @@ static class Checks
         Assert(progressive && lib.Paused && lib.Books.Count==740,"pause after 740 complete records");
         db=Store.Load();lib=new Library();lib.Restore(db);
         var original=db.Current();
+        var scope=new GlimmerMcp.Scope(db.ActiveId,db.ActiveName,db.Roots,db.Excluded);
+        Assert(GlimmerMcp.Hits(scope,"示例文档").Count>0 && GlimmerMcp.Hits(scope with { Roots=[] },"示例文档").Count==0,"MCP scope isolation and indexed hits");
         db.Choose(new(Guid.NewGuid(),"科研",[],[],[]));
         var isolated=new Library(db.ActiveId);isolated.Restore(db);
         Assert(isolated.Books.Count==0&&!isolated.Paused&&db.Roots.Count==0,"separate index and import state");
@@ -153,6 +155,24 @@ static class Checks
             bool caught=false;
             try{await a.Fetch(temp,_=>{},token,client);}catch(IOException){caught=true;}
             Assert(caught && File.ReadAllText(a.Target(temp))=="xyz","reject bad hash without overwriting");
+            var local=Path.Combine(temp,"local");
+            try{await a.InstallLocal(temp,local,token);throw new Exception("bad local hash accepted");}catch(IOException){}
+            Assert(!File.Exists(a.Target(local)),"offline installation rejects bad file");
+            File.WriteAllText(a.Target(temp),"abc");
+            await a.InstallLocal(temp,local,token);
+            File.WriteAllText(a.Target(temp),"xyz");
+            await a.InstallLocal(temp,local,token);
+            Assert(await a.Valid(a.Target(local),token),"offline verified install and no overwrite");
+            var ready=false;
+            string Query(string method,string args="{}",string? allow=null){
+                string req=JsonSerializer.Serialize(new {jsonrpc="2.0",id=1,method,@params=JsonDocument.Parse(args).RootElement});
+                return GlimmerMcp.Reply(req,ref ready,q=>allow)!;
+            }
+            const string query="""{"name":"glimmer_search","arguments":{"query":"PRIVATE"}}""";
+            Assert(Query("initialize").Contains("protocolVersion")&&Query("tools/list").Contains("glimmer_search"),"MCP initialization");
+            Assert(!Query("tools/call",query).Contains("PRIVATE") && Query("tools/call",query,"ok123").Contains("ok123")
+                && !Query("tools/call",query,new string('x',361)).Contains("xxx")
+                && Query("tools/call",query.Replace("\"PRIVATE\"","\"PRIVATE\",\"path\":\"..\"")).Contains("-32602"),"MCP approval, limit and path rejection");
             var qwen=Asset.Select("qwen",true,false);
             Assert(qwen.Length==3 && qwen[0].Name=="Qwen3.5-27B-Q4_K_M.gguf" && qwen[1].Name=="mmproj-F16.gguf" && qwen[2].Kind=="cpu" && Asset.Select("qwen",false,true)[2].Kind=="vulkan","Qwen assets, ordering and runtime selection");
             Assert(Engine.Prefer("查日期",false,false)==Engine.Qwen && Engine.Prefer("精读文献",false,false)==Engine.Model && Engine.Prefer("图",true,false)==Engine.Model && Engine.Choose(Engine.Model,false,true)==Engine.Qwen && Engine.Choose(Engine.Qwen,true,false)==Engine.Model,"automatic routing and single model fallback");

@@ -42,6 +42,26 @@ record Asset(string Kind, string Name, long Bytes, string Digest, string Url)
         while((n=await stream.ReadAsync(buf,ct))>0) hash.AppendData(buf,0,n);
         return Convert.ToHexString(hash.GetHashAndReset()).Equals(Digest,StringComparison.OrdinalIgnoreCase);
     }
+    public async Task InstallLocal(string source,string folder,CancellationToken ct){
+        string dest=Target(folder),input=Path.Combine(source,Name);
+        if(File.Exists(dest)){
+            if(!await Valid(dest,ct))throw new IOException("已有文件未通过校验，未覆盖 "+Name);
+            return;
+        }
+        if(!File.Exists(input)||File.GetAttributes(input).HasFlag(FileAttributes.ReparsePoint)||new FileInfo(input).Length!=Bytes)
+            throw new IOException("文件缺失或长度错误 "+Name);
+        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+        string tmp=dest+"."+Guid.NewGuid().ToString("N")+".manual";
+        try{
+            await using(var read=File.OpenRead(input))
+            await using(var write=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None,524288,true)){
+                await read.CopyToAsync(write,ct);
+            }
+            if(!await Valid(tmp,ct))throw new IOException("文件校验失败 "+Name);
+            ct.ThrowIfCancellationRequested();
+            File.Move(tmp,dest);
+        }finally{File.Delete(tmp);}
+    }
     static readonly HttpClient Net=new(){Timeout=TimeSpan.FromMinutes(3)};
     public async Task Fetch(string folder,Action<long> add,CancellationToken ct,HttpClient? client=null)
     {

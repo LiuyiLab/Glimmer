@@ -648,7 +648,7 @@ struct Chat:View {
         VStack(spacing:16){
             Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:80,height:80)
             Text("今天想聊点什么？").font(.system(size:26,weight:.semibold))
-            Text("客户端 2.2.0 (21)    ·    Muse Glimmer + Qwen3.5    ·    本机运行").foregroundStyle(.secondary)
+            Text("客户端 2.2.1 (22)    ·    Muse Glimmer + Qwen3.5    ·    本机运行").foregroundStyle(.secondary)
             HStack(spacing:12){
                 ForEach([["text.quote","润色文稿","请润色下面的文字，保留原意、事实与我的语气。\n"],["film","拆分镜头","请把下面的情节拆成连续的分镜，列出时长、景别、动作与衔接。\n"],["photo","分析图片","请描述图片中可见的细节，区分事实与推测。"]],id:\.self){item in
                     Button{
@@ -859,6 +859,7 @@ struct Chat:View {
 #if !TEST
 @main struct Launch {
     @MainActor static func main() {
+        if CommandLine.arguments.dropFirst().first == "--mcp" { GlimmerMCP.serve();return }
         ImportReader.runWorkerIfNeeded()
         Muse.main()
     }

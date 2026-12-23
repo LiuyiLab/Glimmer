@@ -37,7 +37,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Bottom" Margin="17,8,17,22">
     <Button Content="图文使用指南  ↗" Style="{StaticResource Nav}" Click="Help"/>
-    <TextBlock Text="WINDOWS   /   2.2.0" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
+    <TextBlock Text="WINDOWS   /   2.2.1" Margin="14,8,0,0" FontSize="11" Foreground="#77879E"/>
    </StackPanel>
    <ListBox x:Name="History" Margin="17,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ChooseChat">
     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" MaxWidth="165" TextTrimming="CharacterEllipsis" Foreground="#475977" Padding="9,8"/></DataTemplate></ListBox.ItemTemplate>
@@ -80,10 +80,10 @@
       </Border>
       <Border Style="{StaticResource Card}"><StackPanel>
        <TextBlock Text="02    保存位置" FontWeight="SemiBold" FontSize="16"/>
-       <DockPanel Margin="0,10,0,0"><Button Content="选择文件夹" Click="ChooseFolder" DockPanel.Dock="Right" Padding="12,6"/><TextBlock x:Name="Location" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" Foreground="#4D607E"/></DockPanel>
+       <DockPanel Margin="0,10,0,0"><Button Content="下载清单 ↗" Click="ManualLinks" DockPanel.Dock="Right" Padding="10,6"/><Button Content="选择文件夹" Click="ChooseFolder" DockPanel.Dock="Right" Padding="12,6"/><TextBlock x:Name="Location" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" Foreground="#4D607E"/></DockPanel>
       </StackPanel></Border>
       <WrapPanel Margin="0,15,0,13"><CheckBox x:Name="Consent" Click="ChangeConsent" Content="我已阅读并同意" VerticalAlignment="Center"/><Button Content="模型许可与使用政策 ↗" Background="Transparent" Padding="4,5" Click="License"/></WrapPanel>
-      <WrapPanel><Button x:Name="Download" Style="{StaticResource Go}" Content="开始下载" Click="DownloadClick" Margin="0,0,10,0"/><Button Content="重新检测" Click="Recheck" Margin="0,0,10,0"/><Button x:Name="LoadModel" Content="连接模型" Click="StartModel"/></WrapPanel>
+      <WrapPanel><Button x:Name="Download" Style="{StaticResource Go}" Content="开始下载" Click="DownloadClick" Margin="0,0,10,0"/><Button Content="从文件夹安装" Click="ManualInstall" Margin="0,0,10,0"/><Button Content="重新检测" Click="Recheck" Margin="0,0,10,0"/><Button x:Name="LoadModel" Content="连接模型" Click="StartModel"/></WrapPanel>
      </StackPanel>
     </ScrollViewer>
     <DockPanel x:Name="Chat" Visibility="Collapsed" Margin="28,18,28,18">

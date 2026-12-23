@@ -10,9 +10,11 @@ on:
 
 permissions:
   actions: write
+  checks: read
+  contents: read
 
 concurrency:
-  group: prune-resolved-tests
+  group: prune-resolved-tests-${{ github.event.workflow_run.workflow_id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +23,7 @@ jobs:
     timeout-minutes: 10
     steps:
       # Never check out code, caches or artifacts from the triggering run.
-      - name: Verify successful jobs and remove older failures
+      - name: Retry unassigned Mac jobs or clean verified recoveries
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,9 +64,51 @@ jobs:
                       return None
               return (run["workflow_id"], run["head_branch"], run["event"], prs)
 
+          MAC = ".github/workflows/macos.yml"
+
+          def local_mac(run, repo_id):
+              return (group(run, repo_id) and run.get("path") == MAC
+                      and run.get("head_branch") == "main"
+                      and run["event"] in ("push", "workflow_dispatch"))
+
+          def capacity_failure(run):
+              jobs = list(pages(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs", "jobs"))
+              if len(jobs) != 1:
+                  return False
+              job = jobs[0]
+              if (job["name"] != "mac" or job["conclusion"] not in ("cancelled", "failure")
+                      or job.get("steps") or job.get("runner_name")):
+                  return False
+              check = int(job["check_run_url"].split("/")[-1])
+              notes = json.loads(subprocess.check_output([
+                  "gh", "api", f"repos/{{owner}}/{{repo}}/check-runs/{check}/annotations?per_page=100"
+              ]))
+              return any("not acquired by runner of type hosted" in n["message"].lower()
+                         or "due to capacity constraints" in n["message"].lower() for n in notes)
+
+          def retry(red, repo_id):
+              # Keep the SHA and run ID. A passing attempt replaces the red run in the list.
+              if not (local_mac(red, repo_id) and red["status"] == "completed"
+                      and red["conclusion"] == "failure" and 1 <= red["run_attempt"] < 4):
+                  return
+              if not capacity_failure(red):
+                  return
+              head = json.loads(subprocess.check_output(["gh","api","repos/{owner}/{repo}/commits/main"]))
+              fresh = api(f"runs/{red['id']}")
+              if (head["sha"] == red["head_sha"] == fresh["head_sha"]
+                      and fresh["run_attempt"] == red["run_attempt"]
+                      and fresh["status"] == "completed" and fresh["conclusion"] == "failure"):
+                  api(f"runs/{red['id']}/rerun", "POST")
+                  print(f"Requested Mac attempt {red['run_attempt']+1} for run {red['id']}.")
+
+          def same_mac_revision(red, green, repo_id):
+              return (local_mac(red, repo_id) and local_mac(green, repo_id)
+                      and red["workflow_id"] == green["workflow_id"]
+                      and red["head_sha"] == green["head_sha"])
+
           def recovered(red, green, repo_id):
               key = group(red, repo_id)
-              return (key is not None and key == group(green, repo_id)
+              return (key is not None and (key == group(green, repo_id) or same_mac_revision(red, green, repo_id))
                       and red["status"] == green["status"] == "completed"
                       and red["conclusion"] == "failure" and green["conclusion"] == "success"
                       and red["run_number"] < green["run_number"]
@@ -76,11 +120,16 @@ jobs:
                   return Counter(job["name"] for job in jobs if job["conclusion"] == conclusion)
               passed = names(green, "success")
               failed = names(red, "failure")
+              if red.get("path") == MAC:
+                  return passed["mac"] == 1 and (bool(failed["mac"]) or capacity_failure(red)) and not (failed - passed)
               return bool(passed) and not (failed - passed)
 
           def clean(event):
               repo_id = event["repository"]["id"]
               trigger = event.get("workflow_run")
+              if trigger and trigger["conclusion"] == "failure":
+                  retry(trigger, repo_id)
+                  return 0
               if trigger and (trigger["conclusion"] != "success" or not group(trigger, repo_id)):
                   print("No successful local test to act on.")
                   return 0
@@ -104,6 +153,9 @@ jobs:
               deleted = 0
               for red in failures.values():
                   green = latest.get(group(red, repo_id))
+                  if local_mac(red, repo_id):
+                      candidates = [v for v in latest.values() if same_mac_revision(red, v, repo_id)]
+                      green = max(candidates, key=lambda v:v["run_number"], default=green)
                   if not green or not recovered(red, green, repo_id) or not matching_jobs(red, green):
                       continue
                   # A run may have been re-run while we were reading the job list.

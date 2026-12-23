@@ -150,6 +150,23 @@ public partial class Shell : Window
     }
     void Open(string path){try{Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}catch(Exception ex){Warn(ex.Message);}}
     void License(object s,RoutedEventArgs e)=>Open(Group=="qwen"?"https://huggingface.co/unsloth/Qwen3.5-27B-GGUF":"https://huggingface.co/meta-models/"+Engine.Model+(Group=="bf16"?"":"-"+Group.ToUpperInvariant()));
+    void ManualLinks(object s,RoutedEventArgs e)=>Open("https://github.com/LiuyiLab/Muse-Glimmer/blob/main/docs/models.md");
+    async void ManualInstall(object s,RoutedEventArgs e){
+        if(Consent.IsChecked!=true){Warn("请先阅读并同意模型许可。");return;}
+        if(engine.Ready){Warn("请先断开当前模型。");return;}
+        var picker=new OpenFolderDialog{Title="选择含模型、视觉组件和对应引擎压缩包的下载文件夹"};
+        if(picker.ShowDialog(this)!=true)return;
+        var plan=Plan;string path=db.Folder,source=picker.FolderName;db.Save();
+        bool ok=false;
+        await Run("正在本机安装…",async ct=>{
+            foreach(var a in plan){
+                Note("正在本机复制与校验 · "+a.Name);
+                await a.InstallLocal(source,path,ct);
+            }
+            ok=true;
+        });
+        if(ok&&!closing)Warn(Runnable?"本机安装通过校验，点击「连接模型」即可使用。":"已校验文件，此格式需其他推理环境。");
+    }
     async void DownloadClick(object s,RoutedEventArgs e){
         if(Consent.IsChecked!=true)return;
         if(Runnable&&!Supported){Warn(Advice.Text);return;}

@@ -6,6 +6,8 @@ on:
       - 'macos/**'
       - 'office/**'
       - 'privacy*'
+      - 'tests/**'
+      - '.github/workflows/prune-recovered.yml'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
 permissions:
@@ -20,7 +22,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check private data in both client histories
-        run: python3 privacy_scan.py --history
+        run: |
+          python3 privacy_scan.py --history
+          python3 tests/mac_recovery.py
       - name: Prepare the offline documentation tool
         run: command -v pandoc || brew install pandoc
         env:
