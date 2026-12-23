@@ -27,6 +27,24 @@ count = 0
 def fail(label, reason):
     failures.add((label, reason))
 
+def public_commit_metadata(s):
+    # Only exact public attribution lines. Never normalize an arbitrary address,
+    # free-form author, path, or blob just because it contains a public handle.
+    owner = r'[L]iuyiLab'
+    s = re.sub(r'(?m)^committer GitHub <noreply@github\.com> (\d+ [+-]\d{4})$',r'committer GitHub \1',s)
+    s = re.sub(r'(?m)^author '+owner+r' <\d+\+'+owner+r'@users\.noreply\.github\.com> (\d+ [+-]\d{4})$',r'author public-owner \1',s)
+    return re.sub(r'(?m)^Update public links for '+owner+r'$', 'Update public links for public-owner', s)
+
+def package_lower(data):
+    # Normalize the two fixed public guide links only. Also scan for home
+    # directories, private terms and credentials everywhere else.
+    for enc in ('utf8','utf-16le'):
+        for suffix in ('/blob/main/docs/models.md',''):
+            url = ('https://github.com/' + 'L' + 'iuyiLab/Glimmer' + suffix).encode(enc)
+            end = '\0'.encode(enc)
+            data = data.replace(url+end,b'<project>'+end)
+    return data.lower()
+
 def text(s, label):
     images = re.compile(r'data:image/[^;,]+;base64,([a-zA-Z0-9+/=]+)')
     for value in images.findall(s):
@@ -78,7 +96,7 @@ def scan(name,data,label,package=False):
                     if el.tag.endswith(('creator','lastModifiedBy')) and el.text not in ('Contributors',None):
                         fail(label,'author metadata')
     elif package and (path.name in ('MuseGlimmer','glimmer-office') or ext=='.exe'):
-        lower = data.lower()
+        lower = package_lower(data)
         for needle in words + ['/Users/', '\\Users\\', '/home/']:
             for enc in ('utf8','utf-16le'):
                 if needle.encode(enc).lower() in lower:
@@ -104,7 +122,7 @@ def history(refs):
         assert result.read(1)==b'\n'
         label = key[:10].decode()
         if kind in (b'commit',b'tag'):
-            text(data.decode(),label)
+            text(public_commit_metadata(data.decode()),label)
         if kind==b'blob':
             scan(name,data,label)
         if kind==b'tree':

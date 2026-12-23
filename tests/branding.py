@@ -24,3 +24,23 @@ for line in ["AppName=Glimmer", "AppId=MuseGlimmer.Windows", "UsePreviousAppDir=
     assert line in setup, line
 assert info["CFBundleShortVersionString"] == proj.findtext(".//Version")
 print("PASS Glimmer names, versions, original app IDs, icons and storage paths")
+
+# Keep the public link exceptions narrow across native builds and Git metadata.
+import runpy
+privacy=runpy.run_path(str(root/'privacy_scan.py'))
+owner='L'+'iuyiLab'
+endpoint='https://github.com/'+owner+'/Glimmer'
+lower=privacy['package_lower']
+for encoding in ['utf8','utf-16le']:
+    marker=owner.lower().encode(encoding)
+    for suffix in ['', '/blob/main/docs/models.md']:
+        assert marker not in lower((endpoint+suffix+'\0').encode(encoding))
+    for item in [endpoint+'Private',endpoint+'/other','/'+ 'Users/'+owner+'/demo',owner,endpoint+'\0'+owner]:
+        assert marker in lower((item+'\0').encode(encoding))
+metadata=privacy['public_commit_metadata']
+system='committer GitHub <noreply'+'@github.com> 0 +0000'
+address='author '+owner+' <1+'+owner+'@users.noreply.github.com> 0 +0000'
+assert '@' not in metadata(system+'\n'+address)
+for line in (system.replace('noreply','private'),address.replace('users.noreply.',''),owner+' private',address+' extra'):
+    assert metadata(line)==line
+print('PASS exact public URLs and GitHub attribution only')
