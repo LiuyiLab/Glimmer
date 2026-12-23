@@ -29,6 +29,13 @@ function studySentences(parts){
        carry=spans[k];from=index;continue;
      }
      if(!text||text.length<4)continue;
+     // A flowchart can be flattened into a prose sentence by a PDF index.
+     const flowStart=text.search(/(?:subjects[’']?|participant|patient)s?\s+(?:recruitment|flow)\s+\d+\s+(?:patients|subjects|participants)/i);
+     if(flowStart>0){
+       let lead=text.slice(0,flowStart).replace(/,\s*(?:approved by|with (?:the )?approval of).*$/i,'').trim();
+       if(lead)out.push({text:lead,index:k===0&&prefix?index-1:index,end:index,phase});
+       text=text.slice(flowStart);
+     }
      const header=text.match(/^(?:\d+[. ]+)?(methods?|results?|discussion|conclusions?|introduction|limitations?|方法|结果|讨论|结论|局限性)(?=[\s:：]|$)/i);
      if(header)phase=header[1].toLowerCase();
      if(text.length>1150 || /^(?:doi:|https?:|©|Fig(?:ure)?\.? \d|Table \d|图\s*\d|表\s*\d)/i.test(text))continue;
@@ -199,6 +206,27 @@ function pathways(rows){
  }
  return found.sort((a,b)=>b.quality-a.quality).slice(0,6);
 }
+// Track independently reported stages. Never subtract withdrawals or silently
+// replace the randomized denominator with a completed/assessed sample.
+function participantFlow(rows){
+ const flow=[],seen=new Set();
+ const patterns=[
+  ['入组',/(\d+)\s+(?:patients|subjects|participants|individuals)\s+(?:were\s+)?(?:enrolled|recruited)\b|(?:入组|招募)(?:了|共)?\s*(\d+)\s*[人名例]/ig],
+  ['分配',/(\d+)\s+(?:patients|subjects|participants|individuals)\s+(?:were\s+)?(?:randomly (?:assigned|allocated)|randomi[sz]ed)\b|(\d+)\s*[人名例](?:患者|受试者)?(?:被)?随机(?:分组|分配)/ig],
+  ['完成',/(\d+)\s+(?:patients|subjects|participants|individuals)\s+(?:had\s+)?completed (?:the )?(?:trial|study|intervention|follow.up)|(\d+)\s*[例人名](?:患者|受试者)?完成(?:随访|研究|试验)/ig],
+  ['分析',/(\d+)\s+(?:patients|subjects|participants|individuals)\s+(?:were\s+)?(?:included in the (?:final )?analysis|analy[sz]ed)\b|(\d+)\s*[人名例](?:患者|受试者)?(?:被)?纳入(?:最终)?分析/ig]
+ ];
+ for(const r of rows){
+  if(ignoreSample.test(r.text)||/other studies|per group|每组|previously|aimed to|planned|计划|(?:other|another) .{0,20}(?:site|unit|center)|recruited from a larger|subgroup|亚组/i.test(r.text))continue;
+  for(const [stage,pattern] of patterns)for(const match of r.text.matchAll(pattern)){
+   const n=match[1]||match[2],tag=stage+' '+n;
+   if(seen.has(tag))continue;
+   seen.add(tag);
+   flow.push({...r,stage,n,text:match[0]});
+  }
+ }
+ return flow.slice(0,10);
+}
 function assemble(doc){
  const rows=studySentences(doc.parts);
  doc.cells=fields.map((_,j)=>{
@@ -207,6 +235,12 @@ function assemble(doc){
   return {value:best?.text||'',index:best?.index??-1,end:best?.end};
  });
  doc.population=rows.filter(r=>!ignoreSample.test(r.text)&&r.text.length<=380&&/(?:out of|of the) \d+ (participants|patients|individuals),? \d+|(?:\d+|one|two|three) (?:participants?|individuals?|patients?) (?:dropped out|withdrew)|\d+ (?:patients|participants) were (?:analy[sz]ed|included in the analysis)|\d+\s*[例名人].{0,5}(?:退出|脱落|纳入分析)/i.test(r.text)).slice(0,4);
+ const flow=participantFlow(rows);
+ doc.issues=doc.issues||[];
+ if(new Set(flow.map(r=>r.n)).size>1){
+   doc.issues.push('不同样本口径，请核对原文：'+flow.map(r=>r.stage+' '+r.n+' '+locator(r)).join(' · '));
+ }
+ doc.population.unshift(...flow);
  doc.links=pathways(rows);
  doc.observations=comparisons(rows);
  const context=rows.filter(r=>r.text.length<400&&/randomly allocated.{1,100}(?:other|contralateral)|(?:were analyzed for|were included in the analysis)|(?:assessments?|scores?) (?:at discharge )?were performed.{1,35}days after|每组.{1,10}纳入分析|随机分配.{1,35}对侧/i.test(r.text)).slice(0,4);
@@ -245,7 +279,7 @@ function guidedReading(d,response){
 }
 
 function readingOverview(d){
- const lines=[];
+ const lines=d.issues.slice();
  const rows=d.observations.filter(r=>r.scope==='组间'&&r.dir!=='不自动配对');
  const groups=new Map();
  for(const r of rows){

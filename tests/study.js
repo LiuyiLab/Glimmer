@@ -42,7 +42,7 @@ function testExtraction(){
    'Cortical excitability might be one mechanism of pain relief. No evidence that TNF activates ABC.',
    'References\n1. ABC activates DEF. 2024. DEF inhibits GHI.');
  assert.match(d.cells[1].value,/68 patients/);
- assert.equal(d.population.length,2);
+ assert.equal(d.population.length,3);assert.equal(d.population[0].stage,'分配');assert(d.population.some(r=>r.text.includes('59 were ambulatory')));
  assert.equal(d.links.length,1);assert.equal(d.links[0].rel,'假设');
  const scores=d.observations.filter(r=>r.name==='NRS');
  assert.deepEqual(Array.from(scores,r=>[r.time,r.scope,r.stat]),[['第2天','组间','P = 0.024'],['第6周','组间','P = 0.012'],['第8周','组间','P = 0.721'],['第8周','组内','P = 0.041']]);
@@ -58,6 +58,8 @@ function testExtraction(){
  assert.equal(reversed.observations.length,1);assert.equal(reversed.observations[0].dir,'不自动配对');
  const paired=article('Results: After 12 weeks, mean difference in change of angle = 2°; 95% CI, −1.5° to 5.5°.');
  assert.equal(paired.observations[0].dir,'区间包含 0');
+ const flow=article('A randomized trial. Methods: 87 participants were enrolled. Results: 75 participants completed the study. 70 individuals were included in the final analysis.');
+ assert(flow.issues[0].includes('入组 87')&&flow.issues[0].includes('完成 75')&&flow.issues[0].includes('分析 70'));
  const silent=article('Study protocol only. No observations.');
  assert.equal(silent.links.length,0);assert.equal(silent.observations.length,0);
  for(const s of [...['map','design','outcomes'].map(m=>api.researchFigure(d,m)),api.coverageFigure([d,cn])]){
