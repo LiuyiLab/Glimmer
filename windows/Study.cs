@@ -57,10 +57,10 @@ sealed partial class StudyWindow:Window {
                               const d=assemble({title:'Demo',parts:[{kind:'body',label:'1',text:'共纳入36名患者。第2周与对照组相比，步行功能差异不显著（P = 0.751）。因素甲促进因素乙。'}]});
                               const a=assemble({id:'alpha',title:'运动训练',parts:[{kind:'body',text:'脊髓损伤与神经元。'}]});
                               const b=assemble({id:'beta',title:'步行训练',parts:[{kind:'body',text:'脊髓损伤与步态。'}]});
-                              list=[a,b];tab='modes';render();
+                              list=[a,b].map(d=>({id:d.id,title:d.title,sample:d.parts[0].text.slice(0,240)}));tab='modes';render();
                               if(!document.getElementById('remoteBox').hidden || document.getElementById('policy').value!=='local')return false;
                               tab='library';render();
-                              if(directory.byId.size!==2 || !document.querySelector('[data-link]'))return false;
+                              if(directory.byId.size!==2 || !document.querySelector('[data-link]') || !document.getElementById('whyList').textContent.includes('脊髓损伤'))return false;
                               docs.set(a.id,a);docs.set(b.id,b);active=a;tab='network';render();
                               if(!document.querySelector('[data-edge]'))return false;
                               document.querySelector('[data-node]').dispatchEvent(new MouseEvent('click'));
